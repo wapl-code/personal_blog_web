@@ -1,0 +1,36 @@
+*.bak
+.DS_Store
+# 系统/编辑器
+*.bak
+.DS_Store
+Thumbs.db
+
+# 依赖
+node_modules/
+venv/
+.venv/
+__pycache__/
+*.pyc
+
+# 构建产物
+dist/
+build/
+out/
+.next/
+.nuxt/
+
+# 环境变量/密钥
+.env
+.env.*
+*.local
+
+# 日志/缓存
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.cache/
+
+# 数据库/临时文件
+*.sqlite
+*.db
