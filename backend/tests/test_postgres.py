@@ -27,7 +27,9 @@ def test_migrations_and_api(monkeypatch):
         url = engine.url.update_query_dict({"options": f"-csearch_path={schema}"})
         monkeypatch.setenv("DATABASE_URL", url.render_as_string(hide_password=False))
         command.upgrade(config, "head")
-        assert inspect(engine).has_table("site", schema=schema)
+        inspector = inspect(engine)
+        for table in ("site", "users", "auth_sessions", "email_codes"):
+            assert inspector.has_table(table, schema=schema)
         command.check(config)
         with TestClient(app) as client:
             assert client.get("/api/ready").status_code == 200
@@ -36,7 +38,9 @@ def test_migrations_and_api(monkeypatch):
                 "subtitle": "WAPL · ORBIT LOG",
             }
         command.downgrade(config, "base")
-        assert not inspect(engine).has_table("site", schema=schema)
+        inspector = inspect(engine)
+        for table in ("site", "users", "auth_sessions", "email_codes"):
+            assert not inspector.has_table(table, schema=schema)
     finally:
         with engine.begin() as connection:
             connection.execute(DropSchema(schema, cascade=True))
