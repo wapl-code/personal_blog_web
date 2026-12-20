@@ -4,8 +4,8 @@
       <div class="brand">
         <img src="/dafeiyu.webp" alt="wapl" />
         <div class="brand-text">
-          <strong>wapl 的小站</strong>
-          <span>WAPL · ORBIT LOG</span>
+          <strong>{{ site.title }}</strong>
+          <span>{{ site.subtitle }}</span>
         </div>
       </div>
       <button
@@ -26,7 +26,8 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
+import { getSite } from '../api/site.js'
 
 defineProps({
   current: { type: String, default: '首页' }
@@ -34,6 +35,16 @@ defineProps({
 
 const items = ['首页', '文章', '实验室', '航行日志', '关于', '留言墙']
 const collapsed = ref(false)
+const site = ref({ title: 'wapl 的小站', subtitle: 'WAPL · ORBIT LOG' })
+
+onMounted(async () => {
+  try {
+    site.value = await getSite()
+  } catch {
+    // 后端离线时沿用本地文案，前端仍可独立预览。
+    console.warn('未能加载站点信息，已使用默认标题。')
+  }
+})
 </script>
 
 <style scoped>
