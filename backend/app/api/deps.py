@@ -6,6 +6,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.errors import api_error
+from app.core.config import Settings
 from app.core.security import SESSION_COOKIE_NAME
 from app.db.session import get_session
 from app.models import User
@@ -66,3 +67,7 @@ def get_current_admin(
 
 def get_email_sender(request: Request) -> SmtpEmailSender:
     return SmtpEmailSender(request.app.state.settings)
+
+
+def get_settings(request: Request) -> Settings:
+    return request.app.state.settings

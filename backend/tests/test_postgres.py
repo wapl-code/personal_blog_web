@@ -34,6 +34,12 @@ def test_migrations_and_api(monkeypatch):
             "auth_sessions",
             "email_codes",
             "auth_rate_limits",
+            "posts",
+            "tags",
+            "post_tags",
+            "projects",
+            "media",
+            "home_slides",
         ):
             assert inspector.has_table(table, schema=schema)
         command.check(config)
@@ -48,6 +54,12 @@ def test_migrations_and_api(monkeypatch):
             "auth_sessions",
             "email_codes",
             "auth_rate_limits",
+            "posts",
+            "tags",
+            "post_tags",
+            "projects",
+            "media",
+            "home_slides",
         ):
             assert not inspector.has_table(table, schema=schema)
     finally:

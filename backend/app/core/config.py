@@ -28,6 +28,10 @@ class Settings(BaseSettings):
     smtp_starttls: bool = False
     smtp_ssl: bool = False
     smtp_timeout_seconds: float = Field(default=10.0, gt=0, le=60)
+    upload_dir: Path = Path(__file__).resolve().parents[2] / "uploads"
+    max_upload_bytes: int = Field(
+        default=8 * 1024 * 1024, ge=1024, le=50 * 1024 * 1024
+    )
 
     @property
     def allowed_origin_set(self) -> set[str]:
