@@ -76,6 +76,12 @@ def test_auth_table_constraints_and_indexes(migrated_engine):
         index["name"]
         for index in inspector.get_indexes("auth_sessions", schema=schema)
     } >= {"ix_auth_sessions_user_id", "ix_auth_sessions_expires_at"}
+    assert {
+        constraint["name"]
+        for constraint in inspector.get_check_constraints(
+            "auth_rate_limits", schema=schema
+        )
+    } >= {"ck_auth_rate_limits_count"}
     foreign_keys = inspector.get_foreign_keys("auth_sessions", schema=schema)
     assert any(
         foreign_key["referred_table"] == "users"

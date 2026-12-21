@@ -28,18 +28,27 @@ def test_migrations_and_api(monkeypatch):
         monkeypatch.setenv("DATABASE_URL", url.render_as_string(hide_password=False))
         command.upgrade(config, "head")
         inspector = inspect(engine)
-        for table in ("site", "users", "auth_sessions", "email_codes"):
+        for table in (
+            "site",
+            "users",
+            "auth_sessions",
+            "email_codes",
+            "auth_rate_limits",
+        ):
             assert inspector.has_table(table, schema=schema)
         command.check(config)
         with TestClient(app) as client:
             assert client.get("/api/ready").status_code == 200
-            assert client.get("/api/site").json() == {
-                "title": "wapl 的小站",
-                "subtitle": "WAPL · ORBIT LOG",
-            }
+            assert client.get("/api/site").status_code == 401
         command.downgrade(config, "base")
         inspector = inspect(engine)
-        for table in ("site", "users", "auth_sessions", "email_codes"):
+        for table in (
+            "site",
+            "users",
+            "auth_sessions",
+            "email_codes",
+            "auth_rate_limits",
+        ):
             assert not inspector.has_table(table, schema=schema)
     finally:
         with engine.begin() as connection:

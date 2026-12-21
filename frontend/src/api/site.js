@@ -1,5 +1,5 @@
-export async function getSite() {
-  const response = await fetch('/api/site', { signal: AbortSignal.timeout(5000) })
-  if (!response.ok) throw new Error(`站点接口返回 ${response.status}`)
-  return response.json()
+import { apiRequest } from './http.js'
+
+export function getSite() {
+  return apiRequest('/api/site', { signal: AbortSignal.timeout(5000) })
 }

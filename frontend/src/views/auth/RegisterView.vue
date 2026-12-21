@@ -1,0 +1,197 @@
+<template>
+  <div>
+    <h1 class="auth-title">登记一个小站账号</h1>
+    <p class="auth-subtitle">先确认邮箱，再留下暗号。</p>
+
+    <form class="auth-form" novalidate @submit.prevent="submit">
+      <div class="auth-field">
+        <label for="register-email">邮箱</label>
+        <input
+          id="register-email"
+          v-model.trim="email"
+          class="auth-input"
+          type="email"
+          autocomplete="email"
+          placeholder="you@example.com"
+          :disabled="loading"
+        />
+      </div>
+
+      <div class="auth-field">
+        <label for="register-code">邮箱验证码</label>
+        <div class="auth-code-row">
+          <input
+            id="register-code"
+            v-model.trim="code"
+            class="auth-input"
+            inputmode="numeric"
+            maxlength="6"
+            autocomplete="one-time-code"
+            placeholder="6 位验证码"
+            :disabled="loading"
+          />
+          <button
+            type="button"
+            class="auth-code-button"
+            :disabled="sending || countdown > 0 || loading"
+            @click="sendCode"
+          >
+            {{ codeButtonText }}
+          </button>
+        </div>
+        <p v-if="sent" class="auth-hint">验证码已发送，请查收邮箱。</p>
+      </div>
+
+      <div class="auth-field">
+        <label for="register-name">昵称（可选）</label>
+        <input
+          id="register-name"
+          v-model.trim="displayName"
+          class="auth-input"
+          maxlength="50"
+          autocomplete="nickname"
+          placeholder="不填就用邮箱前缀"
+          :disabled="loading"
+        />
+      </div>
+
+      <div class="auth-field">
+        <label for="register-password">密码</label>
+        <input
+          id="register-password"
+          v-model="password"
+          class="auth-input"
+          type="password"
+          maxlength="128"
+          autocomplete="new-password"
+          placeholder="至少 8 位"
+          :disabled="loading"
+        />
+        <p class="auth-hint">密码至少 8 位，建议使用一句只有你记得的暗号。</p>
+      </div>
+
+      <div class="auth-field">
+        <label for="register-confirm">再说一遍密码</label>
+        <input
+          id="register-confirm"
+          v-model="confirmPassword"
+          class="auth-input"
+          type="password"
+          maxlength="128"
+          autocomplete="new-password"
+          placeholder="确认一下，免得手滑"
+          :disabled="loading"
+        />
+      </div>
+
+      <p v-if="displayError" class="auth-error" role="alert">{{ displayError }}</p>
+
+      <button class="auth-submit" type="submit" :disabled="loading">
+        {{ loading ? '登记中……' : '留下名字，翻开日志' }}
+      </button>
+    </form>
+
+    <div class="auth-links">
+      <RouterLink class="auth-text-link" :to="{ name: 'login', query: redirectQuery }">
+        已经登记过了？回登录
+      </RouterLink>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { computed, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { useEmailCode } from '../../composables/useEmailCode.js'
+import { useAuthStore } from '../../stores/auth.js'
+import { safeRedirect } from '../../utils/redirect.js'
+import {
+  MAX_PASSWORD_LENGTH,
+  MIN_PASSWORD_LENGTH,
+  isEmailCode,
+  isValidEmail
+} from '../../utils/validation.js'
+
+const route = useRoute()
+const router = useRouter()
+const authStore = useAuthStore()
+
+const email = ref('')
+const code = ref('')
+const displayName = ref('')
+const password = ref('')
+const confirmPassword = ref('')
+const loading = ref(false)
+const formError = ref('')
+
+const {
+  sending,
+  sent,
+  countdown,
+  error: codeError,
+  send
+} = useEmailCode((value) => authStore.sendRegisterCode(value))
+
+const redirectQuery = computed(() => {
+  const redirect = route.query.redirect
+  return typeof redirect === 'string' ? { redirect } : {}
+})
+const codeButtonText = computed(() => {
+  if (sending.value) return '发送中…'
+  if (countdown.value > 0) return `${countdown.value}s 后重发`
+  return sent.value ? '重新发送' : '获取验证码'
+})
+const displayError = computed(() => formError.value || codeError.value)
+
+function validateEmail() {
+  if (!isValidEmail(email.value)) {
+    formError.value = '请输入有效的邮箱地址。'
+    return false
+  }
+  return true
+}
+
+async function sendCode() {
+  if (sending.value || countdown.value > 0) return
+  formError.value = ''
+  codeError.value = ''
+  if (!validateEmail()) return
+  await send(email.value)
+}
+
+async function submit() {
+  if (loading.value) return
+  formError.value = ''
+  codeError.value = ''
+  if (!validateEmail()) return
+  if (!isEmailCode(code.value)) {
+    formError.value = '请输入 6 位邮箱验证码。'
+    return
+  }
+  if (password.value.length < MIN_PASSWORD_LENGTH) {
+    formError.value = `密码至少需要 ${MIN_PASSWORD_LENGTH} 位。`
+    return
+  }
+  if (password.value.length > MAX_PASSWORD_LENGTH) {
+    formError.value = `密码不能超过 ${MAX_PASSWORD_LENGTH} 位。`
+    return
+  }
+  if (password.value !== confirmPassword.value) {
+    formError.value = '两次密码不一样，手滑了吧？'
+    return
+  }
+
+  const payload = { email: email.value, code: code.value, password: password.value }
+  if (displayName.value) payload.display_name = displayName.value
+
+  loading.value = true
+  try {
+    await authStore.register(payload)
+    await router.replace(safeRedirect(route.query.redirect) || '/')
+  } catch (error) {
+    formError.value = error?.message || '注册失败，请稍后再试'
+  } finally {
+    loading.value = false
+  }
+}
+</script>

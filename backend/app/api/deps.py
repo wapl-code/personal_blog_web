@@ -1,0 +1,68 @@
+import logging
+from typing import Annotated
+
+from fastapi import Depends, Request
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
+
+from app.core.errors import api_error
+from app.core.security import SESSION_COOKIE_NAME
+from app.db.session import get_session
+from app.models import User
+from app.services.auth import AuthenticatedSession, find_authenticated_session
+from app.services.email import SmtpEmailSender
+
+logger = logging.getLogger(__name__)
+
+SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS", "TRACE"})
+
+
+def verify_request_source(request: Request) -> None:
+    """拦截跨站表单等无法通过同源自定义请求头的写请求。"""
+    if request.method in SAFE_METHODS:
+        return
+
+    if request.headers.get("x-requested-with") != "XMLHttpRequest":
+        raise api_error(403, "CSRF_CHECK_FAILED", "请求来源校验失败")
+
+    origin = request.headers.get("origin")
+    allowed_origins = request.app.state.settings.allowed_origin_set
+    if origin and origin.rstrip("/") not in allowed_origins:
+        raise api_error(403, "CSRF_CHECK_FAILED", "请求来源校验失败")
+
+
+def get_current_auth(
+    request: Request,
+    session: Annotated[Session, Depends(get_session)],
+) -> AuthenticatedSession:
+    token = request.cookies.get(SESSION_COOKIE_NAME)
+    if not token:
+        raise api_error(401, "AUTH_REQUIRED", "请先登录")
+
+    try:
+        authenticated = find_authenticated_session(session, token)
+    except SQLAlchemyError as exc:
+        logger.error("读取登录会话失败 (%s)", type(exc).__name__)
+        raise api_error(503, "SERVICE_UNAVAILABLE", "认证服务暂不可用") from exc
+
+    if authenticated is None:
+        raise api_error(401, "AUTH_REQUIRED", "请先登录")
+    return authenticated
+
+
+def get_current_user(
+    authenticated: Annotated[AuthenticatedSession, Depends(get_current_auth)],
+) -> User:
+    return authenticated.user
+
+
+def get_current_admin(
+    user: Annotated[User, Depends(get_current_user)],
+) -> User:
+    if user.role != "admin":
+        raise api_error(403, "FORBIDDEN", "没有管理员权限")
+    return user
+
+
+def get_email_sender(request: Request) -> SmtpEmailSender:
+    return SmtpEmailSender(request.app.state.settings)

@@ -1,50 +1,122 @@
 <template>
   <div class="sidebar-wrap" :class="{ collapsed }">
-    <nav class="sidebar">
-      <div class="brand">
-        <img src="/dafeiyu.webp" alt="wapl" />
+    <nav class="sidebar" aria-label="站点导航">
+      <RouterLink class="brand" to="/" title="回到首页">
+        <img src="/dafeiyu.webp" alt="" />
         <div class="brand-text">
           <strong>{{ site.title }}</strong>
           <span>{{ site.subtitle }}</span>
         </div>
+      </RouterLink>
+
+      <div class="nav-list">
+        <RouterLink
+          v-for="(item, i) in items"
+          :key="item.to"
+          :to="item.to"
+          class="nav-item"
+          :class="{ active: isActive(item) }"
+          :style="{ '--i': i }"
+          :title="item.label"
+        >
+          <span class="num">0{{ i + 1 }}</span>
+          <span class="name">{{ item.label }}</span>
+        </RouterLink>
       </div>
-      <button
-        v-for="(item, i) in items"
-        :key="item"
-        :class="{ active: item === current }"
-        :style="{ '--i': i }"
-        @click="$emit('select', item)"
-      >
-        <span class="num">0{{ i + 1 }}</span>
-        <span class="name">{{ item }}</span>
-      </button>
+
+      <div class="account">
+        <div class="account-base" :title="user?.email || '当前账号'">
+          <span class="account-avatar" aria-hidden="true">{{ initial }}</span>
+          <div class="account-text">
+            <strong>{{ user?.display_name || '未登录' }}</strong>
+            <span>{{ user?.email }}</span>
+          </div>
+        </div>
+        <div class="account-actions">
+          <RouterLink v-if="isAdmin" to="/admin" class="account-link" title="管理后台">
+            后台
+          </RouterLink>
+          <button
+            type="button"
+            class="account-link"
+            :disabled="loggingOut"
+            title="退出登录"
+            @click="handleLogout"
+          >
+            {{ loggingOut ? '…' : '退出' }}
+          </button>
+        </div>
+      </div>
     </nav>
-    <button class="toggle" @click="collapsed = !collapsed">
+
+    <button
+      type="button"
+      class="toggle"
+      :aria-label="collapsed ? '展开侧栏' : '收起侧栏'"
+      :aria-expanded="!collapsed"
+      @click="collapsed = !collapsed"
+    >
       {{ collapsed ? '›' : '‹' }}
     </button>
   </div>
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { getSite } from '../api/site.js'
+import { useAuthStore } from '../stores/auth.js'
 
-defineProps({
-  current: { type: String, default: '首页' }
+const route = useRoute()
+const router = useRouter()
+const authStore = useAuthStore()
+
+const items = [
+  { label: '首页', to: '/' },
+  { label: '文章', to: '/posts' },
+  { label: '项目', to: '/projects' },
+  { label: '动态', to: '/moments' },
+  { label: '关于', to: '/about' },
+  { label: '留言', to: '/guestbook' }
+]
+
+const collapsed = ref(false)
+const loggingOut = ref(false)
+const site = ref({ title: 'wapl 的小站', subtitle: 'WAPL · ORBIT LOG' })
+const user = computed(() => authStore.user)
+const isAdmin = computed(() => authStore.isAdmin)
+const initial = computed(() => {
+  const name = user.value?.display_name || user.value?.email || '?'
+  return name.slice(0, 1).toUpperCase()
 })
 
-const items = ['首页', '文章', '实验室', '航行日志', '关于', '留言墙']
-const collapsed = ref(false)
-const site = ref({ title: 'wapl 的小站', subtitle: 'WAPL · ORBIT LOG' })
+function isActive(item) {
+  if (item.to === '/') return route.path === '/'
+  return route.path === item.to || route.path.startsWith(`${item.to}/`)
+}
 
 onMounted(async () => {
   try {
     site.value = await getSite()
-  } catch {
-    // 后端离线时沿用本地文案，前端仍可独立预览。
-    console.warn('未能加载站点信息，已使用默认标题。')
+  } catch (error) {
+    if (error?.status !== 401) {
+      console.warn('未能加载站点信息，已使用默认标题。')
+    }
   }
 })
+
+async function handleLogout() {
+  if (loggingOut.value) return
+  loggingOut.value = true
+  try {
+    await authStore.logout()
+    await router.replace({ name: 'login' })
+  } catch (error) {
+    window.alert(error?.message || '退出失败，请稍后重试')
+  } finally {
+    loggingOut.value = false
+  }
+}
 </script>
 
 <style scoped>
@@ -56,6 +128,8 @@ onMounted(async () => {
   transition: width 0.3s ease;
 }
 .sidebar {
+  display: flex;
+  flex-direction: column;
   width: 100%;
   height: calc(100vh - 32px);
   padding: 28px 22px;
@@ -69,21 +143,30 @@ onMounted(async () => {
 .brand {
   display: flex;
   align-items: center;
+  flex-shrink: 0;
   gap: 12px;
-  margin-bottom: 36px;
+  margin-bottom: 30px;
+  color: inherit;
+  text-decoration: none;
   animation: brand-in 0.5s ease;
 }
 @keyframes brand-in {
-  from { opacity: 0; transform: translateY(-10px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 .brand img {
   width: 48px;
   height: 48px;
+  flex-shrink: 0;
   border-radius: 12px;
   object-fit: cover;
   transition: transform 0.3s ease;
-  flex-shrink: 0;
 }
 .brand img:hover {
   transform: rotate(-8deg) scale(1.1);
@@ -100,51 +183,60 @@ onMounted(async () => {
   color: #5b7a9e;
   white-space: nowrap;
 }
-.sidebar button {
+.nav-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.nav-item {
   position: relative;
   display: flex;
   align-items: baseline;
   gap: 14px;
   width: 100%;
   padding: 14px 10px 12px;
-  text-align: left;
-  background: transparent;
-  border: none;
   border-bottom: 2px solid transparent;
-  cursor: pointer;
+  color: inherit;
+  text-decoration: none;
   transition: background 0.2s ease, transform 0.2s ease;
   animation: item-in 0.4s ease both;
   animation-delay: calc(var(--i) * 0.07s);
 }
 @keyframes item-in {
-  from { opacity: 0; transform: translateX(-16px); }
-  to { opacity: 1; transform: translateX(0); }
+  from {
+    opacity: 0;
+    transform: translateX(-16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
 }
-.sidebar button:hover {
+.nav-item:hover {
   background: rgba(255, 255, 255, 0.35);
   transform: translateX(6px);
 }
-.sidebar button:hover .num {
+.nav-item:hover .num {
   color: #0ea5e9;
 }
-.sidebar button:active {
+.nav-item:active {
   transform: scale(0.97);
 }
-.sidebar button .num {
+.nav-item .num {
   font-size: 13px;
   color: #6b8aa8;
   transition: color 0.2s ease;
 }
-.sidebar button .name {
+.nav-item .name {
   font-size: 19px;
-  color: #1e3a5f;
   font-weight: 600;
+  color: #1e3a5f;
   white-space: nowrap;
 }
-.sidebar button.active {
+.nav-item.active {
   background: rgba(255, 255, 255, 0.25);
 }
-.sidebar button.active::after {
+.nav-item.active::after {
   content: "";
   position: absolute;
   left: 10px;
@@ -156,18 +248,100 @@ onMounted(async () => {
   animation: line-flow 2s linear infinite;
 }
 @keyframes line-flow {
-  from { background-position: 0% 0; }
-  to { background-position: 200% 0; }
+  from {
+    background-position: 0% 0;
+  }
+  to {
+    background-position: 200% 0;
+  }
 }
-.sidebar button.active .num,
-.sidebar button.active .name {
+.nav-item.active .num,
+.nav-item.active .name {
   color: #0ea5e9;
+}
+.account {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 8px;
+  margin-top: 18px;
+  padding: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.2);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+.account-base {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.account-avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #1e3a5f;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+}
+.account-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+.account-text strong,
+.account-text span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.account-text strong {
+  color: #12263f;
+  font-size: 13px;
+}
+.account-text span {
+  color: #537191;
+  font-size: 11px;
+}
+.account-actions {
+  display: flex;
+  gap: 6px;
+}
+.account-link {
+  flex: 1;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  border: none;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.55);
+  color: #1e3a5f;
+  font: inherit;
+  font-size: 12px;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+.account-link:hover:not(:disabled) {
+  background: #fff;
+  color: #0f172a;
+}
+.account-link:disabled {
+  opacity: 0.5;
+  cursor: wait;
 }
 .toggle {
   position: absolute;
   top: 50%;
   right: -16px;
-  transform: translateY(-50%);
+  z-index: 5;
   width: 32px;
   height: 32px;
   border: none;
@@ -177,8 +351,8 @@ onMounted(async () => {
   font-size: 20px;
   line-height: 1;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+  transform: translateY(-50%);
   cursor: pointer;
-  z-index: 5;
   transition: transform 0.2s ease, background 0.2s ease;
 }
 .toggle:hover {
@@ -195,14 +369,35 @@ onMounted(async () => {
   justify-content: center;
 }
 .sidebar-wrap.collapsed .brand-text,
-.sidebar-wrap.collapsed .name {
+.sidebar-wrap.collapsed .nav-item .name,
+.sidebar-wrap.collapsed .account-text {
   display: none;
 }
-.sidebar-wrap.collapsed .sidebar button {
+.sidebar-wrap.collapsed .nav-item {
   justify-content: center;
   padding: 14px 0 12px;
 }
-.sidebar-wrap.collapsed .sidebar button:hover {
+.sidebar-wrap.collapsed .nav-item:hover {
   transform: none;
+}
+.sidebar-wrap.collapsed .account {
+  align-items: center;
+  padding: 8px 6px;
+}
+.sidebar-wrap.collapsed .account-actions {
+  flex-direction: column;
+  width: 100%;
+  gap: 5px;
+}
+.sidebar-wrap.collapsed .account-link {
+  padding: 5px 0;
+  font-size: 11px;
+}
+.nav-item:focus-visible,
+.brand:focus-visible,
+.account-link:focus-visible,
+.toggle:focus-visible {
+  outline: 2px solid #0ea5e9;
+  outline-offset: 3px;
 }
 </style>
