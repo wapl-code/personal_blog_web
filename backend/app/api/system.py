@@ -6,8 +6,9 @@ from pydantic import BaseModel
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.api.deps import get_current_user
 from app.db.session import get_session
-from app.models import Site
+from app.models import Site, User
 
 router = APIRouter(tags=["系统"])
 logger = logging.getLogger(__name__)
@@ -43,6 +44,9 @@ def readiness():
 
 
 @router.get("/site")
-def site_info(site: Annotated[Site, Depends(load_site)]) -> SiteInfo:
-    """返回可公开展示的站点信息。"""
+def site_info(
+    _current_user: Annotated[User, Depends(get_current_user)],
+    site: Annotated[Site, Depends(load_site)],
+) -> SiteInfo:
+    """返回登录用户可见的站点信息。"""
     return SiteInfo(title=site.title, subtitle=site.subtitle)
