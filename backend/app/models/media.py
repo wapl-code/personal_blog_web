@@ -49,3 +49,24 @@ class HomeSlide(Base):
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
     media: Mapped[Media] = relationship()
+
+
+class PhotoWallItem(Base):
+    __tablename__ = "photo_wall_items"
+    __table_args__ = (
+        UniqueConstraint("media_id", name="uq_photo_wall_items_media_id"),
+        Index("ix_photo_wall_items_sort_order", "sort_order"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    media_id: Mapped[int] = mapped_column(
+        ForeignKey("media.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    sort_order: Mapped[int] = mapped_column(
+        nullable=False, default=0, server_default=text("0")
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    media: Mapped[Media] = relationship()

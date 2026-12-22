@@ -26,7 +26,15 @@
 
       <div class="account">
         <div class="account-base" :title="user?.email || '当前账号'">
-          <span class="account-avatar" aria-hidden="true">{{ initial }}</span>
+          <img
+            v-if="user?.avatar_url"
+            class="account-avatar-image"
+            :src="user.avatar_url"
+            alt=""
+          />
+          <span v-else class="account-avatar" aria-hidden="true">
+            {{ initial }}
+          </span>
           <div class="account-text">
             <strong>{{ user?.display_name || '未登录' }}</strong>
             <span>{{ user?.email }}</span>
@@ -62,27 +70,31 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { getSite } from '../api/site.js'
 import { useAuthStore } from '../stores/auth.js'
+import { useSiteStore } from '../stores/site.js'
 
 const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
+const siteStore = useSiteStore()
 
 const items = [
   { label: '首页', to: '/' },
   { label: '文章', to: '/posts' },
   { label: '项目', to: '/projects' },
   { label: '动态', to: '/moments' },
+  { label: '音乐', to: '/music' },
+  { label: '照片墙', to: '/photos' },
   { label: '关于', to: '/about' },
-  { label: '留言', to: '/guestbook' }
+  { label: '留言', to: '/guestbook' },
+  { label: '设置', to: '/settings' }
 ]
 
 const collapsed = ref(false)
 const loggingOut = ref(false)
-const site = ref({ title: 'wapl 的小站', subtitle: 'WAPL · ORBIT LOG' })
+const site = computed(() => siteStore.settings)
 const user = computed(() => authStore.user)
 const isAdmin = computed(() => authStore.isAdmin)
 const initial = computed(() => {
@@ -94,16 +106,6 @@ function isActive(item) {
   if (item.to === '/') return route.path === '/'
   return route.path === item.to || route.path.startsWith(`${item.to}/`)
 }
-
-onMounted(async () => {
-  try {
-    site.value = await getSite()
-  } catch (error) {
-    if (error?.status !== 401) {
-      console.warn('未能加载站点信息，已使用默认标题。')
-    }
-  }
-})
 
 async function handleLogout() {
   if (loggingOut.value) return
@@ -171,14 +173,25 @@ async function handleLogout() {
 .brand img:hover {
   transform: rotate(-8deg) scale(1.1);
 }
+.brand-text {
+  min-width: 0;
+  overflow: hidden;
+}
 .brand strong {
   display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 20px;
   color: #12263f;
   white-space: nowrap;
 }
 .brand span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 11px;
+  font-family: var(--font-display);
+  font-weight: var(--font-weight-ui);
   letter-spacing: 2px;
   color: #5b7a9e;
   white-space: nowrap;
@@ -216,7 +229,8 @@ async function handleLogout() {
   background: rgba(255, 255, 255, 0.35);
   transform: translateX(6px);
 }
-.nav-item:hover .num {
+.nav-item:hover .num,
+.nav-item:hover .name {
   color: #0ea5e9;
 }
 .nav-item:active {
@@ -224,12 +238,14 @@ async function handleLogout() {
 }
 .nav-item .num {
   font-size: 13px;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   color: #6b8aa8;
   transition: color 0.2s ease;
 }
 .nav-item .name {
   font-size: 19px;
-  font-weight: 600;
+  font-weight: var(--font-weight-ui);
   color: #1e3a5f;
   white-space: nowrap;
 }
@@ -288,7 +304,15 @@ async function handleLogout() {
   background: #1e3a5f;
   color: #fff;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
+}
+.account-avatar-image {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  border-radius: 50%;
+  object-fit: cover;
 }
 .account-text {
   display: flex;

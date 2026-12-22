@@ -267,3 +267,133 @@ def test_media_used_as_article_cover_cannot_be_deleted(media_client):
     )
     assert response.status_code == 409
     assert response.json()["detail"]["code"] == "MEDIA_IN_USE"
+
+
+def test_photo_wall_requires_login_and_reader_cannot_manage(media_client):
+    client = media_client
+    assert client.get("/api/photo-wall").status_code == 401
+    login(client, "reader@example.com")
+    assert client.get("/api/photo-wall").status_code == 200
+    response = client.put(
+        "/api/admin/photo-wall",
+        json={"media_ids": []},
+        headers=CSRF_HEADERS,
+    )
+    assert response.status_code == 403
+    assert response.json()["detail"]["code"] == "FORBIDDEN"
+
+
+def test_photo_wall_selection_order_limits_and_delete_protection(media_client):
+    client = media_client
+    login(client, "admin@example.com")
+    first_media = upload_image(client, "first.png").json()
+    second_media = upload_image(
+        client, "second.gif", GIF_BYTES, "image/gif"
+    ).json()
+    third_media = upload_image(client, "third.png").json()
+
+    response = client.put(
+        "/api/admin/photo-wall",
+        json={"media_ids": [second_media["id"], first_media["id"]]},
+        headers=CSRF_HEADERS,
+    )
+    assert response.status_code == 200
+    items = response.json()["items"]
+    assert [item["media_id"] for item in items] == [
+        second_media["id"],
+        first_media["id"],
+    ]
+    assert [item["sort_order"] for item in items] == [0, 1]
+
+    response = client.get("/api/photo-wall")
+    assert response.status_code == 200
+    assert [item["media_id"] for item in response.json()["items"]] == [
+        second_media["id"],
+        first_media["id"],
+    ]
+
+    response = client.put(
+        "/api/admin/photo-wall",
+        json={"media_ids": [first_media["id"], first_media["id"]]},
+        headers=CSRF_HEADERS,
+    )
+    assert response.status_code == 400
+    assert response.json()["detail"]["code"] == "PHOTO_WALL_ORDER_INVALID"
+
+    response = client.put(
+        "/api/admin/photo-wall",
+        json={"media_ids": [first_media["id"], 999999]},
+        headers=CSRF_HEADERS,
+    )
+    assert response.status_code == 404
+    assert response.json()["detail"]["code"] == "MEDIA_NOT_FOUND"
+
+    response = client.put(
+        "/api/admin/photo-wall",
+        json={"media_ids": list(range(1, 38))},
+        headers=CSRF_HEADERS,
+    )
+    assert response.status_code == 400
+    assert response.json()["detail"]["code"] == "PHOTO_WALL_LIMIT_EXCEEDED"
+
+    response = client.delete(
+        f"/api/admin/media/{first_media['id']}", headers=CSRF_HEADERS
+    )
+    assert response.status_code == 409
+    assert response.json()["detail"]["code"] == "MEDIA_IN_USE"
+
+    response = client.put(
+        "/api/admin/photo-wall",
+        json={"media_ids": [third_media["id"]]},
+        headers=CSRF_HEADERS,
+    )
+    assert response.status_code == 200
+    assert client.delete(
+        f"/api/admin/media/{first_media['id']}", headers=CSRF_HEADERS
+    ).status_code == 204
+
+
+def test_site_settings_require_admin_and_can_be_updated(media_client):
+    client = media_client
+    assert client.get("/api/admin/site").status_code == 401
+    login(client, "reader@example.com")
+    assert client.get("/api/admin/site").status_code == 403
+    site_info = client.get("/api/site").json()
+    assert site_info["title"] == "wapl 的小站"
+    assert site_info["display_name"] == "wapl"
+    assert site_info["status_badges"][0]["label"] == "Vue 3"
+
+    login(client, "admin@example.com")
+    response = client.get("/api/admin/site")
+    assert response.status_code == 200
+    assert response.json()["social_links"][0]["label"] == "GitHub"
+
+    payload = {
+        "title": "新的小站",
+        "subtitle": "NEW SUBTITLE",
+        "display_name": "新的昵称",
+        "bio": "新的签名",
+        "avatar_url": "/api/media/1",
+        "started_at": "2026-12-20T10:00:00+08:00",
+        "social_links": [
+            {"label": "GitHub", "url": "https://github.com/example"},
+            {"label": "邮箱", "url": "mailto:me@example.com"},
+        ],
+        "footer_links": [{"label": "备案", "url": "https://example.com/icp"}],
+        "status_badges": [{"label": "Vue 3", "tone": "vue"}],
+        "about_markdown": "## 关于\n\n你好。",
+    }
+    response = client.put(
+        "/api/admin/site", json=payload, headers=CSRF_HEADERS
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["title"] == "新的小站"
+    assert data["social_links"] == payload["social_links"]
+    assert data["footer_links"] == payload["footer_links"]
+    assert data["about_markdown"] == payload["about_markdown"]
+
+    site_info = client.get("/api/site").json()
+    assert site_info["display_name"] == "新的昵称"
+    assert site_info["bio"] == "新的签名"
+    assert site_info["started_at"].startswith("2026-12-20T10:00:00")

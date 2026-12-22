@@ -31,6 +31,9 @@ class User(Base):
     role: Mapped[str] = mapped_column(
         String(16), nullable=False, default="user", server_default=text("'user'")
     )
+    avatar_stored_name: Mapped[str | None] = mapped_column(
+        String(255), nullable=True
+    )
     email_verified_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
@@ -46,6 +49,12 @@ class User(Base):
         server_default=func.now(),
         onupdate=func.now(),
     )
+
+    @property
+    def avatar_url(self) -> str | None:
+        if not self.avatar_stored_name:
+            return None
+        return f"/api/account/avatar/{self.id}?v={self.avatar_stored_name}"
 
 
 class AuthSession(Base):

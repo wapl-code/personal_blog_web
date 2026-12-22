@@ -6,7 +6,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
-from app.models import HomeSlide, Media, Post, Project
+from app.models import HomeSlide, Media, MomentImage, PhotoWallItem, Post, Project
 from app.schemas.media import MediaSummary
 
 logger = logging.getLogger(__name__)
@@ -148,6 +148,14 @@ def delete_media(session: Session, settings: Settings, media_id: int) -> None:
                 Project.description_md.contains(media_url),
             )
         )
+    ) is not None:
+        raise MediaInUse()
+    if session.scalar(
+        select(PhotoWallItem.id).where(PhotoWallItem.media_id == media_id)
+    ) is not None:
+        raise MediaInUse()
+    if session.scalar(
+        select(MomentImage.id).where(MomentImage.media_id == media_id)
     ) is not None:
         raise MediaInUse()
     path = media_file_path(settings, media)

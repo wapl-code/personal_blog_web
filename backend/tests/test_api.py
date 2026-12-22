@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from unittest.mock import Mock
 
 import pytest
@@ -45,11 +46,34 @@ def test_health_does_not_require_db(api):
     session.get.assert_not_called()
 
 
-def test_site_only_exposes_public_fields(auth_api):
+def test_site_returns_settings_for_authenticated_users(auth_api):
     client, session = auth_api
-    session.get.return_value = Site(id=1, title="测试", subtitle="Blog")
+    session.get.return_value = Site(
+        id=1,
+        title="测试",
+        subtitle="Blog",
+        display_name="Tester",
+        bio="签名",
+        avatar_url="/api/media/1",
+        started_at=datetime(2026, 12, 19, 14, 33, 41, tzinfo=UTC),
+        social_links=[{"label": "GitHub", "url": "https://github.com/test"}],
+        footer_links=[{"label": "备案", "url": "https://example.com"}],
+        status_badges=[{"label": "Vue 3", "tone": "vue"}],
+        about_markdown="关于我",
+    )
     assert client.get("/api/ready").json() == {"status": "ready"}
-    assert client.get("/api/site").json() == {"title": "测试", "subtitle": "Blog"}
+    data = client.get("/api/site").json()
+    assert data["title"] == "测试"
+    assert data["subtitle"] == "Blog"
+    assert data["display_name"] == "Tester"
+    assert data["bio"] == "签名"
+    assert data["avatar_url"] == "/api/media/1"
+    assert data["social_links"] == [
+        {"label": "GitHub", "url": "https://github.com/test"}
+    ]
+    assert data["footer_links"] == [{"label": "备案", "url": "https://example.com"}]
+    assert data["status_badges"] == [{"label": "Vue 3", "tone": "vue"}]
+    assert data["about_markdown"] == "关于我"
 
 
 def test_site_requires_login(api):

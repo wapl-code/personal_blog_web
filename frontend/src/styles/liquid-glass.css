@@ -1,0 +1,89 @@
+.liquid-glass {
+  --liquid-bg:
+    radial-gradient(130% 95% at 8% -12%, rgba(255, 255, 255, 0.72), transparent 48%),
+    radial-gradient(100% 90% at 100% 112%, rgba(255, 255, 255, 0.3), transparent 56%),
+    linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.4) 0%,
+      rgba(255, 255, 255, 0.22) 42%,
+      rgba(255, 255, 255, 0.34) 100%
+    );
+  --liquid-border: rgba(255, 255, 255, 0.58);
+  --liquid-shadow:
+    0 26px 64px rgba(4, 12, 28, 0.28),
+    0 2px 6px rgba(4, 12, 28, 0.12),
+    inset 0 2px 1px rgba(255, 255, 255, 0.72),
+    inset 0 -6px 14px rgba(255, 255, 255, 0.1),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border: 1px solid var(--liquid-border);
+  background: var(--liquid-bg);
+  box-shadow: var(--liquid-shadow);
+  -webkit-backdrop-filter: blur(28px) saturate(1.35) brightness(1.1);
+  backdrop-filter: blur(28px) saturate(1.35) brightness(1.1);
+}
+
+.liquid-glass::before,
+.liquid-glass::after {
+  position: absolute;
+  pointer-events: none;
+  content: '';
+}
+
+.liquid-glass::before {
+  inset: 0;
+  z-index: 0;
+  background:
+    linear-gradient(
+      116deg,
+      rgba(255, 255, 255, 0.28) 0%,
+      rgba(255, 255, 255, 0) 26%,
+      rgba(255, 255, 255, 0) 58%,
+      rgba(255, 255, 255, 0.16) 78%,
+      rgba(255, 255, 255, 0) 100%
+    ),
+    radial-gradient(70% 60% at 12% 0%, rgba(255, 255, 255, 0.36), transparent 70%);
+}
+
+.liquid-glass::after {
+  inset: 1px;
+  z-index: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.22),
+    rgba(255, 255, 255, 0) 20%,
+    rgba(255, 255, 255, 0) 76%,
+    rgba(255, 255, 255, 0.12)
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.14);
+}
+
+.liquid-glass > * {
+  position: relative;
+  z-index: 2;
+}
+
+.liquid-glass.liquid-glass-error {
+  --liquid-bg:
+    radial-gradient(120% 95% at 8% -12%, rgba(255, 255, 255, 0.55), transparent 48%),
+    linear-gradient(135deg, rgba(255, 232, 232, 0.58), rgba(255, 210, 210, 0.24));
+  --liquid-border: rgba(255, 186, 186, 0.68);
+}
+
+.liquid-glass.liquid-tiltable {
+  transform: perspective(1100px) rotateX(var(--rotate-x, 0deg))
+    rotateY(var(--rotate-y, 0deg));
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .liquid-glass.liquid-tiltable {
+    transition: none;
+  }
+}

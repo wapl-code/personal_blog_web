@@ -5,12 +5,35 @@ import AdminLayout from '../layouts/AdminLayout.vue'
 import AuthLayout from '../layouts/AuthLayout.vue'
 import SiteLayout from '../layouts/SiteLayout.vue'
 import { useAuthStore } from '../stores/auth.js'
+import { useSiteStore } from '../stores/site.js'
+import AdminPostEditorView from '../views/admin/AdminPostEditorView.vue'
+import AdminPostsView from '../views/admin/AdminPostsView.vue'
 import AdminOverviewView from '../views/admin/AdminOverviewView.vue'
+import AdminMediaView from '../views/admin/AdminMediaView.vue'
+import AdminGuestbookView from '../views/admin/AdminGuestbookView.vue'
+import AdminMomentEditorView from '../views/admin/AdminMomentEditorView.vue'
+import AdminMomentsView from '../views/admin/AdminMomentsView.vue'
+import AdminPhotoWallView from '../views/admin/AdminPhotoWallView.vue'
 import AdminPlaceholderView from '../views/admin/AdminPlaceholderView.vue'
+import AdminProjectEditorView from '../views/admin/AdminProjectEditorView.vue'
+import AdminProjectsView from '../views/admin/AdminProjectsView.vue'
+import AdminSettingsView from '../views/admin/AdminSettingsView.vue'
 import ForgotPasswordView from '../views/auth/ForgotPasswordView.vue'
+import GuestbookView from '../views/site/GuestbookView.vue'
 import LoginView from '../views/auth/LoginView.vue'
 import RegisterView from '../views/auth/RegisterView.vue'
+import PostDetailView from '../views/site/PostDetailView.vue'
+import PostListView from '../views/site/PostListView.vue'
+import MomentListView from '../views/site/MomentListView.vue'
+import ProjectDetailView from '../views/site/ProjectDetailView.vue'
+import ProjectListView from '../views/site/ProjectListView.vue'
+import MusicView from '../views/site/MusicView.vue'
+import AboutView from '../views/site/AboutView.vue'
+import AccountSettingsView from '../views/site/AccountSettingsView.vue'
+import PhotoWallEntryView from '../views/site/PhotoWallEntryView.vue'
+import PhotoWallView from '../views/site/PhotoWallView.vue'
 import SiteMessageView from '../views/site/SiteMessageView.vue'
+import SecretLinkView from '../views/site/SecretLinkView.vue'
 
 const routes = [
   {
@@ -66,32 +89,80 @@ const routes = [
       {
         path: 'posts',
         name: 'admin-posts',
-        component: AdminPlaceholderView,
-        meta: { title: '文章管理', description: '文章列表、编辑器和发布流程将在内容模块阶段接入。' }
+        component: AdminPostsView,
+        meta: { title: '文章管理' }
+      },
+      {
+        path: 'posts/new',
+        name: 'admin-post-new',
+        component: AdminPostEditorView,
+        meta: { title: '新建文章' }
+      },
+      {
+        path: 'posts/:id/edit',
+        name: 'admin-post-edit',
+        component: AdminPostEditorView,
+        meta: { title: '编辑文章' }
       },
       {
         path: 'projects',
         name: 'admin-projects',
-        component: AdminPlaceholderView,
-        meta: { title: '项目管理', description: '这里将维护项目展示、链接和排序。' }
+        component: AdminProjectsView,
+        meta: { title: '项目管理' }
+      },
+      {
+        path: 'projects/new',
+        name: 'admin-project-new',
+        component: AdminProjectEditorView,
+        meta: { title: '新建项目' }
+      },
+      {
+        path: 'projects/:id/edit',
+        name: 'admin-project-edit',
+        component: AdminProjectEditorView,
+        meta: { title: '编辑项目' }
+      },
+      {
+        path: 'media',
+        name: 'admin-media',
+        component: AdminMediaView,
+        meta: { title: '图库' }
+      },
+      {
+        path: 'photo-wall',
+        name: 'admin-photo-wall',
+        component: AdminPhotoWallView,
+        meta: { title: '照片墙' }
       },
       {
         path: 'moments',
         name: 'admin-moments',
-        component: AdminPlaceholderView,
-        meta: { title: '动态管理', description: '这里将维护短动态和图片内容。' }
+        component: AdminMomentsView,
+        meta: { title: '动态管理' }
+      },
+      {
+        path: 'moments/new',
+        name: 'admin-moment-new',
+        component: AdminMomentEditorView,
+        meta: { title: '新建动态' }
+      },
+      {
+        path: 'moments/:id/edit',
+        name: 'admin-moment-edit',
+        component: AdminMomentEditorView,
+        meta: { title: '编辑动态' }
       },
       {
         path: 'guestbook',
         name: 'admin-guestbook',
-        component: AdminPlaceholderView,
-        meta: { title: '留言管理', description: '这里将处理留言审核、回复和删除。' }
+        component: AdminGuestbookView,
+        meta: { title: '留言管理' }
       },
       {
         path: 'settings',
         name: 'admin-settings',
-        component: AdminPlaceholderView,
-        meta: { title: '站点设置', description: '这里将维护站点标题、资料和社交链接。' }
+        component: AdminSettingsView,
+        meta: { title: '站点设置' }
       },
       {
         path: ':pathMatch(.*)*',
@@ -100,6 +171,12 @@ const routes = [
         meta: { title: '页面不存在', description: '这个后台页面不存在，请从左侧导航重新进入。' }
       }
     ]
+  },
+  {
+    path: '/photos/wall',
+    name: 'photo-wall',
+    component: PhotoWallView,
+    meta: { requiresAuth: true, title: '照片墙' }
   },
   {
     path: '/',
@@ -115,44 +192,71 @@ const routes = [
       {
         path: 'posts',
         name: 'posts',
-        component: SiteMessageView,
-        meta: { title: '文章', description: '文章列表将在内容模块阶段接入。' }
+        component: PostListView,
+        meta: { title: '文章' }
       },
       {
         path: 'posts/:slug',
         name: 'post-detail',
-        component: SiteMessageView,
-        meta: { title: '文章', description: '单篇文章的内容会显示在这里。' }
+        component: PostDetailView,
+        meta: { title: '文章' }
       },
       {
         path: 'projects',
         name: 'projects',
-        component: SiteMessageView,
-        meta: { title: '项目', description: '项目与作品展示将在后续阶段接入。' }
+        component: ProjectListView,
+        meta: { title: '项目' }
       },
       {
         path: 'projects/:slug',
         name: 'project-detail',
-        component: SiteMessageView,
-        meta: { title: '项目', description: '单个项目的介绍会显示在这里。' }
+        component: ProjectDetailView,
+        meta: { title: '项目' }
       },
       {
         path: 'moments',
         name: 'moments',
-        component: SiteMessageView,
-        meta: { title: '动态', description: '短动态和生活记录将在后续阶段接入。' }
+        component: MomentListView,
+        meta: { title: '动态' }
+      },
+      {
+        path: 'music',
+        name: 'music',
+        component: MusicView,
+        meta: { title: '音乐' }
+      },
+      {
+        path: 'photos',
+        name: 'photos',
+        component: PhotoWallEntryView,
+        meta: {
+          title: '照片墙',
+          description: '在照片之间，慢慢走。'
+        }
       },
       {
         path: 'about',
         name: 'about',
-        component: SiteMessageView,
-        meta: { title: '关于', description: '个人介绍、联系方式和友链会显示在这里。' }
+        component: AboutView,
+        meta: { title: '关于' }
       },
       {
         path: 'guestbook',
         name: 'guestbook',
-        component: SiteMessageView,
-        meta: { title: '留言', description: '留言功能将在后续阶段接入。' }
+        component: GuestbookView,
+        meta: { title: '留言' }
+      },
+      {
+        path: 'settings',
+        name: 'account-settings',
+        component: AccountSettingsView,
+        meta: { title: '设置' }
+      },
+      {
+        path: 'links/:platform',
+        name: 'secret-link',
+        component: SecretLinkView,
+        meta: { title: '暂时不透露' }
       },
       {
         path: 'forbidden',
@@ -200,7 +304,9 @@ router.beforeEach(async (to) => {
 })
 
 router.afterEach((to) => {
-  document.title = to.meta.title ? `${to.meta.title} · wapl 的小站` : 'wapl 的小站'
+  const siteStore = useSiteStore()
+  const base = siteStore.settings.title || 'wapl 的小站'
+  document.title = to.meta.title ? `${to.meta.title} · ${base}` : base
 })
 
 export default router
