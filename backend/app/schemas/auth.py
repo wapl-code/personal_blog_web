@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, SecretStr, field_validator
@@ -57,3 +58,5 @@ class UserResponse(BaseModel):
     email: str
     display_name: str
     role: str
+    avatar_url: str | None
+    created_at: datetime

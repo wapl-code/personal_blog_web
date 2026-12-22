@@ -46,8 +46,12 @@ export async function apiRequest(path, options = {}) {
 
   let payload
   if (body !== undefined) {
-    headers['Content-Type'] = 'application/json'
-    payload = JSON.stringify(body)
+    if (typeof FormData !== 'undefined' && body instanceof FormData) {
+      payload = body
+    } else {
+      headers['Content-Type'] = 'application/json'
+      payload = JSON.stringify(body)
+    }
   }
 
   let response

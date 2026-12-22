@@ -1,19 +1,36 @@
 <template>
-  <div class="auth-page">
-    <div class="auth-panel">
-      <div class="fish-row">
-        <button
-          type="button"
-          class="fish-btn"
-          :class="{ spin: spinning }"
-          aria-label="戳一下大肥鱼"
-          @click="onFishClick"
-        >
-          <img class="fish-icon" src="/dafeiyu.webp" alt="" />
-        </button>
-        <p class="bubble" aria-live="polite">{{ say }}</p>
+  <div class="auth-shell">
+    <div class="bg-earth" aria-hidden="true">
+      <picture>
+        <source media="(max-width: 820px)" type="image/webp" srcset="/earth-wide.webp" />
+        <source type="image/webp" srcset="/earth.webp" />
+        <source media="(max-width: 820px)" srcset="/earth-wide.jpg" />
+        <img src="/earth.jpg" alt="" decoding="async" fetchpriority="high" />
+      </picture>
+    </div>
+    <div class="auth-page">
+      <div class="auth-panel">
+        <div class="fish-row">
+          <button
+            type="button"
+            class="fish-btn"
+            :class="{ spin: spinning }"
+            aria-label="戳一下大肥鱼"
+            @click="onFishClick"
+          >
+            <img
+              class="fish-icon"
+              src="/dafeiyu-160.webp"
+              alt=""
+              width="52"
+              height="52"
+              decoding="async"
+            />
+          </button>
+          <p class="bubble" aria-live="polite">{{ say }}</p>
+        </div>
+        <RouterView />
       </div>
-      <RouterView />
     </div>
   </div>
 </template>
@@ -62,3 +79,14 @@ onBeforeUnmount(() => {
   clearTimeout(spinTimer)
 })
 </script>
+
+<style scoped>
+.auth-shell {
+  position: relative;
+  z-index: 0;
+  min-height: 100vh;
+}
+.auth-page {
+  z-index: 1;
+}
+</style>

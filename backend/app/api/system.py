@@ -2,21 +2,17 @@ import logging
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
 from app.db.session import get_session
 from app.models import Site, User
+from app.schemas.site import SiteSettings
+from app.services.site import site_settings_from_model
 
 router = APIRouter(tags=["系统"])
 logger = logging.getLogger(__name__)
-
-
-class SiteInfo(BaseModel):
-    title: str
-    subtitle: str
 
 
 def load_site(session: Annotated[Session, Depends(get_session)]) -> Site:
@@ -43,10 +39,10 @@ def readiness():
     return {"status": "ready"}
 
 
-@router.get("/site")
+@router.get("/site", response_model=SiteSettings)
 def site_info(
     _current_user: Annotated[User, Depends(get_current_user)],
     site: Annotated[Site, Depends(load_site)],
-) -> SiteInfo:
+) -> SiteSettings:
     """返回登录用户可见的站点信息。"""
-    return SiteInfo(title=site.title, subtitle=site.subtitle)
+    return site_settings_from_model(site)

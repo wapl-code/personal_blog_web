@@ -140,7 +140,14 @@ def test_password_login_me_and_logout(auth_client):
     )
     assert response.status_code == 200
     user = response.json()
-    assert set(user) == {"id", "email", "display_name", "role"}
+    assert set(user) == {
+        "id",
+        "email",
+        "display_name",
+        "role",
+        "avatar_url",
+        "created_at",
+    }
     assert user["email"] == "user@example.com"
     assert user["display_name"] == "Normal User"
     assert user["role"] == "user"
@@ -265,7 +272,14 @@ def test_registration_verifies_email_and_logs_in(auth_client, fake_email):
     )
     assert response.status_code == 201
     user = response.json()
-    assert set(user) == {"id", "email", "display_name", "role"}
+    assert set(user) == {
+        "id",
+        "email",
+        "display_name",
+        "role",
+        "avatar_url",
+        "created_at",
+    }
     assert user["email"] == email
     assert user["display_name"] == "New User"
     assert user["role"] == "user"

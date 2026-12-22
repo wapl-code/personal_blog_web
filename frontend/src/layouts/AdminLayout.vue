@@ -67,6 +67,8 @@ const navItems = [
   { label: '概览', to: '/admin', exact: true },
   { label: '文章', to: '/admin/posts' },
   { label: '项目', to: '/admin/projects' },
+  { label: '图库', to: '/admin/media' },
+  { label: '照片墙', to: '/admin/photo-wall' },
   { label: '动态', to: '/admin/moments' },
   { label: '留言', to: '/admin/guestbook' },
   { label: '站点设置', to: '/admin/settings' }
@@ -124,7 +126,7 @@ async function handleLogout() {
   border-radius: 12px;
   background: linear-gradient(135deg, #38bdf8, #2563eb);
   font-size: 20px;
-  font-weight: 800;
+  font-weight: 600;
 }
 .admin-brand strong {
   display: block;
@@ -135,6 +137,7 @@ async function handleLogout() {
   display: block;
   margin-top: 2px;
   font-size: 11px;
+  font-weight: var(--font-weight-ui);
   letter-spacing: 2px;
   color: #9bb6d8;
 }
@@ -148,6 +151,7 @@ async function handleLogout() {
   border-radius: 9px;
   color: #b9cce4;
   font-size: 14px;
+  font-weight: var(--font-weight-ui);
   letter-spacing: 1px;
   text-decoration: none;
   transition: background 0.18s ease, color 0.18s ease;
@@ -230,7 +234,10 @@ async function handleLogout() {
 }
 .admin-topbar h1 {
   margin: 0;
-  font-size: 26px;
+  font-family: var(--font-display);
+  font-size: 32px;
+  font-weight: var(--font-weight-title);
+  letter-spacing: var(--title-letter-spacing);
 }
 .admin-back {
   color: #2563eb;

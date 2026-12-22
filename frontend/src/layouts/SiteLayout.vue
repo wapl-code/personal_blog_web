@@ -11,7 +11,18 @@
 </template>
 
 <script setup>
+import { onMounted } from 'vue'
 import Sidebar from '../components/Sidebar.vue'
+import { useMusicStore } from '../stores/music.js'
+import { useSiteStore } from '../stores/site.js'
+
+const musicStore = useMusicStore()
+const siteStore = useSiteStore()
+
+onMounted(() => {
+  void musicStore.initialize()
+  void siteStore.ensureLoaded()
+})
 </script>
 
 <style scoped>
@@ -25,7 +36,9 @@ import Sidebar from '../components/Sidebar.vue'
   position: fixed;
   inset: 0;
   z-index: 0;
-  background: url('/home-bg.jpg') center / cover no-repeat;
+  overflow: hidden;
+  background: url('/home-bg-together.jpg') center / cover no-repeat;
+  pointer-events: none;
 }
 .site-frame {
   position: relative;

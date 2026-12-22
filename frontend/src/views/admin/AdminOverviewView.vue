@@ -4,7 +4,7 @@
       <p class="eyebrow">WAPL ADMIN</p>
       <h2>你好，{{ authStore.user?.display_name || '管理员' }}</h2>
       <p>
-        你已经通过管理员权限校验。文章、项目、动态和留言的管理功能会在后续阶段接入。
+        你已经通过管理员权限校验。文章、项目、图库、动态和留言管理都已经接入。
       </p>
     </section>
 
@@ -76,7 +76,7 @@ onMounted(async () => {
 }
 .admin-card h2 {
   margin: 0 0 12px;
-  font-size: 26px;
+  font-size: 20px;
 }
 .admin-card p {
   margin: 0;

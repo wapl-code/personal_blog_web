@@ -9,6 +9,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "dompurify": "^3.5.2",
+    "markdown-it": "^15.2.0",
     "pinia": "^4.1.1",
     "vue": "^3.4.0",
     "vue-router": "^4.6.5"

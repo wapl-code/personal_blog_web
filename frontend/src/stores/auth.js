@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { authApi } from '../api/auth.js'
+import { useMusicStore } from './music.js'
 
 let initializationPromise = null
 
@@ -38,6 +39,10 @@ export const useAuthStore = defineStore('auth', {
       this.user = null
       this.initialized = true
     },
+    setUser(user) {
+      this.user = user
+      this.initialized = true
+    },
     async loginWithCode(email, code) {
       this.user = await authApi.loginWithCode({ email, code })
       this.initialized = true
@@ -60,6 +65,7 @@ export const useAuthStore = defineStore('auth', {
         if (error?.status !== 401) throw error
       }
       this.clearSession()
+      useMusicStore().stop()
     },
     sendLoginCode(email) {
       return authApi.sendLoginCode(email)

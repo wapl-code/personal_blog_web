@@ -16,7 +16,7 @@
   margin: auto 0;
   text-align: left;
   color: #fff;
-  font-family: "Noto Serif SC", serif;
+  font-family: var(--font-body);
 }
 
 .auth-panel::before {
@@ -90,9 +90,10 @@
 
 .auth-title {
   margin: 0 0 6px;
-  font-size: 26px;
-  font-weight: 500;
-  letter-spacing: 3px;
+  font-family: var(--font-display);
+  font-size: 32px;
+  font-weight: var(--font-weight-title);
+  letter-spacing: var(--title-letter-spacing);
   line-height: 1.3;
   text-shadow: 0 1px 8px rgba(0, 0, 0, 0.45);
 }

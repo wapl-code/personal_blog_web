@@ -2,6 +2,27 @@
 
 from app.db.base import Base
 from app.models.auth import AuthRateLimit, AuthSession, EmailCode, User
+from app.models.guestbook import GuestbookMessage
+from app.models.media import HomeSlide, Media, PhotoWallItem
+from app.models.moment import Moment, MomentImage
+from app.models.post import Post, Tag
+from app.models.project import Project
 from app.models.site import Site
 
-__all__ = ["AuthRateLimit", "AuthSession", "Base", "EmailCode", "Site", "User"]
+__all__ = [
+    "AuthRateLimit",
+    "AuthSession",
+    "Base",
+    "EmailCode",
+    "GuestbookMessage",
+    "HomeSlide",
+    "Media",
+    "Moment",
+    "MomentImage",
+    "PhotoWallItem",
+    "Post",
+    "Project",
+    "Site",
+    "Tag",
+    "User",
+]
