@@ -24,8 +24,9 @@
           <template v-if="post.cover_url && !broken.has(post.id)">
             <img
               class="bento-cover"
-              :src="post.cover_url"
+              :src="mediaUrl(post.cover_url, index === 0 ? 1000 : 600)"
               alt=""
+              decoding="async"
               @error="markBroken(post.id)"
             />
           </template>
@@ -48,6 +49,7 @@
 <script setup>
 import { computed, reactive } from 'vue'
 import { formatDate } from '../utils/date.js'
+import { mediaUrl } from '../utils/media.js'
 
 const props = defineProps({
   articles: { type: Array, default: () => [] }

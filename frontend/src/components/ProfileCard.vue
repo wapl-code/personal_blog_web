@@ -2,7 +2,14 @@
   <section v-tilt="14" class="card liquid-glass profile-card">
     <div class="card-content">
       <div class="top">
-        <img class="avatar" :src="avatar" :alt="displayName" />
+        <img
+          class="avatar"
+          :src="mediaUrl(avatar, 320)"
+          :alt="displayName"
+          width="96"
+          height="96"
+          decoding="async"
+        />
         <div class="intro">
           <h2>{{ displayName }}</h2>
           <p>{{ bio }}</p>
@@ -70,6 +77,7 @@
 <script setup>
 import { onBeforeUnmount, ref } from 'vue'
 import PlatformIcon from './PlatformIcon.vue'
+import { mediaUrl } from '../utils/media.js'
 
 defineProps({
   avatar: { type: String, default: '/avatar.jpg' },

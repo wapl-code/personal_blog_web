@@ -41,8 +41,9 @@
         <img
           v-if="project.cover_url && !coverFailed"
           class="project-cover"
-          :src="project.cover_url"
+          :src="mediaUrl(project.cover_url, 1600)"
           alt=""
+          decoding="async"
           @error="coverFailed = true"
         />
 
@@ -63,6 +64,7 @@ import { useRoute } from 'vue-router'
 import { getProject } from '../../api/projects.js'
 import { useSiteStore } from '../../stores/site.js'
 import { renderMarkdown } from '../../utils/markdown.js'
+import { mediaUrl } from '../../utils/media.js'
 
 const route = useRoute()
 const siteStore = useSiteStore()

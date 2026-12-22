@@ -20,6 +20,7 @@
               :src="activeSlide.url"
               :alt="activeSlide.alt || '精选图片'"
               draggable="false"
+              decoding="async"
               @error="markBroken(activeSlide.url)"
             />
           </div>

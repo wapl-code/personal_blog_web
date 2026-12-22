@@ -32,9 +32,10 @@
             <img
               v-if="post.cover_url && !brokenCovers.has(post.id)"
               class="post-card-cover"
-              :src="post.cover_url"
+              :src="mediaUrl(post.cover_url, 800)"
               alt=""
               loading="lazy"
+              decoding="async"
               @error="markCoverBroken(post.id)"
             />
             <div v-else class="post-card-cover post-card-cover-fallback"></div>
@@ -89,6 +90,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { listPosts } from '../../api/posts.js'
 import { formatDate } from '../../utils/date.js'
+import { mediaUrl } from '../../utils/media.js'
 
 const pageSize = 10
 const posts = ref([])

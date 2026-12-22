@@ -37,9 +37,10 @@
           <div class="project-cover" :class="`project-tone-${index % 4}`">
             <img
               v-if="project.cover_url"
-              :src="project.cover_url"
+              :src="mediaUrl(project.cover_url, 800)"
               alt=""
               loading="lazy"
+              decoding="async"
               @error="onCoverError(project)"
             />
             <span v-else class="project-cover-mark" aria-hidden="true">
@@ -74,6 +75,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { listProjects } from '../../api/projects.js'
+import { mediaUrl } from '../../utils/media.js'
 
 const pageSize = 9
 const projects = ref([])

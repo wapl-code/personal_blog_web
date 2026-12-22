@@ -60,6 +60,7 @@ import ProfileCard from './ProfileCard.vue'
 import { useMusicStore } from '../stores/music.js'
 import { useSiteStore } from '../stores/site.js'
 import { listPhotoWall } from '../api/photoWall.js'
+import { mediaUrl } from '../utils/media.js'
 
 const music = useMusicStore()
 const site = useSiteStore()
@@ -73,7 +74,7 @@ const error = ref('')
 
 const gallerySlides = computed(() =>
   homeSlides.value.map((slide) => ({
-    url: slide.url,
+    url: mediaUrl(slide.url, 1000),
     alt: slide.original_name || '首页轮播图'
   }))
 )

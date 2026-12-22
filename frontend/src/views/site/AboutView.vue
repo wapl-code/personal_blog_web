@@ -13,8 +13,11 @@
         <aside v-tilt="14" class="about-profile liquid-glass">
           <div class="about-avatar-wrap">
             <img
-              :src="site.settings.avatar_url"
+              :src="mediaUrl(site.settings.avatar_url, 400)"
               :alt="site.settings.display_name"
+              width="128"
+              height="128"
+              decoding="async"
             />
           </div>
           <h2>{{ site.settings.display_name }}</h2>
@@ -56,6 +59,7 @@
 import { computed } from 'vue'
 import { useSiteStore } from '../../stores/site.js'
 import { renderMarkdown } from '../../utils/markdown.js'
+import { mediaUrl } from '../../utils/media.js'
 
 const site = useSiteStore()
 

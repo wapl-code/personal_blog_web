@@ -2,6 +2,8 @@
 
 前端使用 Vue 3、Vite、Vue Router 和 Pinia，后端使用 FastAPI、SQLAlchemy、Alembic 和 PostgreSQL。站点内容需要登录后访问，管理员通过独立的 `/admin` 布局进入后台。
 
+生产部署步骤、Nginx 和 systemd 示例见 [docs/deployment.md](docs/deployment.md)。
+
 ## 本机开发
 
 在项目根目录打开 PowerShell。已配置的 Windows 服务 `wapl-postgres17` 随系统启动，仅监听 `127.0.0.1:55432`。应用使用普通角色 `wapl` 连接 `wapl_blog`，连接配置保存在 `backend/.env`。现有 MySQL 实例独立运行。

@@ -71,9 +71,10 @@
               rel="noopener"
             >
               <img
-                :src="image.url"
+                :src="mediaUrl(image.url, 1000)"
                 :alt="image.original_name"
                 loading="lazy"
+                decoding="async"
               />
             </a>
           </div>
@@ -106,6 +107,7 @@ import { computed, onMounted, ref } from 'vue'
 import { listMoments } from '../../api/moments.js'
 import { useAuthStore } from '../../stores/auth.js'
 import { formatDateTime } from '../../utils/date.js'
+import { mediaUrl } from '../../utils/media.js'
 
 const authStore = useAuthStore()
 const pageSize = 10

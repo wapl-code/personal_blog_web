@@ -1,8 +1,8 @@
 """在临时 PostgreSQL schema 和临时上传目录中验证图库接口。"""
 
-import base64
 import os
 from datetime import UTC, datetime
+from io import BytesIO
 from pathlib import Path
 from uuid import uuid4
 
@@ -10,6 +10,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
+from PIL import Image
 from sqlalchemy.orm import Session
 from sqlalchemy.schema import CreateSchema, DropSchema
 
@@ -25,9 +26,9 @@ pytestmark = pytest.mark.skipif(
 
 PASSWORD = "correct horse battery staple"
 CSRF_HEADERS = {"X-Requested-With": "XMLHttpRequest"}
-PNG_BYTES = base64.b64decode(
-    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl2Z5sAAAAASUVORK5CYII="
-)
+_PNG_BUFFER = BytesIO()
+Image.new("RGB", (64, 64), (40, 80, 120)).save(_PNG_BUFFER, "PNG")
+PNG_BYTES = _PNG_BUFFER.getvalue()
 GIF_BYTES = b"GIF89a" + b"\x00" * 20
 
 
@@ -132,6 +133,11 @@ def test_media_upload_access_logout_and_delete(media_client):
     assert response.status_code == 200
     assert response.headers["content-type"] == "image/png"
     assert response.content == PNG_BYTES
+
+    response = client.get(f"{media['url']}?w=800")
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "image/webp"
+    assert response.content.startswith(b"RIFF")
 
     response = client.get("/api/admin/media")
     assert response.json()["total"] == 1

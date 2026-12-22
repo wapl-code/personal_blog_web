@@ -2,7 +2,7 @@
   <div class="sidebar-wrap" :class="{ collapsed }">
     <nav class="sidebar" aria-label="站点导航">
       <RouterLink class="brand" to="/" title="回到首页">
-        <img src="/dafeiyu.webp" alt="" />
+        <img src="/dafeiyu-160.webp" alt="" width="48" height="48" decoding="async" />
         <div class="brand-text">
           <strong>{{ site.title }}</strong>
           <span>{{ site.subtitle }}</span>
@@ -31,6 +31,9 @@
             class="account-avatar-image"
             :src="user.avatar_url"
             alt=""
+            width="30"
+            height="30"
+            decoding="async"
           />
           <span v-else class="account-avatar" aria-hidden="true">
             {{ initial }}
@@ -137,7 +140,7 @@ async function handleLogout() {
   padding: 28px 22px;
   border-radius: 28px;
   overflow: hidden;
-  background: url("/cloud.jpg") center 30% / cover no-repeat;
+  background: url("/cloud-600.webp") center 30% / cover no-repeat;
   color: #1e3a5f;
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
   transition: padding 0.3s ease;

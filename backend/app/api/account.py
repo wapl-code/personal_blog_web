@@ -116,7 +116,7 @@ def get_avatar(
     return FileResponse(
         path,
         media_type=avatar_media_type(user),
-        headers={"Cache-Control": "private, max-age=3600"},
+        headers={"Cache-Control": "private, max-age=2592000"},
     )
 
 

@@ -68,6 +68,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import PhotoBall from '../../components/PhotoBall.vue'
 import { listPhotoWall } from '../../api/photoWall.js'
 import { useAuthStore } from '../../stores/auth.js'
+import { mediaUrl } from '../../utils/media.js'
 
 const authStore = useAuthStore()
 const photos = ref([])
@@ -78,7 +79,7 @@ const selectedPhoto = ref(null)
 const ballImages = computed(() =>
   photos.value.map((photo) => ({
     id: photo.media_id,
-    url: photo.url,
+    url: mediaUrl(photo.url, 512),
     alt: photo.original_name
   }))
 )
@@ -99,7 +100,10 @@ async function loadPhotos() {
 }
 
 function selectPhoto(photo) {
-  selectedPhoto.value = photo
+  const original = photos.value.find((item) => item.media_id === photo.id)
+  selectedPhoto.value = original
+    ? { id: original.media_id, url: original.url, alt: original.original_name }
+    : photo
 }
 
 function closeModal() {

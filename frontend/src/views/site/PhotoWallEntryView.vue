@@ -45,9 +45,10 @@
             class="photos-collage-tile"
           >
             <img
-              :src="photo.url"
+              :src="mediaUrl(photo.url, 600)"
               :alt="photo.original_name"
               loading="lazy"
+              decoding="async"
             />
           </div>
           <div v-if="photos.length > 3" class="photos-more-count">
@@ -75,6 +76,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { listPhotoWall } from '../../api/photoWall.js'
 import { useAuthStore } from '../../stores/auth.js'
+import { mediaUrl } from '../../utils/media.js'
 
 const authStore = useAuthStore()
 const photos = ref([])

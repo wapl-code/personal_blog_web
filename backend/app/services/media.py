@@ -2,6 +2,7 @@ import logging
 from pathlib import Path
 from uuid import uuid4
 
+from PIL import Image, ImageOps
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
@@ -69,6 +70,37 @@ def media_file_path(settings: Settings, media: Media) -> Path:
     if root != path and root not in path.parents:
         raise MediaNotFound()
     return path
+
+
+def media_thumbnail_path(settings: Settings, media: Media, width: int) -> Path | None:
+    source = media_file_path(settings, media)
+    cache_dir = Path(settings.upload_dir) / "cache" / "media"
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    target = cache_dir / f"{media.id}-{width}.webp"
+    if target.is_file():
+        return target
+
+    try:
+        with Image.open(source) as image:
+            if getattr(image, "is_animated", False):
+                return None
+            image = ImageOps.exif_transpose(image)
+            if image.width > width:
+                height = max(1, round(image.height * width / image.width))
+                image = image.resize((width, height), Image.Resampling.LANCZOS)
+            if image.mode not in ("RGB", "RGBA"):
+                has_alpha = "A" in image.getbands() or "transparency" in image.info
+                image = image.convert("RGBA" if has_alpha else "RGB")
+            temp = cache_dir / f".{media.id}-{width}.{uuid4().hex}.tmp"
+            try:
+                image.save(temp, "WEBP", quality=82, method=4)
+                temp.replace(target)
+            finally:
+                temp.unlink(missing_ok=True)
+        return target
+    except (OSError, ValueError):
+        logger.warning("生成媒体缩略图失败：media=%s width=%s", media.id, width)
+        return None
 
 
 def get_media(session: Session, media_id: int) -> Media | None:
@@ -165,6 +197,12 @@ def delete_media(session: Session, settings: Settings, media_id: int) -> None:
         path.unlink(missing_ok=True)
     except OSError:
         logger.warning("删除媒体文件失败：%s", path)
+    cache_dir = Path(settings.upload_dir) / "cache" / "media"
+    for variant in cache_dir.glob(f"{media.id}-*.webp"):
+        try:
+            variant.unlink(missing_ok=True)
+        except OSError:
+            logger.warning("删除媒体缩略图失败：%s", variant)
 
 
 def to_media_summary(media: Media) -> MediaSummary:

@@ -24,6 +24,7 @@
               :src="coverSrc"
               alt=""
               referrerpolicy="no-referrer"
+              decoding="async"
               @error="coverFailed = true"
             />
           </div>

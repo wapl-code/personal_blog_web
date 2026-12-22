@@ -16,7 +16,13 @@
         :aria-label="`查看照片：${item.alt || '照片'}`"
         @click="handleItemClick(item)"
       >
-        <img :src="item.url" :alt="item.alt" draggable="false" loading="lazy" />
+        <img
+          :src="item.url"
+          :alt="item.alt"
+          draggable="false"
+          loading="lazy"
+          decoding="async"
+        />
       </button>
     </div>
   </div>

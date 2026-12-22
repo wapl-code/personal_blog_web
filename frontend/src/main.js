@@ -9,6 +9,7 @@ import { useSiteStore } from './stores/site.js'
 import './styles/auth.css'
 import './styles/markdown.css'
 import './styles/liquid-glass.css'
+import './styles/misans.css'
 import './styles/typography.css'
 
 const app = createApp(App)

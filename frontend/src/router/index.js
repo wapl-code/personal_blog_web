@@ -1,39 +1,43 @@
 import { createRouter, createWebHistory } from 'vue-router'
 
-import HomePanel from '../components/HomePanel.vue'
-import AdminLayout from '../layouts/AdminLayout.vue'
-import AuthLayout from '../layouts/AuthLayout.vue'
-import SiteLayout from '../layouts/SiteLayout.vue'
 import { useAuthStore } from '../stores/auth.js'
 import { useSiteStore } from '../stores/site.js'
-import AdminPostEditorView from '../views/admin/AdminPostEditorView.vue'
-import AdminPostsView from '../views/admin/AdminPostsView.vue'
-import AdminOverviewView from '../views/admin/AdminOverviewView.vue'
-import AdminMediaView from '../views/admin/AdminMediaView.vue'
-import AdminGuestbookView from '../views/admin/AdminGuestbookView.vue'
-import AdminMomentEditorView from '../views/admin/AdminMomentEditorView.vue'
-import AdminMomentsView from '../views/admin/AdminMomentsView.vue'
-import AdminPhotoWallView from '../views/admin/AdminPhotoWallView.vue'
-import AdminPlaceholderView from '../views/admin/AdminPlaceholderView.vue'
-import AdminProjectEditorView from '../views/admin/AdminProjectEditorView.vue'
-import AdminProjectsView from '../views/admin/AdminProjectsView.vue'
-import AdminSettingsView from '../views/admin/AdminSettingsView.vue'
-import ForgotPasswordView from '../views/auth/ForgotPasswordView.vue'
-import GuestbookView from '../views/site/GuestbookView.vue'
-import LoginView from '../views/auth/LoginView.vue'
-import RegisterView from '../views/auth/RegisterView.vue'
-import PostDetailView from '../views/site/PostDetailView.vue'
-import PostListView from '../views/site/PostListView.vue'
-import MomentListView from '../views/site/MomentListView.vue'
-import ProjectDetailView from '../views/site/ProjectDetailView.vue'
-import ProjectListView from '../views/site/ProjectListView.vue'
-import MusicView from '../views/site/MusicView.vue'
-import AboutView from '../views/site/AboutView.vue'
-import AccountSettingsView from '../views/site/AccountSettingsView.vue'
-import PhotoWallEntryView from '../views/site/PhotoWallEntryView.vue'
-import PhotoWallView from '../views/site/PhotoWallView.vue'
-import SiteMessageView from '../views/site/SiteMessageView.vue'
-import SecretLinkView from '../views/site/SecretLinkView.vue'
+
+const HomePanel = () => import('../components/HomePanel.vue')
+const AdminLayout = () => import('../layouts/AdminLayout.vue')
+const AuthLayout = () => import('../layouts/AuthLayout.vue')
+const SiteLayout = () => import('../layouts/SiteLayout.vue')
+const AdminPostEditorView = () => import('../views/admin/AdminPostEditorView.vue')
+const AdminPostsView = () => import('../views/admin/AdminPostsView.vue')
+const AdminOverviewView = () => import('../views/admin/AdminOverviewView.vue')
+const AdminMediaView = () => import('../views/admin/AdminMediaView.vue')
+const AdminGuestbookView = () => import('../views/admin/AdminGuestbookView.vue')
+const AdminMomentEditorView = () =>
+  import('../views/admin/AdminMomentEditorView.vue')
+const AdminMomentsView = () => import('../views/admin/AdminMomentsView.vue')
+const AdminPhotoWallView = () => import('../views/admin/AdminPhotoWallView.vue')
+const AdminPlaceholderView = () =>
+  import('../views/admin/AdminPlaceholderView.vue')
+const AdminProjectEditorView = () =>
+  import('../views/admin/AdminProjectEditorView.vue')
+const AdminProjectsView = () => import('../views/admin/AdminProjectsView.vue')
+const AdminSettingsView = () => import('../views/admin/AdminSettingsView.vue')
+const ForgotPasswordView = () => import('../views/auth/ForgotPasswordView.vue')
+const GuestbookView = () => import('../views/site/GuestbookView.vue')
+const LoginView = () => import('../views/auth/LoginView.vue')
+const RegisterView = () => import('../views/auth/RegisterView.vue')
+const PostDetailView = () => import('../views/site/PostDetailView.vue')
+const PostListView = () => import('../views/site/PostListView.vue')
+const MomentListView = () => import('../views/site/MomentListView.vue')
+const ProjectDetailView = () => import('../views/site/ProjectDetailView.vue')
+const ProjectListView = () => import('../views/site/ProjectListView.vue')
+const MusicView = () => import('../views/site/MusicView.vue')
+const AboutView = () => import('../views/site/AboutView.vue')
+const AccountSettingsView = () => import('../views/site/AccountSettingsView.vue')
+const PhotoWallEntryView = () => import('../views/site/PhotoWallEntryView.vue')
+const PhotoWallView = () => import('../views/site/PhotoWallView.vue')
+const SiteMessageView = () => import('../views/site/SiteMessageView.vue')
+const SecretLinkView = () => import('../views/site/SecretLinkView.vue')
 
 const routes = [
   {
