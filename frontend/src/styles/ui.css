@@ -225,10 +225,17 @@ textarea.input {
 }
 
 /* ---------- 卡片与图片 ---------- */
+/* 雾面玻璃：左上受光、右下微亮，像一块有厚度的磨砂玻璃。 */
 .card {
+  position: relative;
   border: 1px solid var(--line);
   border-radius: var(--r-lg);
-  background: var(--surface-1);
+  background: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.13),
+    rgba(255, 255, 255, 0.03) 45%,
+    rgba(255, 255, 255, 0.07)
+  );
   box-shadow: var(--highlight);
   -webkit-backdrop-filter: var(--glass-filter);
   backdrop-filter: var(--glass-filter);

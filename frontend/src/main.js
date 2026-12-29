@@ -7,7 +7,9 @@ import '@fontsource/jetbrains-mono/latin-400.css'
 import '@fontsource/jetbrains-mono/latin-500.css'
 import '@fontsource/jetbrains-mono/latin-600.css'
 import App from './App.vue'
+import { liquid } from './directives/liquid.js'
 import { reveal } from './directives/reveal.js'
+import { tilt } from './directives/tilt.js'
 import router from './router/index.js'
 import { installRecovery, reportFailure } from './router/recovery.js'
 import { installSession } from './router/session.js'
@@ -17,6 +19,7 @@ import { installMotion } from './utils/motion.js'
 import './styles/tokens.css'
 import './styles/base.css'
 import './styles/ui.css'
+import './styles/glass.css'
 import './styles/motion.css'
 import './styles/markdown.css'
 import './styles/auth.css'
@@ -26,6 +29,8 @@ const app = createApp(App)
 const pinia = createPinia()
 app.use(pinia)
 app.directive('reveal', reveal)
+app.directive('tilt', tilt)
+app.directive('liquid', liquid)
 
 // 组件初始化或渲染出错时页面会缺失内容，需要告诉用户；其余错误只记录。
 // 生产构建中 info 是错误代码链接，末尾 0 和 1 分别对应 setup 和 render。

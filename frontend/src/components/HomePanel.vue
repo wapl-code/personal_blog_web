@@ -11,7 +11,13 @@
           :stats="stats"
           :action="action"
         />
-        <MusicPlayer v-if="canUseMembers" v-reveal="1" class="card home-player" />
+        <MusicPlayer
+          v-if="canUseMembers"
+          v-reveal="1"
+          v-tilt="6"
+          v-liquid="{ edge: 34, strength: 150 }"
+          class="liquid home-player"
+        />
       </div>
 
       <div class="home-row is-main" :class="{ single: !canReadPosts || !canUseMembers }">
@@ -227,7 +233,10 @@ loadWhenOpen(canUseMembers, slides, photoWall)
 }
 /* 播放器靠下，露出上方的彗星。 */
 .home-player {
+  --liquid-blur: 3px;
+  position: relative;
   align-self: end;
+  border-radius: var(--r-lg);
 }
 .home-gallery {
   height: 100%;

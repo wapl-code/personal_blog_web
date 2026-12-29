@@ -21,7 +21,7 @@
       </div>
 
       <div class="hero-side">
-        <div class="hero-links">
+        <div v-liquid class="hero-links liquid">
           <template v-for="(link, index) in socialLinks" :key="`${link.label}-${index}`">
             <a
               v-if="safeHref(link.url)"
@@ -191,9 +191,6 @@ onBeforeUnmount(() => {
 .hero-links {
   display: flex;
   border-radius: var(--r-md);
-  background: var(--overlay);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
 }
 .hero-links .icon-btn {
   color: var(--text-1);
