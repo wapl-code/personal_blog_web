@@ -30,7 +30,13 @@
           :error="slides.error"
           @retry="slides.load()"
         />
-        <section v-if="canReadPosts" v-reveal="3" class="card home-block" aria-labelledby="home-posts-title">
+        <section
+          v-if="canReadPosts"
+          v-reveal="3"
+          v-tilt="0"
+          class="card home-block"
+          aria-labelledby="home-posts-title"
+        >
           <header class="section-head">
             <h2 id="home-posts-title">最新文章</h2>
             <RouterLink class="text-link" :to="{ name: 'posts' }">
@@ -69,12 +75,13 @@
         <HomeProjects
           v-else-if="projects.data?.items.length"
           v-reveal
+          v-tilt="0"
           class="card home-block"
           :projects="projects.data.items"
         />
       </template>
 
-      <HomeStatusBar class="card home-status" />
+      <HomeStatusBar v-tilt="0" class="card home-status" />
     </div>
   </div>
 </template>
@@ -231,9 +238,17 @@ loadWhenOpen(canUseMembers, slides, photoWall)
 .home-block {
   padding: var(--sp-5);
 }
+.home-block .section-head {
+  margin-bottom: var(--sp-5);
+}
+/* 鼠标在里面的卡片上时只保留那张卡片的光斑，叠在一起会让文字变淡。 */
+.home-block[data-tilt]:has([data-tilt='on'])::before {
+  opacity: 0;
+}
 /* 播放器靠下，露出上方的彗星。 */
 .home-player {
   --liquid-blur: 3px;
+  --liquid-tone: brightness(0.52) saturate(1.45);
   position: relative;
   align-self: end;
   border-radius: var(--r-lg);
@@ -274,6 +289,9 @@ loadWhenOpen(canUseMembers, slides, photoWall)
   .home-player,
   .home-block {
     padding: var(--sp-4);
+  }
+  .home-gallery {
+    aspect-ratio: 4 / 3;
   }
 }
 </style>

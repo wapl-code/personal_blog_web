@@ -11,6 +11,7 @@
     <ul class="projects" :class="`count-${projects.length}`">
       <li v-for="project in projects" :key="project.id">
         <RouterLink
+          v-tilt
           class="project zoom-parent"
           :to="{ name: 'project-detail', params: { slug: project.slug } }"
           @click="flyCover"
@@ -26,7 +27,7 @@
             />
             <span v-else class="frame-fallback" aria-hidden="true">{{ initial(project.title) }}</span>
           </span>
-          <span class="project-text">
+          <span class="project-text tilt-layer">
             <strong class="clamp-1">{{ project.title }}</strong>
             <span v-if="project.summary" class="project-summary clamp-2">{{ project.summary }}</span>
             <span v-if="meta(project)" class="meta">{{ meta(project) }}</span>
@@ -74,6 +75,9 @@ function tags(project) {
 </script>
 
 <style scoped>
+.section-head {
+  margin-bottom: var(--sp-5);
+}
 .projects {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -88,14 +92,30 @@ function tags(project) {
 .projects.count-1 {
   grid-template-columns: minmax(0, 1fr);
 }
+/* 悬停时才出现的底面向外扩一圈，静止时内容仍与标题对齐。 */
 .project {
-  display: block;
-  border-radius: var(--r-md);
+  --bleed: 12px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: calc(100% + var(--bleed) * 2);
+  margin: calc(-1 * var(--bleed));
+  padding: var(--bleed);
+  border-radius: var(--r-lg);
   color: inherit;
   text-decoration: none;
+  transition: background var(--dur-2) ease;
+}
+.project:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+/* 光斑会照亮底色，元信息跟着提亮才看得清。 */
+.project:hover .meta {
+  color: var(--text-2);
 }
 .project-cover {
   display: block;
+  flex: none;
   aspect-ratio: 16 / 10;
 }
 .count-1 .project {
@@ -106,6 +126,7 @@ function tags(project) {
 }
 .project-text {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: var(--sp-1);
   margin-top: var(--sp-3);
@@ -122,7 +143,9 @@ function tags(project) {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-top: var(--sp-1);
+  /* 简介行数不同时，标签仍在同一条线上。 */
+  margin-top: auto;
+  padding-top: var(--sp-1);
 }
 @media (max-width: 760px) {
   .projects,
@@ -132,6 +155,7 @@ function tags(project) {
   .project,
   .count-1 .project {
     display: grid;
+    --bleed: 8px;
     grid-template-columns: 120px minmax(0, 1fr);
     gap: var(--sp-4);
     align-items: start;
@@ -141,6 +165,11 @@ function tags(project) {
   }
   .project-text {
     margin-top: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .project {
+    transition: none;
   }
 }
 </style>

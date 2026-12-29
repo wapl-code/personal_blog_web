@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils'
+import { config, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import HomeArticles from '../../src/components/HomeArticles.vue'
 import LyricsDisplay from '../../src/components/LyricsDisplay.vue'
@@ -6,6 +6,8 @@ import ProfileCard from '../../src/components/ProfileCard.vue'
 import { morphCover } from '../../src/router/viewTransition.js'
 
 vi.mock('../../src/router/viewTransition.js', () => ({ morphCover: vi.fn() }))
+
+config.global.directives = { tilt: {}, liquid: {} }
 
 afterEach(() => {
   vi.unstubAllGlobals()

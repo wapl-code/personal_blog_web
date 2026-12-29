@@ -4,7 +4,8 @@
     :class="{ collapsed: isCollapsed, 'mobile-open': props.mobileOpen }"
     :inert="props.narrow && !props.mobileOpen"
   >
-    <nav ref="panel" class="sidebar" tabindex="-1" aria-label="站点导航">
+    <nav ref="panel" v-tilt="0" class="sidebar" tabindex="-1" aria-label="站点导航">
+      <span class="sidebar-art" aria-hidden="true"></span>
       <div class="sidebar-head">
         <RouterLink class="brand" to="/" title="回到首页" @click="emit('navigate')">
           <img src="/dafeiyu-160.webp" alt="" width="36" height="36" decoding="async" />
@@ -20,7 +21,13 @@
         </button>
       </div>
 
-      <div class="nav-list">
+      <div class="nav-list" :style="{ '--active-index': activeIndex }">
+        <span
+          v-if="activeIndex >= 0"
+          v-liquid="{ edge: 8, strength: 20 }"
+          class="nav-pill liquid"
+          aria-hidden="true"
+        ></span>
         <RouterLink
           v-for="item in items"
           :key="item.to"
@@ -215,6 +222,8 @@ function isActive(item) {
   if (item.to === '/') return route.path === '/'
   return route.path === item.to || route.path.startsWith(`${item.to}/`)
 }
+
+const activeIndex = computed(() => items.value.findIndex(isActive))
 
 async function handleLogout() {
   if (loggingOut.value) return
@@ -574,6 +583,8 @@ async function handleLogout() {
   .sidebar-wrap,
   .sidebar-wrap.mobile-open,
   .nav-item,
+  .nav-item .app-icon,
+  .nav-pill,
   .toggle,
   .account-link,
   .motion-switch,
@@ -594,44 +605,98 @@ async function handleLogout() {
   --line: rgba(20, 38, 63, 0.12);
   --surface-1: rgba(255, 255, 255, 0.5);
   --surface-3: #1e3a5f;
+  /* 浅色底上的杏色要加深，图标、开关和焦点框才看得清。 */
+  --accent: #b4541a;
+  position: relative;
   height: calc(100vh - 32px);
   height: calc(100dvh - 32px);
   padding: 20px 14px 12px;
   border: none;
   border-radius: 24px;
-  background: url('/cloud-600.webp') 50% 42% / cover no-repeat;
+  background: #dfe8f3;
   color: var(--text-1);
   box-shadow: 0 18px 44px rgba(6, 10, 26, 0.3);
-}
-/* 左侧一层薄雾托住文字，右侧的插画保持完整。 */
-.sidebar::before {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: linear-gradient(90deg, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.36) 44%, transparent 72%);
-  content: '';
-  pointer-events: none;
 }
 .sidebar > * {
   position: relative;
 }
+/* 插画随鼠标反向移动一点，文字和按钮不动。四边多留 10px，移动时不露边。 */
+.sidebar-art,
+.sidebar-art::before,
+.sidebar-art::after {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.sidebar-art::before {
+  inset: -10px;
+  background: url('/cloud-600.webp') 50% 42% / cover no-repeat;
+  content: '';
+}
+.sidebar[data-tilt] .sidebar-art::before {
+  translate: calc(var(--tilt-x) * -16px) calc(var(--tilt-y) * -16px);
+}
+/* 左侧一层薄雾托住文字，右侧的插画保持完整。 */
+.sidebar-art::after {
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.36) 44%, transparent 72%);
+  content: '';
+}
+/* 收起后只剩图标，正好落在鸭子身上，雾要铺满。 */
+.collapsed .sidebar-art::after {
+  background: rgba(255, 255, 255, 0.5);
+}
+.nav-list {
+  --row: 42px;
+}
+/* 当前项的玻璃片：换页时滑到新位置；右侧更透，鸭子仍然看得见。 */
+.nav-pill {
+  position: absolute;
+  top: 2px;
+  right: var(--sp-1);
+  left: var(--sp-1);
+  height: var(--row);
+  border-color: rgba(255, 255, 255, 0.8);
+  border-radius: var(--r-md);
+  background: linear-gradient(
+    100deg,
+    rgba(255, 255, 255, 0.66),
+    rgba(255, 255, 255, 0.34) 45%,
+    rgba(255, 255, 255, 0.06) 75%
+  );
+  box-shadow:
+    inset 0 1px 0 #fff,
+    inset 0 -8px 14px -12px #fff,
+    0 4px 14px rgba(20, 38, 63, 0.14);
+  transform: translateY(calc(var(--active-index) * (var(--row) + 2px)));
+  transition: transform var(--dur-3) var(--ease);
+  --liquid-blur: 0.6px;
+  --liquid-tone: brightness(1.05) saturate(1.2);
+}
 .nav-item {
-  height: 42px;
+  height: var(--row);
   font-size: 15px;
   text-shadow: 0 0 8px rgba(255, 255, 255, 0.95), 0 0 3px rgba(255, 255, 255, 0.8);
 }
 .nav-item.starts-group {
   margin-top: 0;
 }
+.nav-item .app-icon {
+  transition: transform var(--dur-2) var(--ease);
+}
 .nav-item:hover {
   background: rgba(255, 255, 255, 0.36);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55);
+}
+.nav-item:hover .app-icon {
+  transform: translateX(2px);
+}
+.nav-item:active {
+  background: rgba(255, 255, 255, 0.55);
 }
 .nav-item.active {
-  background: rgba(255, 255, 255, 0.72);
+  background: none;
+  box-shadow: none;
   font-weight: 600;
-}
-.nav-item.active .app-icon {
-  color: #b4541a;
 }
 .now-playing {
   border-color: rgba(255, 255, 255, 0.6);
@@ -662,21 +727,33 @@ async function handleLogout() {
 .account-link:hover {
   background: rgba(20, 38, 63, 0.06);
 }
+/* 按钮一半在云上、一半在夜空上，用浅色实底才两边都看得清。 */
+.toggle {
+  top: 24px;
+  right: -14px;
+  width: 28px;
+  height: 28px;
+  border-color: rgba(255, 255, 255, 0.9);
+  background: rgba(240, 246, 253, 0.94);
+  box-shadow: 0 4px 14px rgba(6, 10, 26, 0.32);
+  color: #1d3554;
+}
+.toggle:hover {
+  background: #fff;
+  color: #14263f;
+}
 .account-link :deep(.initial-avatar) {
   color: #fff;
 }
 .motion-track {
   background: rgba(20, 38, 63, 0.3);
 }
-.motion-switch[aria-checked='true'] .motion-track {
-  background: #b4541a;
-}
 .collapsed {
   width: 76px;
 }
 @media (max-height: 760px) {
-  .nav-item {
-    height: 36px;
+  .nav-list {
+    --row: 36px;
   }
 }
 @media (max-width: 900px) {
@@ -689,8 +766,13 @@ async function handleLogout() {
     height: 100dvh;
     border-radius: 0 24px 24px 0;
   }
-  .nav-item {
-    height: 44px;
+  .nav-list {
+    --row: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav-item:hover .app-icon {
+    transform: none;
   }
 }
 </style>

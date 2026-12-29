@@ -2,7 +2,8 @@
   <section class="player" :class="`is-${variant}`" aria-label="音乐播放器">
     <template v-if="music.currentTrack">
       <div class="now">
-        <span class="frame cover">
+        <!-- 外层卡片倾斜时，小封面浮在前面；大封面不动，图片在框里反向移动。 -->
+        <span class="frame cover" :class="variant === 'full' ? 'is-zoom' : 'tilt-layer'">
           <img
             :src="coverSrc"
             alt=""
@@ -208,6 +209,8 @@ onMounted(() => {
   flex: none;
   width: 72px;
   height: 72px;
+  box-shadow: 0 10px 24px rgba(6, 10, 26, 0.4);
+  --depth: 20;
 }
 .now-text {
   min-width: 0;
@@ -232,11 +235,12 @@ onMounted(() => {
   grid-template-columns: 1fr auto;
 }
 .time {
-  color: var(--text-3);
+  color: var(--text-2);
   font-size: var(--fs-xs);
   font-variant-numeric: tabular-nums;
 }
 .progress {
+  --track: 3px;
   grid-column: 1 / -1;
   width: 100%;
   height: 20px;
@@ -245,11 +249,14 @@ onMounted(() => {
   background: transparent;
   cursor: pointer;
 }
+.progress:not(:disabled):is(:hover, :active, :focus-visible) {
+  --track: 5px;
+}
 .progress:disabled {
   cursor: default;
 }
 .progress::-webkit-slider-runnable-track {
-  height: 3px;
+  height: var(--track);
   border-radius: var(--r-full);
   background: linear-gradient(
     90deg,
@@ -258,22 +265,23 @@ onMounted(() => {
   );
 }
 .progress::-moz-range-track {
-  height: 3px;
+  height: var(--track);
   border-radius: var(--r-full);
   background: rgba(255, 255, 255, 0.16);
 }
 .progress::-moz-range-progress {
-  height: 3px;
+  height: var(--track);
   border-radius: var(--r-full);
   background: var(--accent);
 }
 .progress::-webkit-slider-thumb {
   width: 12px;
   height: 12px;
-  margin-top: -4.5px;
+  margin-top: calc((var(--track) - 12px) / 2);
   appearance: none;
   border-radius: 50%;
   background: var(--text-1);
+  transition: scale var(--dur-1) var(--ease), box-shadow var(--dur-1) ease;
 }
 .progress::-moz-range-thumb {
   width: 12px;
@@ -281,6 +289,20 @@ onMounted(() => {
   border: none;
   border-radius: 50%;
   background: var(--text-1);
+  transition: scale var(--dur-1) var(--ease), box-shadow var(--dur-1) ease;
+}
+.progress:not(:disabled):hover::-webkit-slider-thumb {
+  scale: 1.25;
+}
+.progress:not(:disabled):hover::-moz-range-thumb {
+  scale: 1.25;
+}
+/* 拖动时外圈变宽，手指或指针挡住滑块时也看得到。 */
+.progress:not(:disabled):active::-webkit-slider-thumb {
+  box-shadow: 0 0 0 6px rgba(255, 255, 255, 0.24);
+}
+.progress:not(:disabled):active::-moz-range-thumb {
+  box-shadow: 0 0 0 6px rgba(255, 255, 255, 0.24);
 }
 .controls {
   display: flex;
@@ -302,13 +324,28 @@ onMounted(() => {
   border-radius: 50%;
   background: var(--text-1);
   color: var(--text-invert);
-  transition: background var(--dur-1) ease, transform var(--dur-1) var(--ease);
+  box-shadow: 0 6px 18px rgba(6, 10, 26, 0.36);
+  transition:
+    background var(--dur-1) ease,
+    box-shadow var(--dur-2) ease,
+    transform var(--dur-2) var(--ease);
 }
 .play:hover {
   background: #fff;
+  box-shadow: 0 10px 26px rgba(6, 10, 26, 0.48);
+  transform: scale(1.07);
 }
 .play:active {
-  transform: scale(0.95);
+  transform: scale(0.94);
+}
+.controls .icon-btn {
+  transition:
+    background var(--dur-1) ease,
+    color var(--dur-1) ease,
+    transform var(--dur-1) var(--ease);
+}
+.controls .icon-btn:active {
+  transform: scale(0.9);
 }
 
 .is-full .now {
@@ -343,8 +380,18 @@ onMounted(() => {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .play {
+  .play,
+  .controls .icon-btn,
+  .progress::-webkit-slider-thumb {
     transition: none;
+  }
+  .progress::-moz-range-thumb {
+    transition: none;
+  }
+  .play:hover,
+  .play:active,
+  .controls .icon-btn:active {
+    transform: none;
   }
 }
 </style>

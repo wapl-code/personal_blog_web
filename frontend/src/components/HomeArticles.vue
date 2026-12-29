@@ -1,6 +1,7 @@
 <template>
   <div class="articles">
     <RouterLink
+      v-tilt="5"
       class="lead zoom-parent"
       :to="{ name: 'post-detail', params: { slug: lead.slug } }"
       @click="flyCover"
@@ -15,13 +16,13 @@
         />
         <span v-else class="frame-fallback" aria-hidden="true">{{ initial(lead.title) }}</span>
       </span>
-      <span class="lead-text">
-      <h3 class="clamp-2">{{ lead.title }}</h3>
-      <p v-if="lead.summary" class="lead-summary clamp-2">{{ lead.summary }}</p>
-      <span class="meta">
-        <time :datetime="lead.published_at">{{ formatDate(lead.published_at) }}</time>
-        <span v-if="lead.reading_minutes">{{ lead.reading_minutes }} 分钟</span>
-      </span>
+      <span class="lead-text tilt-layer">
+        <h3 class="clamp-2">{{ lead.title }}</h3>
+        <p v-if="lead.summary" class="lead-summary clamp-2">{{ lead.summary }}</p>
+        <span class="meta">
+          <time :datetime="lead.published_at">{{ formatDate(lead.published_at) }}</time>
+          <span v-if="lead.reading_minutes">{{ lead.reading_minutes }} 分钟</span>
+        </span>
       </span>
     </RouterLink>
 
@@ -80,19 +81,26 @@ function flyCover(event) {
 </script>
 
 <style scoped>
+.articles {
+  /* 悬停时才出现的底面向外扩这么多，静止时内容仍与标题对齐。 */
+  --bleed: 12px;
+}
 .lead {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
   gap: var(--sp-5);
   align-items: center;
+  margin: calc(-1 * var(--bleed));
+  padding: var(--bleed);
   border-radius: var(--r-lg);
   color: inherit;
   text-decoration: none;
+  transition: background var(--dur-2) ease;
 }
 .lead-cover {
   display: block;
   aspect-ratio: 16 / 10;
-  border-radius: 14px;
 }
 .lead h3 {
   font-size: var(--fs-lg);
@@ -109,16 +117,33 @@ function flyCover(event) {
   padding: 0;
   list-style: none;
 }
+.rows li {
+  border-top: 1px solid var(--line);
+}
 .row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--sp-4);
-  min-height: 80px;
-  padding: var(--sp-3) 0;
-  border-top: 1px solid var(--line);
+  min-height: 72px;
+  margin: var(--sp-1) calc(-1 * var(--bleed));
+  padding: var(--sp-2) var(--bleed);
+  border-radius: var(--r-md);
   color: inherit;
   text-decoration: none;
+  transition: background var(--dur-2) ease;
+}
+.lead:hover,
+.row:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+/* 光斑会照亮底色，元信息跟着提亮才看得清。 */
+.lead:hover .meta,
+.row:hover .meta {
+  color: var(--text-2);
+}
+.row:active {
+  background: rgba(255, 255, 255, 0.09);
 }
 .row-text {
   display: flex;
@@ -129,26 +154,34 @@ function flyCover(event) {
 .row strong {
   font-size: 16px;
   line-height: 1.5;
-  transition: color var(--dur-1) ease;
-}
-.row:hover strong,
-.lead:hover h3 {
-  color: #fff;
 }
 .row-cover {
   flex: none;
   width: 84px;
   height: 56px;
+  transition: transform var(--dur-3) var(--ease), box-shadow var(--dur-3) var(--ease);
+}
+.row:hover .row-cover {
+  box-shadow: 0 8px 20px rgba(6, 10, 26, 0.45);
+  transform: translateX(-6px) scale(1.08);
 }
 @media (max-width: 600px) {
+  .articles {
+    --bleed: 8px;
+  }
   .lead {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--sp-3);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .row strong {
+  .lead,
+  .row,
+  .row-cover {
     transition: none;
+  }
+  .row:hover .row-cover {
+    transform: none;
   }
 }
 </style>

@@ -2,11 +2,9 @@
   <section class="hero" aria-label="站点介绍">
     <div class="hero-body">
       <div class="hero-main">
-        <InitialAvatar
-          class="hero-avatar"
-          :name="displayName"
-          :src="mediaUrl(avatar, 320) || ''"
-        />
+        <span v-tilt class="hero-avatar">
+          <InitialAvatar :name="displayName" :src="mediaUrl(avatar, 320) || ''" />
+        </span>
         <div class="hero-text">
           <h1>{{ displayName }}</h1>
           <p v-if="bio" class="hero-bio">{{ bio }}</p>
@@ -139,8 +137,18 @@ onBeforeUnmount(() => {
   min-width: 0;
 }
 .hero-avatar {
-  --avatar-size: 104px;
+  --avatar-size: 98px;
+  position: relative;
+  flex: none;
+  overflow: hidden;
   border: 3px solid rgba(255, 255, 255, 0.9);
+  border-radius: 50%;
+  box-shadow: 0 10px 28px rgba(6, 10, 26, 0.4);
+}
+/* 头像在圆框里反向移动，像隔着窗户看。 */
+.hero-avatar[data-tilt='on'] > * {
+  scale: calc(1 + var(--tilt-light) * 0.08);
+  translate: calc(var(--tilt-x) * -7px) calc(var(--tilt-y) * -7px);
 }
 .hero-text {
   min-width: 0;
@@ -187,12 +195,15 @@ onBeforeUnmount(() => {
 .hero-side .btn {
   text-shadow: none;
 }
-/* 图标可能落在画面的任何位置，合用一块深色底。 */
+/* 图标可能落在画面的任何位置，合用一块玻璃底。 */
 .hero-links {
+  /* 晚霞那一段很亮，要多压暗一些。 */
+  --liquid-tone: brightness(0.42) saturate(1.45);
   display: flex;
-  border-radius: var(--r-md);
+  border-radius: var(--r-full);
 }
 .hero-links .icon-btn {
+  border-radius: 50%;
   color: var(--text-1);
 }
 .hero-links .icon-btn:disabled {
@@ -211,7 +222,7 @@ onBeforeUnmount(() => {
     gap: var(--sp-4);
   }
   .hero-avatar {
-    --avatar-size: 76px;
+    --avatar-size: 70px;
   }
   .hero-stats {
     gap: var(--sp-1) var(--sp-4);

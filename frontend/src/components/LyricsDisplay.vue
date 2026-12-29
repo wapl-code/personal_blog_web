@@ -56,7 +56,7 @@ const visibleLines = computed(() => {
 }
 .lyrics-window {
   height: 100%;
-  mask-image: linear-gradient(#000 55%, transparent);
+  mask-image: linear-gradient(#000 60%, rgba(0, 0, 0, 0.6));
 }
 .lyrics-track {
   position: absolute;

@@ -11,6 +11,7 @@
   <EmptyState v-else-if="!activeSlide" compact heading="h3" title="还没有精选图片" />
   <section
     v-else
+    v-tilt
     class="frame gallery"
     aria-roledescription="carousel"
     aria-label="精选图片"
@@ -34,21 +35,21 @@
       />
     </Transition>
 
-    <div v-if="validSlides.length > 1" class="gallery-controls">
-      <button type="button" class="icon-btn is-overlay" aria-label="上一张图片" @click="step(-1)">
+    <div v-if="validSlides.length > 1" v-liquid class="gallery-controls liquid tilt-layer">
+      <button type="button" class="icon-btn" aria-label="上一张图片" @click="step(-1)">
         <AppIcon name="chevron-left" />
       </button>
       <span class="gallery-count" aria-live="off">{{ activeIndex + 1 }} / {{ validSlides.length }}</span>
       <button
         type="button"
-        class="icon-btn is-overlay"
+        class="icon-btn"
         :aria-label="paused ? '继续轮播' : '暂停轮播'"
         :title="paused ? '继续轮播' : '暂停轮播'"
         @click="paused = !paused"
       >
         <AppIcon :name="paused ? 'play' : 'pause'" :size="16" />
       </button>
-      <button type="button" class="icon-btn is-overlay" aria-label="下一张图片" @click="step(1)">
+      <button type="button" class="icon-btn" aria-label="下一张图片" @click="step(1)">
         <AppIcon name="chevron-right" />
       </button>
     </div>
@@ -218,7 +219,13 @@ onBeforeUnmount(() => {
 .gallery-image {
   position: absolute;
   inset: 0;
+  /* 竖图裁成横图时保留上半部分，人物的脸通常在那里。 */
+  object-position: 50% 25%;
   user-select: none;
+}
+.gallery[data-tilt='on'] .gallery-image {
+  scale: calc(1 + var(--tilt-light) * 0.05);
+  translate: calc(var(--tilt-x) * -12px) calc(var(--tilt-y) * -12px);
 }
 .fade-enter-active,
 .fade-leave-active {
@@ -230,20 +237,22 @@ onBeforeUnmount(() => {
 }
 .gallery-controls {
   position: absolute;
-  right: var(--sp-2);
-  bottom: var(--sp-2);
+  right: var(--sp-3);
+  bottom: var(--sp-3);
   z-index: 1;
   display: flex;
   align-items: center;
-  border-radius: var(--r-md);
-  background: var(--overlay);
+  border-radius: var(--r-full);
+  /* 轮播图可能是纯白的，压得更暗才能看清白色图标。 */
+  --liquid-tone: brightness(0.38) saturate(1.5);
   color: #fff;
   cursor: default;
 }
 .gallery-controls .icon-btn {
   width: 36px;
   height: 36px;
-  background: none;
+  border-radius: 50%;
+  color: inherit;
 }
 .gallery-count {
   min-width: 40px;
