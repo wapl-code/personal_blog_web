@@ -3,8 +3,9 @@
   <Transition name="to-top">
     <button
       v-show="scrolled"
+      v-liquid="{ edge: 16, strength: 50 }"
       type="button"
-      class="icon-btn to-top"
+      class="icon-btn liquid to-top"
       aria-label="回到顶部"
       title="回到顶部"
       @click="toTop"
@@ -100,19 +101,21 @@ onBeforeUnmount(() => {
   transform-origin: left;
 }
 .to-top {
+  --liquid-blur: 4px;
   position: absolute;
   right: var(--sp-5);
   bottom: var(--sp-5);
   z-index: 5;
-  border: 1px solid var(--line-strong);
-  background: var(--overlay);
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
   color: var(--text-1);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
 }
-/* 按钮浮在正文上，悬停时仍要不透明。 */
-.to-top:hover:not(:disabled) {
-  background: rgba(12, 18, 38, 0.85);
+.to-top .app-icon {
+  transition: transform var(--dur-2) var(--ease);
+}
+.to-top:hover .app-icon {
+  transform: translateY(-2px);
 }
 .to-top-enter-active,
 .to-top-leave-active {
@@ -131,8 +134,12 @@ onBeforeUnmount(() => {
 }
 @media (prefers-reduced-motion: reduce) {
   .to-top-enter-active,
-  .to-top-leave-active {
+  .to-top-leave-active,
+  .to-top .app-icon {
     transition: none;
+  }
+  .to-top:hover .app-icon {
+    transform: none;
   }
 }
 </style>

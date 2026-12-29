@@ -21,6 +21,7 @@ import GuestbookView from '../../src/views/site/GuestbookView.vue'
 import MomentListView from '../../src/views/site/MomentListView.vue'
 import PhotoWallEntryView from '../../src/views/site/PhotoWallEntryView.vue'
 
+const directives = { reveal: {}, tilt: {}, liquid: {} }
 let wrapper = null
 
 async function mountPage(component) {
@@ -31,7 +32,7 @@ async function mountPage(component) {
   await router.push('/')
   wrapper = mount(component, {
     attachTo: document.body,
-    global: { plugins: [router], directives: { reveal: {} } }
+    global: { plugins: [router], directives }
   })
   await flushPromises()
   return wrapper
@@ -53,6 +54,7 @@ describe('PhotoViewer', () => {
   function mountViewer(index) {
     wrapper = mount(PhotoViewer, {
       attachTo: document.body,
+      global: { directives },
       props: {
         photos,
         index,

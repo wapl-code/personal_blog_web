@@ -1,5 +1,5 @@
 <template>
-  <section class="acct-section" aria-labelledby="acct-messages-title" :aria-busy="loading">
+  <section class="card acct-section" aria-labelledby="acct-messages-title" :aria-busy="loading">
     <header class="acct-head">
       <h2 id="acct-messages-title">我的留言</h2>
       <p v-if="loaded && total">共 {{ total }} 条，包含待审核的。</p>

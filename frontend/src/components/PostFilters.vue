@@ -5,7 +5,8 @@
       <input
         ref="input"
         v-model="text"
-        class="input"
+        v-liquid
+        class="input liquid"
         type="text"
         inputmode="search"
         enterkeyhint="search"
@@ -157,10 +158,9 @@ onBeforeUnmount(() => clearTimeout(timer))
 .post-tags .chip {
   padding: 0 10px;
   color: var(--text-1);
-  text-shadow: var(--sky-shadow);
 }
 .post-tags .chip[aria-pressed='true'] {
-  background: var(--overlay);
+  background: var(--surface-3);
   color: var(--accent);
 }
 .post-filters {
@@ -174,9 +174,7 @@ onBeforeUnmount(() => clearTimeout(timer))
   width: 240px;
 }
 .post-search .input {
-  background: var(--overlay);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
+  --liquid-blur: 5px;
   padding-right: 44px;
   padding-left: 42px;
 }
@@ -199,14 +197,18 @@ onBeforeUnmount(() => clearTimeout(timer))
 .post-search-icon {
   z-index: 1;
 }
-/* 上下留白让第一行标签与搜索框居中对齐。 */
+/* 标签放在一条雾面玻璃上，第一行与搜索框等高。 */
 .post-tags {
   display: flex;
-  flex: 1;
   flex-wrap: wrap;
   gap: var(--sp-1);
   min-width: 0;
-  padding: 5px 0;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: rgba(255, 255, 255, 0.05);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
 }
 .post-tag-name {
   max-width: 14em;
@@ -226,7 +228,6 @@ onBeforeUnmount(() => clearTimeout(timer))
 }
 @media (max-width: 1300px) {
   .post-filters {
-    align-items: stretch;
     flex-direction: column;
   }
   .post-search {
@@ -234,6 +235,9 @@ onBeforeUnmount(() => clearTimeout(timer))
   }
 }
 @media (max-width: 900px) {
+  .post-filters {
+    align-items: stretch;
+  }
   .post-search {
     width: 100%;
   }
@@ -243,6 +247,10 @@ onBeforeUnmount(() => clearTimeout(timer))
     flex-wrap: nowrap;
     margin: 0 calc(-1 * var(--page-x));
     padding: 2px var(--sp-7) 2px var(--page-x);
+    border: none;
+    background: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
     overflow-x: auto;
     overscroll-behavior-x: contain;
     scrollbar-width: none;
@@ -251,6 +259,10 @@ onBeforeUnmount(() => clearTimeout(timer))
   }
   .post-tags .chip {
     min-height: 44px;
+    text-shadow: var(--sky-shadow);
+  }
+  .post-tags .chip[aria-pressed='true'] {
+    background: var(--overlay);
   }
   .post-tags .chip:focus-visible {
     outline-offset: -2px;

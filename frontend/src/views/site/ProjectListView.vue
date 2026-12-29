@@ -33,6 +33,7 @@
           v-for="(project, index) in projects"
           :key="project.id"
           v-reveal="index < 4 ? index : index % 2"
+          v-tilt
           class="card is-link project zoom-parent"
         >
           <div v-if="hasCovers" class="frame is-zoom project-cover">
@@ -55,16 +56,16 @@
                 :to="{ name: 'project-detail', params: { slug: project.slug } }"
                 @click="openProject($event, project)"
               >
-                {{ project.title }}
+                <span class="tilt-layer">{{ project.title }}</span>
               </RouterLink>
             </h2>
-            <p v-if="project.summary" class="project-summary clamp-3">{{ project.summary }}</p>
-            <p v-if="project.role || project.period" class="meta">
+            <p v-if="project.summary" class="project-summary clamp-3 tilt-layer">{{ project.summary }}</p>
+            <p v-if="project.role || project.period" class="meta tilt-layer">
               <span v-if="project.role">{{ project.role }}</span>
               <span v-if="project.period">{{ project.period }}</span>
             </p>
             <div class="project-foot">
-              <ul v-if="project.tech_stack?.length" class="project-tech" aria-label="技术栈">
+              <ul v-if="project.tech_stack?.length" class="project-tech tilt-layer" aria-label="技术栈">
                 <li
                   v-for="tech in project.tech_stack.slice(0, VISIBLE_TECH)"
                   :key="tech"
@@ -76,7 +77,7 @@
                   +{{ project.tech_stack.length - VISIBLE_TECH }}
                 </li>
               </ul>
-              <p v-if="linksOf(project).length" class="project-links">
+              <p v-if="linksOf(project).length" class="project-links tilt-layer">
                 <a
                   v-for="link in linksOf(project)"
                   :key="link.label"
@@ -181,7 +182,8 @@ watch(loading, (busy) => {
   opacity: 0.55;
 }
 .project {
-  position: relative;
+  display: flex;
+  flex-direction: column;
   min-width: 0;
   padding: var(--sp-3);
 }
@@ -191,6 +193,7 @@ watch(loading, (busy) => {
 }
 .project-text {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: var(--sp-2);
   min-width: 0;
@@ -200,14 +203,19 @@ watch(loading, (busy) => {
   font-size: var(--fs-lg);
   overflow-wrap: anywhere;
 }
-/* 整张卡片都能点开详情；外部链接叠在上层，单独可点。 */
+/* 整张卡片都能点开详情；外部链接叠在上层，单独可点。
+   倾斜时前景层会成为定位参照，所以加在每段文字上，不能加在包着链接的 .project-text 上。 */
 .project-link {
   color: inherit;
   text-decoration: none;
 }
+.project-link > span {
+  display: inline-block;
+}
 .project-link::after {
   position: absolute;
   inset: 0;
+  z-index: 1;
   border-radius: var(--r-lg);
   content: '';
 }
@@ -227,7 +235,8 @@ watch(loading, (busy) => {
   align-items: center;
   justify-content: space-between;
   gap: var(--sp-2) var(--sp-4);
-  margin-top: var(--sp-1);
+  margin-top: auto;
+  padding-top: var(--sp-1);
 }
 .project-tech {
   display: flex;
@@ -240,9 +249,18 @@ watch(loading, (busy) => {
 }
 .project-links {
   position: relative;
-  z-index: 1;
+  z-index: 2;
   display: flex;
   gap: var(--sp-4);
+}
+/* 卡片倾斜时链接会移动几像素，扩大可点范围，避免点到下面的卡片。 */
+.project-links .text-link {
+  position: relative;
+}
+.project-links .text-link::after {
+  position: absolute;
+  inset: -10px -8px;
+  content: '';
 }
 /* 总数为单数时第一个项目横向占满一行，后面的两两成行，不会剩下半行空位。 */
 @media (min-width: 701px) {

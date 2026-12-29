@@ -56,6 +56,7 @@
               <p v-if="moment.content" class="moment-text">{{ moment.content }}</p>
               <div
                 v-if="moment.images.length"
+                v-tilt
                 class="moment-images"
                 :class="mosaicClass(moment.images.length)"
               >
@@ -247,14 +248,18 @@ watch(loading, (value) => {
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
-/* 图片拼成一整块，只有外框是圆角。 */
+/* 图片拼成一整块，只有外框是圆角；倾斜时也作为一整块。 */
 .moment-images {
+  position: relative;
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: var(--sp-1);
   margin-top: var(--sp-4);
   overflow: hidden;
   border-radius: var(--r-md);
+}
+.moment-images[data-tilt] {
+  box-shadow: 0 20px 40px rgba(4, 7, 20, calc(var(--tilt-light) * 0.5));
 }
 .moment-images-skeleton {
   aspect-ratio: 3 / 2;

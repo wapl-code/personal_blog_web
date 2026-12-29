@@ -20,11 +20,12 @@
 
       <template v-else>
         <header v-reveal class="about-head">
-          <InitialAvatar
-            class="about-portrait"
-            :name="displayName"
-            :src="mediaUrl(site.settings.avatar_url, 400) || ''"
-          />
+          <div v-tilt class="frame about-portrait">
+            <InitialAvatar
+              :name="displayName"
+              :src="mediaUrl(site.settings.avatar_url, 400) || ''"
+            />
+          </div>
           <div class="about-intro">
             <h1>{{ displayName }}</h1>
             <p v-if="site.settings.bio" class="about-bio">{{ site.settings.bio }}</p>
@@ -118,6 +119,9 @@ onMounted(() => site.ensureLoaded())
 }
 .about-portrait {
   --avatar-size: 144px;
+  flex: none;
+  border-radius: 50%;
+  box-shadow: 0 14px 32px rgba(4, 7, 18, 0.45);
 }
 .about-portrait-skeleton {
   flex: none;

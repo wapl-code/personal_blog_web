@@ -6,11 +6,12 @@
         <img src="/earth.jpg" alt="" decoding="async" fetchpriority="high" />
       </picture>
     </div>
-    <main class="auth-side">
+    <main v-tilt="0" class="auth-side">
       <div class="auth-panel">
         <div class="fish-row">
           <button
             type="button"
+            v-tilt="14"
             class="fish-btn"
             :class="{ spin: spinning }"
             aria-label="戳一下大肥鱼"
@@ -78,41 +79,42 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+/* 地球图铺满整屏，表单是浮在上面的一块纱雾玻璃。 */
 .auth-shell {
+  position: relative;
   display: flex;
   min-height: 100vh;
   min-height: 100dvh;
+  padding: var(--sp-5);
   background: var(--canvas);
 }
 .auth-art {
-  position: relative;
+  position: fixed;
+  inset: 0;
   overflow: hidden;
-  flex: 1;
-  min-width: 0;
 }
 .auth-art img {
-  position: absolute;
-  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 50% 60%;
+  object-position: 62% 60%;
   /* 原图上下各有一道黑边，放大一点裁掉。 */
   transform: scale(1.08);
 }
-/* 压暗高光，让右侧面板成为焦点。 */
-.auth-art::after {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, rgba(10, 13, 19, 0.1) 40%, rgba(10, 13, 19, 0.55));
-  content: '';
-}
 .auth-side {
+  position: relative;
   display: flex;
-  flex: none;
-  width: 460px;
-  padding: var(--sp-7) var(--sp-8);
-  border-left: 1px solid var(--line);
+  width: 448px;
+  margin-left: auto;
+  padding: var(--sp-7);
+  border: 1px solid var(--line);
+  border-radius: 28px;
+  background:
+    linear-gradient(155deg, rgba(255, 255, 255, 0.12), transparent 40%),
+    rgba(13, 19, 40, 0.66);
+  box-shadow: var(--highlight);
+  -webkit-backdrop-filter: blur(26px) saturate(1.35);
+  backdrop-filter: blur(26px) saturate(1.35);
 }
 .auth-panel {
   width: 100%;
@@ -125,6 +127,7 @@ onBeforeUnmount(() => {
   margin-bottom: var(--sp-6);
 }
 .fish-btn {
+  position: relative;
   flex: none;
   padding: 0;
   border: none;
@@ -134,7 +137,7 @@ onBeforeUnmount(() => {
 .fish-btn img {
   border-radius: 50%;
 }
-.fish-btn.spin {
+.fish-btn.spin img {
   animation: fish-spin 0.6s var(--ease);
 }
 @keyframes fish-spin {
@@ -146,32 +149,22 @@ onBeforeUnmount(() => {
   padding: 7px var(--sp-3);
   border-radius: 4px var(--r-md) var(--r-md) var(--r-md);
   background: var(--surface-2);
-  color: var(--text-2);
+  color: var(--text-1);
   font-size: var(--fs-sm);
   line-height: 1.5;
 }
 @media (max-width: 900px) {
   .auth-shell {
-    flex-direction: column;
-  }
-  .auth-art {
-    flex: none;
-    height: 28vh;
-    min-height: 160px;
+    padding: 22vh var(--sp-4) var(--sp-4);
   }
   .auth-art img {
     object-position: 50% 18%;
   }
-  .auth-art::after {
-    background: linear-gradient(180deg, transparent 40%, var(--canvas));
-  }
   .auth-side {
-    flex: 1;
     width: 100%;
     max-width: 460px;
     margin: 0 auto;
-    padding: var(--sp-5) var(--sp-5) var(--sp-7);
-    border-left: none;
+    padding: var(--sp-5);
   }
   .auth-panel {
     margin: 0;
@@ -181,7 +174,7 @@ onBeforeUnmount(() => {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .fish-btn.spin {
+  .fish-btn.spin img {
     animation: none;
   }
 }

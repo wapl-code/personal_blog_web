@@ -1,5 +1,5 @@
 <template>
-  <nav class="toc" :class="{ 'toc-open': open }" aria-label="目录">
+  <nav v-tilt="0" class="toc" :class="{ 'toc-open': open }" aria-label="目录">
     <button
       type="button"
       class="toc-toggle"
@@ -133,6 +133,7 @@ onBeforeUnmount(() => {
 <style scoped>
 /* 窄屏：两条细线之间的一行，点开后展开列表。 */
 .toc {
+  position: relative;
   border-block: 1px solid var(--line);
   font-size: 14px;
 }

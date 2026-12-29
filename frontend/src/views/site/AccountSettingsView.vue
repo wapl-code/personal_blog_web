@@ -2,9 +2,9 @@
   <section class="page">
     <div class="page-inner settings">
       <PageHeader title="设置" />
-      <ProfileSection v-reveal />
-      <PasswordSection v-reveal="1" />
-      <OwnMessagesSection id="messages" v-reveal="2" />
+      <ProfileSection v-reveal v-tilt="0" />
+      <PasswordSection v-reveal="1" v-tilt="0" />
+      <OwnMessagesSection id="messages" v-reveal="2" v-tilt="0" />
     </div>
   </section>
 </template>

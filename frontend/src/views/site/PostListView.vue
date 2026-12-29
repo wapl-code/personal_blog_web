@@ -66,6 +66,7 @@
           :class="spans[index]"
         >
           <RouterLink
+            v-tilt="featured && index === 0 ? 5 : 8"
             class="card is-link post-card zoom-parent"
             :class="{ 'is-featured': featured && index === 0 }"
             :to="{ name: 'post-detail', params: { slug: post.slug } }"
@@ -83,7 +84,7 @@
               <span v-else class="frame-fallback" aria-hidden="true">{{ initial(post.title) }}</span>
             </span>
 
-            <div class="post-text">
+            <div class="post-text tilt-layer">
               <h2 class="clamp-2">{{ post.title }}</h2>
               <p v-if="post.summary" class="post-summary clamp-2">{{ post.summary }}</p>
               <div class="meta">
@@ -225,13 +226,16 @@ onMounted(loadTags)
 }
 /* 卡片按自己所占的宽度决定版式：整行宽时封面在左、文字在右，否则上下排列。 */
 .post-cell {
+  display: grid;
   container: post-cell / inline-size;
 }
-.post-cell {
-  display: grid;
+/* 倾斜的卡片会略微超出格子，要盖住旁边的卡片。 */
+.post-cell:hover {
+  z-index: 1;
 }
 .post-card {
-  display: block;
+  display: flex;
+  flex-direction: column;
   padding: var(--sp-3);
 }
 .post-cover {
@@ -241,6 +245,7 @@ onMounted(loadTags)
 }
 .post-text {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: var(--sp-2);
   min-width: 0;
@@ -264,8 +269,10 @@ onMounted(loadTags)
   font-size: 14px;
   line-height: 1.65;
 }
+/* 同一行的卡片标题行数不同时，日期和标签仍然对齐在底部。 */
 .post-text .meta {
-  margin-top: var(--sp-1);
+  margin-top: auto;
+  padding-top: var(--sp-1);
 }
 .post-tags {
   display: flex;

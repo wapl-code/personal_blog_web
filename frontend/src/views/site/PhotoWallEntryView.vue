@@ -30,6 +30,7 @@
             v-for="tile in tiles"
             :key="photos[tile.index].id"
             v-reveal="tile.index"
+            v-tilt
             type="button"
             class="tile zoom-parent"
             :class="tile.shape"
@@ -150,11 +151,17 @@ onMounted(loadPhotos)
   gap: var(--sp-2);
 }
 .tile {
+  position: relative;
   padding: 0;
   border: none;
   border-radius: var(--r-md);
   background: none;
   cursor: zoom-in;
+}
+/* 倾斜时像从墙上抬起来。 */
+.tile[data-tilt] {
+  box-shadow: 0 22px 44px rgba(4, 7, 20, calc(var(--tilt-light) * 0.7));
+  scale: calc(1 + var(--tilt-light) * 0.02);
 }
 .tile.skeleton {
   background: var(--surface-2);
@@ -189,6 +196,7 @@ onMounted(loadPhotos)
 .more {
   min-height: 44px;
   margin-top: var(--sp-4);
+  text-shadow: var(--sky-shadow);
 }
 @media (max-width: 600px) {
   .collage {

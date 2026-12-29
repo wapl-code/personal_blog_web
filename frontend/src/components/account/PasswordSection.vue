@@ -1,5 +1,5 @@
 <template>
-  <section class="acct-section" aria-labelledby="acct-password-title">
+  <section class="card acct-section" aria-labelledby="acct-password-title">
     <header class="acct-head">
       <h2 id="acct-password-title">密码</h2>
       <p>修改后当前设备保持登录，其他设备会退出。</p>

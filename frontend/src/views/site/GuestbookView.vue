@@ -8,7 +8,7 @@
         </RouterLink>
       </PageHeader>
 
-      <form class="card entry compose" @submit.prevent="submitMessage">
+      <form v-tilt="0" class="card entry compose" @submit.prevent="submitMessage">
         <InitialAvatar :name="authorName" :src="authStore.user?.avatar_url || ''" />
         <label class="entry-head" for="guestbook-content">
           <strong>{{ authorName || '当前账号' }}</strong>
@@ -74,6 +74,7 @@
 
       <div
         v-else-if="messages.length"
+        v-tilt="0"
         class="card messages"
         :class="{ 'is-refreshing': loading }"
         :aria-busy="loading"

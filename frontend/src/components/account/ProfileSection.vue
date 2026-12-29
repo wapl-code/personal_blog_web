@@ -1,5 +1,5 @@
 <template>
-  <section class="acct-section" aria-labelledby="acct-profile-title">
+  <section class="card acct-section" aria-labelledby="acct-profile-title">
     <header class="acct-head">
       <h2 id="acct-profile-title">资料</h2>
       <p>显示在侧栏和留言板。</p>

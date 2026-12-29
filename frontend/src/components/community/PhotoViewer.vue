@@ -15,27 +15,40 @@
         @pointerdown="startSwipe"
         @pointerup="endSwipe"
       >
+        <!-- 当前照片模糊压暗后铺满背景，玻璃按钮才有东西可以透出来。 -->
+        <Transition name="ambient">
+          <img
+            :key="photo.id"
+            class="viewer-ambient"
+            :src="mediaUrl(photo.url, 160)"
+            alt=""
+            draggable="false"
+          />
+        </Transition>
+
         <div class="viewer-bar" @click.self="close">
           <span class="viewer-count" aria-live="polite">{{ index + 1 }} / {{ photos.length }}</span>
-          <a
-            class="icon-btn is-overlay"
-            :href="photo.url"
-            target="_blank"
-            rel="noopener"
-            aria-label="查看原图"
-            title="查看原图"
-          >
-            <AppIcon name="external" :size="20" />
-          </a>
-          <button
-            type="button"
-            class="icon-btn is-overlay"
-            aria-label="关闭大图"
-            title="关闭"
-            @click="close"
-          >
-            <AppIcon name="close" :size="20" />
-          </button>
+          <div v-liquid class="liquid viewer-tools">
+            <a
+              class="icon-btn"
+              :href="photo.url"
+              target="_blank"
+              rel="noopener"
+              aria-label="查看原图"
+              title="查看原图"
+            >
+              <AppIcon name="external" :size="20" />
+            </a>
+            <button
+              type="button"
+              class="icon-btn"
+              aria-label="关闭大图"
+              title="关闭"
+              @click="close"
+            >
+              <AppIcon name="close" :size="20" />
+            </button>
+          </div>
         </div>
 
         <figure class="viewer-figure" @click.self="close">
@@ -65,16 +78,18 @@
 
         <div v-if="photos.length > 1" class="viewer-steps" @click.self="close">
           <button
+            v-liquid
             type="button"
-            class="icon-btn is-overlay viewer-prev"
+            class="icon-btn liquid viewer-prev"
             aria-label="上一张"
             @click="step(-1)"
           >
             <AppIcon name="chevron-left" :size="22" />
           </button>
           <button
+            v-liquid
             type="button"
-            class="icon-btn is-overlay viewer-next"
+            class="icon-btn liquid viewer-next"
             aria-label="下一张"
             @click="step(1)"
           >
@@ -203,16 +218,39 @@ function endSwipe(event) {
   gap: var(--sp-1);
   padding: var(--sp-3) var(--sp-4);
 }
-/* 底色接近纯黑，浮层按钮改用实色才看得清。 */
-.viewer .icon-btn {
-  background: var(--surface-2);
+.viewer-ambient {
+  position: absolute;
+  inset: -10%;
+  width: 120%;
+  max-width: none;
+  height: 120%;
+  object-fit: cover;
+  filter: blur(56px) brightness(0.3) saturate(1.3);
+  pointer-events: none;
 }
-.viewer .icon-btn:hover {
-  background: var(--surface-3);
+.ambient-enter-active,
+.ambient-leave-active {
+  transition: opacity var(--dur-3) ease;
+}
+.ambient-enter-from,
+.ambient-leave-to {
+  opacity: 0;
+}
+.viewer-bar,
+.viewer-figure {
+  position: relative;
+}
+.viewer-tools {
+  display: flex;
+  border-radius: var(--r-full);
+}
+.viewer .icon-btn {
+  border-radius: var(--r-full);
+  color: var(--text-1);
 }
 .viewer-count {
   margin-right: auto;
-  color: var(--text-2);
+  color: var(--text-1);
   font-size: 14px;
   font-variant-numeric: tabular-nums;
 }
@@ -341,7 +379,9 @@ function endSwipe(event) {
     animation-duration: 2.4s;
   }
   .viewer-enter-active,
-  .viewer-leave-active {
+  .viewer-leave-active,
+  .ambient-enter-active,
+  .ambient-leave-active {
     transition: none;
   }
 }

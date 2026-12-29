@@ -1,7 +1,7 @@
 <template>
   <div class="wall">
     <header class="wall-bar">
-      <RouterLink to="/photos" class="btn btn-ghost">
+      <RouterLink v-liquid to="/photos" class="btn liquid wall-back">
         <AppIcon name="arrow-left" />
         返回
       </RouterLink>
@@ -107,6 +107,7 @@ onMounted(loadPhotos)
     radial-gradient(1px 1px at 78% 83%, rgba(255, 255, 255, 0.34) 60%, transparent),
     radial-gradient(1px 1px at 86% 52%, rgba(255, 255, 255, 0.3) 60%, transparent),
     radial-gradient(1.5px 1.5px at 94% 12%, rgba(255, 255, 255, 0.5) 60%, transparent),
+    radial-gradient(75vmin 65vmin at 50% 48%, rgba(74, 98, 160, 0.26), transparent),
     var(--canvas);
 }
 /* 工具条浮在球的上方，球可以用满整个高度。 */
@@ -118,11 +119,14 @@ onMounted(loadPhotos)
   align-items: center;
   justify-content: space-between;
   gap: var(--sp-4);
-  padding: var(--sp-4) var(--sp-5) 0 var(--sp-3);
+  padding: var(--sp-4) var(--sp-5) 0;
   pointer-events: none;
 }
 .wall-bar > * {
   pointer-events: auto;
+}
+.wall-back {
+  border-radius: var(--r-full);
 }
 .wall-count,
 .wall-hint {
@@ -159,7 +163,7 @@ onMounted(loadPhotos)
 }
 @media (max-width: 768px) {
   .wall-bar {
-    padding: var(--sp-2) var(--sp-4) 0 var(--sp-1);
+    padding: var(--sp-3) var(--sp-4) 0;
   }
   .wall-stage {
     padding: 0;

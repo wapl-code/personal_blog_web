@@ -68,6 +68,8 @@ const FLICK_WINDOW = 80
 // 惯性结束后，过一会儿重新开始自动旋转。
 const RESUME_DELAY = 2500
 const BACK_OPACITY = 0.16
+// 深度（0 最远，1 最近）超过它就完全不透明，前面的照片不会透出后面的。
+const SOLID_DEPTH = 0.82
 
 let angleX = 0
 let angleY = 0
@@ -149,8 +151,8 @@ function updateDepth() {
     const zAfterX = item.y * sinX + item.z * cosX
     const viewZ = -item.x * sinY + zAfterX * cosY
     if (viewZ < 0) next.add(item.id)
-    const near = (viewZ + 1) / 2
-    const depth = BACK_OPACITY + (1 - BACK_OPACITY) * near ** 1.35
+    const near = Math.min(1, (viewZ + 1) / 2 / SOLID_DEPTH)
+    const depth = BACK_OPACITY + (1 - BACK_OPACITY) * near ** 1.8
     const opacity = String(Math.round(depth * 100) / 100)
     const element = itemElements.get(item.id)
     if (element && element.style.opacity !== opacity) element.style.opacity = opacity
@@ -382,10 +384,29 @@ onBeforeUnmount(() => {
   height: 100%;
   border-radius: inherit;
   object-fit: cover;
-  transition: transform var(--dur-2) var(--ease);
+  box-shadow: 0 10px 28px rgba(3, 6, 18, 0.5);
 }
-.ball-item:hover img {
-  transform: scale(1.1);
+.ball-item > * {
+  transition: scale var(--dur-2) var(--ease);
+}
+/* 照片边缘的一圈受光，悬停时更亮。 */
+.ball-item::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+  content: '';
+  pointer-events: none;
+  transition:
+    scale var(--dur-2) var(--ease),
+    box-shadow var(--dur-2) ease;
+}
+.ball-item:hover > *,
+.ball-item:hover::after {
+  scale: 1.1;
+}
+.ball-item:hover::after {
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.7);
 }
 .ball-item .app-icon {
   margin: auto;
@@ -404,7 +425,8 @@ onBeforeUnmount(() => {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ball-item img {
+  .ball-item > *,
+  .ball-item::after {
     transition: none;
   }
 }

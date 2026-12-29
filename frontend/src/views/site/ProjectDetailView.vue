@@ -23,81 +23,81 @@
         </EmptyState>
         <LoadError v-else-if="error" :message="error" @retry="loadProject" />
 
-        <div v-else class="reading-layout" :aria-busy="loading">
+        <article v-else class="reading-layout" :aria-busy="loading">
+          <p v-if="loading" class="visually-hidden" role="status">正在读取项目……</p>
+          <header v-if="shown" class="project-head">
+            <h1 class="reading-title">{{ shown.title }}</h1>
+            <p v-if="shown.summary" class="reading-lead">{{ shown.summary }}</p>
+            <div v-if="demoUrl || repoUrl" class="project-actions">
+              <a
+                v-if="demoUrl"
+                class="btn btn-primary"
+                :href="demoUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                在线访问
+                <AppIcon name="external" :size="16" />
+              </a>
+              <a
+                v-if="repoUrl"
+                class="btn btn-secondary"
+                :href="repoUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <AppIcon name="code" :size="16" />
+                代码仓库
+              </a>
+            </div>
+            <div
+              v-if="shown.cover_url && !coverFailed"
+              v-tilt="6"
+              class="frame reading-cover"
+              :style="coverStyle"
+            >
+              <img
+                :src="mediaUrl(shown.cover_url, 1600)"
+                alt=""
+                decoding="async"
+                @error="coverFailed = true"
+              />
+            </div>
+            <dl
+              v-if="shown.role || shown.period || shown.tech_stack?.length"
+              class="project-facts"
+            >
+              <div v-if="shown.role">
+                <dt>角色</dt>
+                <dd>{{ shown.role }}</dd>
+              </div>
+              <div v-if="shown.period">
+                <dt>时间</dt>
+                <dd>{{ shown.period }}</dd>
+              </div>
+              <div v-if="shown.tech_stack?.length">
+                <dt>技术栈</dt>
+                <dd class="project-tech">
+                  <span v-for="tech in shown.tech_stack" :key="tech" class="tag">{{ tech }}</span>
+                </dd>
+              </div>
+            </dl>
+          </header>
+
           <TableOfContents
             v-if="toc.length"
-            class="reading-toc"
+            class="reading-toc project-toc"
             :items="toc"
             :scroller="scroller"
             @select="articleBody?.goToHeading($event)"
           />
           <div
             v-else-if="loading"
-            class="skeleton reading-toc reading-toc-placeholder"
+            class="skeleton reading-toc reading-toc-placeholder project-toc"
             aria-hidden="true"
           ></div>
 
-          <article class="reading-main">
-            <p v-if="loading" class="visually-hidden" role="status">正在读取项目……</p>
-            <template v-if="shown">
-              <header>
-                <h1 class="reading-title">{{ shown.title }}</h1>
-                <p v-if="shown.summary" class="reading-lead">{{ shown.summary }}</p>
-                <div v-if="demoUrl || repoUrl" class="project-actions">
-                  <a
-                    v-if="demoUrl"
-                    class="btn btn-primary"
-                    :href="demoUrl"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    在线访问
-                    <AppIcon name="external" :size="16" />
-                  </a>
-                  <a
-                    v-if="repoUrl"
-                    class="btn btn-secondary"
-                    :href="repoUrl"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    <AppIcon name="code" :size="16" />
-                    代码仓库
-                  </a>
-                </div>
-              </header>
-
-              <img
-                v-if="shown.cover_url && !coverFailed"
-                class="reading-cover"
-                :style="coverStyle"
-                :src="mediaUrl(shown.cover_url, 1600)"
-                alt=""
-                decoding="async"
-                @error="coverFailed = true"
-              />
-
-              <dl
-                v-if="shown.role || shown.period || shown.tech_stack?.length"
-                class="project-facts"
-              >
-                <div v-if="shown.role">
-                  <dt>角色</dt>
-                  <dd>{{ shown.role }}</dd>
-                </div>
-                <div v-if="shown.period">
-                  <dt>时间</dt>
-                  <dd>{{ shown.period }}</dd>
-                </div>
-                <div v-if="shown.tech_stack?.length">
-                  <dt>技术栈</dt>
-                  <dd class="project-tech">
-                    <span v-for="tech in shown.tech_stack" :key="tech" class="tag">{{ tech }}</span>
-                  </dd>
-                </div>
-              </dl>
-            </template>
-
+          <div class="reading-main">
             <ArticleBody
               v-if="project?.description_md"
               ref="articleBody"
@@ -106,9 +106,9 @@
               :scroller="scroller"
             />
             <p v-else-if="project" class="project-empty">这个项目还没有详细说明。</p>
-            <ArticleSkeleton v-else :header="!shown" :class="{ 'reading-body': shown }" />
-          </article>
-        </div>
+            <ArticleSkeleton v-else :header="!shown" class="reading-body" />
+          </div>
+        </article>
       </div>
     </section>
     <ReadingProgress :scroller="scroller" />
@@ -266,13 +266,47 @@ onBeforeUnmount(() => {
   gap: 6px;
 }
 .project-empty {
-  margin-top: var(--sp-5);
+  margin-top: var(--sp-6);
   color: var(--text-3);
+}
+/* 窄屏时目录排在项目信息和正文之间，与文章页一致。 */
+.project-toc {
+  margin-top: var(--sp-5);
+}
+/* 目录自带上下两条线，项目信息下面就不再重复画线。 */
+.has-toc .project-facts {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+@container reading (min-width: 900px) {
+  .has-toc .project-facts {
+    padding-bottom: var(--sp-5);
+    border-bottom: 1px solid var(--line);
+  }
+  .has-toc .reading-layout {
+    grid-template-rows: auto 1fr;
+    row-gap: 0;
+  }
+  .has-toc .reading-layout > .project-head {
+    z-index: 1;
+    grid-row: 1;
+    grid-column: 1;
+    min-width: 0;
+    padding: var(--sp-7) var(--sp-7) 0;
+  }
+  .has-toc .reading-layout > .reading-main {
+    grid-row: 2;
+    padding-top: 0;
+  }
+  .has-toc .reading-layout > .project-toc {
+    grid-row: 1 / 3;
+    margin-top: 0;
+  }
 }
 @media (max-width: 900px) {
   .reading-back {
     min-height: 44px;
-    margin-bottom: var(--sp-2);
+    margin: -10px 0 var(--sp-3);
   }
 }
 @media (max-width: 600px) {

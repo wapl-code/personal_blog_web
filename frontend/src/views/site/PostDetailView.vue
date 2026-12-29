@@ -41,15 +41,19 @@
                 </span>
               </div>
               <p v-if="shown.summary" class="reading-lead">{{ shown.summary }}</p>
-              <img
+              <div
                 v-if="shown.cover_url && !coverFailed"
-                class="reading-cover"
+                v-tilt="6"
+                class="frame reading-cover"
                 :style="coverStyle"
-                :src="mediaUrl(shown.cover_url, 1600)"
-                alt=""
-                decoding="async"
-                @error="coverFailed = true"
-              />
+              >
+                <img
+                  :src="mediaUrl(shown.cover_url, 1600)"
+                  alt=""
+                  decoding="async"
+                  @error="coverFailed = true"
+                />
+              </div>
             </header>
             <div v-else class="post-head" aria-hidden="true">
               <i class="skeleton post-head-title"></i>
@@ -80,24 +84,26 @@
 
           <nav
             v-if="post && (post.previous || post.next)"
-            class="card post-siblings"
+            class="post-siblings"
             aria-label="上一篇和下一篇"
           >
             <RouterLink
               v-if="post.previous"
-              class="post-sibling"
+              v-tilt="5"
+              class="card is-link post-sibling"
               :to="siblingRoute(post.previous)"
             >
-              <span><AppIcon name="arrow-left" :size="14" />上一篇</span>
-              <strong class="clamp-2">{{ post.previous.title }}</strong>
+              <span class="tilt-layer"><AppIcon name="arrow-left" :size="14" />上一篇</span>
+              <strong class="clamp-2 tilt-layer">{{ post.previous.title }}</strong>
             </RouterLink>
             <RouterLink
               v-if="post.next"
-              class="post-sibling is-next"
+              v-tilt="5"
+              class="card is-link post-sibling is-next"
               :to="siblingRoute(post.next)"
             >
-              <span>下一篇<AppIcon name="arrow-right" :size="14" /></span>
-              <strong class="clamp-2">{{ post.next.title }}</strong>
+              <span class="tilt-layer">下一篇<AppIcon name="arrow-right" :size="14" /></span>
+              <strong class="clamp-2 tilt-layer">{{ post.next.title }}</strong>
             </RouterLink>
           </nav>
         </template>
@@ -275,30 +281,23 @@ onBeforeUnmount(() => {
 .post-siblings {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
   margin-top: 20px;
-  padding: 0 var(--sp-5);
 }
 .post-sibling {
   display: flex;
   flex-direction: column;
   gap: var(--sp-2);
   min-width: 0;
-  padding: var(--sp-5) var(--sp-5) var(--sp-5) 0;
-  border-radius: 4px;
-  color: var(--text-2);
-  text-decoration: none;
-  transition: color var(--dur-1) ease;
+  padding: var(--sp-5);
 }
 .post-sibling.is-next {
-  grid-column: 2;
   align-items: flex-end;
-  padding-right: 0;
-  padding-left: var(--sp-5);
   text-align: right;
 }
-.post-sibling + .post-sibling {
-  border-left: 1px solid var(--line);
-  border-radius: 0;
+/* 第一篇和最后一篇只有一个方向，铺满整行。 */
+.post-sibling:only-child {
+  grid-column: 1 / -1;
 }
 .post-sibling > span {
   display: inline-flex;
@@ -307,12 +306,18 @@ onBeforeUnmount(() => {
   color: var(--text-3);
   font-size: var(--fs-sm);
 }
+.post-sibling .app-icon {
+  transition: transform var(--dur-2) var(--ease);
+}
+.post-sibling:hover .app-icon {
+  transform: translateX(-3px);
+}
+.post-sibling.is-next:hover .app-icon {
+  transform: translateX(3px);
+}
 .post-sibling strong {
   font-weight: 500;
   line-height: 1.6;
-}
-.post-sibling:hover {
-  color: var(--text-1);
 }
 @container reading (min-width: 900px) {
   .has-toc .reading-layout {
@@ -363,23 +368,18 @@ onBeforeUnmount(() => {
   }
   .post-siblings {
     grid-template-columns: minmax(0, 1fr);
-    padding: 0 var(--sp-4);
+    gap: var(--sp-3);
   }
-  .post-sibling,
-  .post-sibling.is-next {
-    grid-column: 1;
-    align-items: flex-start;
-    padding: var(--sp-4) 0;
-    text-align: left;
-  }
-  .post-sibling + .post-sibling {
-    border-top: 1px solid var(--line);
-    border-left: none;
+  .post-sibling {
+    padding: var(--sp-4);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .post-sibling {
+  .post-sibling .app-icon {
     transition: none;
+  }
+  .post-sibling:hover .app-icon {
+    transform: none;
   }
 }
 </style>

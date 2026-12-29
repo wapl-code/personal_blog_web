@@ -3,11 +3,11 @@
     <div class="page-inner music-inner">
       <PageHeader class="music-title" title="音乐" />
 
-      <div v-reveal class="card music-player">
+      <div v-reveal v-tilt="5" class="card music-player">
         <MusicPlayer variant="full" />
       </div>
 
-      <div class="segmented music-tabs" role="tablist" aria-label="音乐内容">
+      <div v-liquid class="segmented liquid music-tabs" role="tablist" aria-label="音乐内容">
         <button
           id="lyrics-tab"
           type="button"
@@ -33,6 +33,7 @@
       <section
         v-if="activeTab === 'lyrics'"
         id="music-lyrics"
+        v-tilt="0"
         class="card music-panel lyrics-view"
         role="tabpanel"
         aria-labelledby="lyrics-tab"
@@ -78,6 +79,7 @@
       <section
         v-else
         id="music-playlist"
+        v-tilt="0"
         class="card music-panel"
         role="tabpanel"
         aria-labelledby="playlist-tab"

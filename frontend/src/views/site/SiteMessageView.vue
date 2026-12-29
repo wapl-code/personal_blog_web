@@ -1,9 +1,11 @@
 <template>
   <section class="page message-page">
     <div v-reveal class="card message" :class="{ 'has-badge': badge }">
-      <img v-if="badge" class="message-badge" :src="badge" alt="" width="140" height="140" />
-      <div v-else class="frame message-picture">
-        <img src="/cloud-600.webp" alt="" width="600" height="1050" decoding="async" />
+      <div v-tilt class="message-art">
+        <img v-if="badge" :src="badge" alt="" width="140" height="140" />
+        <div v-else class="frame is-zoom message-picture">
+          <img src="/cloud-600.webp" alt="" width="600" height="1050" decoding="async" />
+        </div>
       </div>
       <div>
         <p v-if="label || route.meta.code" class="message-label">
@@ -47,23 +49,35 @@ const canGoBack = Boolean(window.history.state?.back)
 }
 .message {
   display: grid;
-  grid-template-columns: minmax(0, 320px) minmax(0, 380px);
+  grid-template-columns: minmax(0, 320px) minmax(0, 300px);
   gap: var(--sp-7);
   align-items: center;
   margin: auto;
   padding: var(--sp-5) var(--sp-7) var(--sp-5) var(--sp-5);
 }
+.message-art {
+  position: relative;
+  border-radius: 12px;
+}
+.message-art[data-tilt] {
+  box-shadow: 0 20px 40px rgba(4, 7, 20, calc(var(--tilt-light) * 0.5));
+}
 .message-picture {
   aspect-ratio: 4 / 5;
-  border-radius: 12px;
+  border-radius: inherit;
 }
 .message.has-badge {
   padding: var(--sp-6);
-  grid-template-columns: auto minmax(0, 380px);
+  grid-template-columns: auto minmax(0, 300px);
   gap: var(--sp-7);
 }
-.message-badge {
+.has-badge .message-art {
+  width: fit-content;
   border-radius: var(--r-lg);
+}
+.has-badge .message-art img {
+  display: block;
+  border-radius: inherit;
 }
 .message-label {
   margin-bottom: var(--sp-2);
