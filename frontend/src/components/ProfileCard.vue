@@ -1,5 +1,5 @@
 <template>
-  <section class="hero card" aria-label="站点介绍">
+  <section class="hero" aria-label="站点介绍">
     <div class="hero-body">
       <div class="hero-main">
         <InitialAvatar
@@ -107,9 +107,12 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+/* 资料直接写在夜空画上，不加卡片，让画面露出来。 */
 .hero {
   display: flex;
-  padding: var(--sp-6);
+  min-height: 420px;
+  padding: var(--sp-5) var(--sp-3);
+  text-shadow: var(--sky-shadow);
 }
 .hero-body {
   display: flex;
@@ -121,7 +124,7 @@ onBeforeUnmount(() => {
 }
 .hero-main {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--sp-5);
   min-width: 0;
 }
@@ -138,8 +141,8 @@ onBeforeUnmount(() => {
   overflow-wrap: anywhere;
 }
 .hero-bio {
+  max-width: 24em;
   margin-top: var(--sp-2);
-  color: var(--text-2);
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
@@ -153,35 +156,45 @@ onBeforeUnmount(() => {
 }
 .hero-stats a {
   border-radius: 4px;
-  color: var(--text-2);
+  color: var(--text-1);
   font-size: 14px;
   text-decoration: none;
+  text-underline-offset: 5px;
 }
 .hero-stats a:hover {
-  color: #fff;
+  text-decoration: underline;
 }
 .hero-stats strong {
-  color: #fff;
   font-size: var(--fs-md);
   font-variant-numeric: tabular-nums;
 }
 .hero-side {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
+  align-items: flex-start;
+  flex-direction: column-reverse;
   gap: var(--sp-3);
 }
+.hero-side .btn {
+  text-shadow: none;
+}
+/* 图标可能落在画面的任何位置，合用一块深色底。 */
 .hero-links {
   display: flex;
-  margin-left: -11px;
+  border-radius: var(--r-md);
+  background: var(--overlay);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
 }
 .hero-links .icon-btn {
   color: var(--text-1);
 }
+.hero-links .icon-btn:disabled {
+  opacity: 0.55;
+}
 @media (max-width: 600px) {
   .hero {
-    padding: var(--sp-5);
+    min-height: 440px;
+    padding: var(--sp-3) var(--sp-1);
   }
   .hero-main {
     gap: var(--sp-4);
@@ -189,33 +202,8 @@ onBeforeUnmount(() => {
   .hero-avatar {
     --avatar-size: 76px;
   }
-  .hero-side .btn {
-    width: 100%;
-    order: -1;
+  .hero-stats {
+    gap: var(--sp-1) var(--sp-4);
   }
-}
-/* 敞开式：资料直接放在夜空画上，不加卡片。 */
-:global(:root[data-glass='clear'] .hero.card) {
-  min-height: 420px;
-  padding: var(--sp-5) var(--sp-3);
-  border-color: transparent;
-  background: none;
-  box-shadow: none;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  text-shadow: 0 1px 14px rgba(6, 10, 26, 0.75), 0 0 3px rgba(6, 10, 26, 0.5);
-}
-:global(:root[data-glass='clear'] .hero.card .btn) {
-  text-shadow: none;
-}
-:global(:root[data-glass='clear'] .hero.card .hero-side) {
-  align-items: flex-start;
-  flex-direction: column-reverse;
-}
-:global(:root[data-glass='clear'] .hero.card .hero-side .btn) {
-  width: auto;
-}
-:global(:root[data-glass='clear'] .hero.card .hero-main) {
-  align-items: flex-start;
 }
 </style>

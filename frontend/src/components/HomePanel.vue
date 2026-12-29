@@ -225,6 +225,10 @@ loadWhenOpen(canUseMembers, slides, photoWall)
 .home-block {
   padding: var(--sp-5);
 }
+/* 播放器靠下，露出上方的彗星。 */
+.home-player {
+  align-self: end;
+}
 .home-gallery {
   height: 100%;
   min-height: 420px;
@@ -262,8 +266,5 @@ loadWhenOpen(canUseMembers, slides, photoWall)
   .home-block {
     padding: var(--sp-4);
   }
-}
-:global(:root[data-glass='clear'] .home-player) {
-  align-self: end;
 }
 </style>

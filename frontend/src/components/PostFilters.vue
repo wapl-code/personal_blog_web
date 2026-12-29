@@ -154,6 +154,15 @@ onBeforeUnmount(() => clearTimeout(timer))
 </script>
 
 <style scoped>
+.post-tags .chip {
+  padding: 0 10px;
+  color: var(--text-1);
+  text-shadow: var(--sky-shadow);
+}
+.post-tags .chip[aria-pressed='true'] {
+  background: var(--overlay);
+  color: var(--accent);
+}
 .post-filters {
   display: flex;
   align-items: flex-start;
@@ -162,9 +171,12 @@ onBeforeUnmount(() => clearTimeout(timer))
 .post-search {
   position: relative;
   flex: none;
-  width: 280px;
+  width: 240px;
 }
 .post-search .input {
+  background: var(--overlay);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
   padding-right: 44px;
   padding-left: 42px;
 }
@@ -182,6 +194,10 @@ onBeforeUnmount(() => clearTimeout(timer))
 }
 .post-search-clear:hover:not(:disabled) {
   background: transparent;
+}
+/* 搜索图标要在有模糊底的输入框之上。 */
+.post-search-icon {
+  z-index: 1;
 }
 /* 上下留白让第一行标签与搜索框居中对齐。 */
 .post-tags {

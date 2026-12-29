@@ -582,7 +582,7 @@ async function handleLogout() {
     transition: none;
   }
 }
-/* ---------- 小样 B：云朵插画侧栏 ---------- */
+/* ---------- 云朵插画侧栏 ---------- */
 .sidebar-wrap {
   width: 256px;
   margin: 16px 0 16px 16px;
@@ -600,6 +600,7 @@ async function handleLogout() {
   border: none;
   border-radius: 24px;
   background: url('/cloud-600.webp') 50% 42% / cover no-repeat;
+  color: var(--text-1);
   box-shadow: 0 18px 44px rgba(6, 10, 26, 0.3);
 }
 /* 左侧一层薄雾托住文字，右侧的插画保持完整。 */

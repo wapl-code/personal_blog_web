@@ -1,6 +1,6 @@
 <template>
   <div class="site-shell">
-    <div class="site-sky" aria-hidden="true"></div>
+    <div class="site-sky" :class="{ 'is-dim': route.path !== '/' }" aria-hidden="true"></div>
     <div class="site-frame">
       <header class="mobile-topbar" :inert="drawerOpen">
         <button
@@ -101,6 +101,18 @@ watch(
     url('/home-bg-together.jpg') center / cover no-repeat;
   pointer-events: none;
 }
+/* 首页展示画面；其他页面以内容为主，背景退后。 */
+.site-sky::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(10, 16, 36, 0.3), rgba(10, 16, 36, 0.56));
+  content: '';
+  opacity: 0;
+  transition: opacity var(--dur-3) ease;
+}
+.site-sky.is-dim::after {
+  opacity: 1;
+}
 .site-frame {
   position: relative;
   display: flex;
@@ -160,6 +172,7 @@ watch(
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .site-sky::after,
   .backdrop-enter-active,
   .backdrop-leave-active {
     transition: none;

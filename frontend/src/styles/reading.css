@@ -1,4 +1,4 @@
-/* 文章和项目详情页共用的阅读版式：正文直接排在画布上，宽屏时右侧是目录。 */
+/* 文章和项目详情页共用的阅读版式：正文放在一张较实的夜色纸上，宽屏时右侧是目录。 */
 .reading-shell {
   position: relative;
   height: 100%;
@@ -13,11 +13,25 @@
   container: reading / inline-size;
 }
 .reading-inner {
-  max-width: 720px;
+  max-width: 820px;
   margin: 0 auto;
 }
+.reading-layout {
+  padding: var(--sp-7);
+}
+.reading-layout,
+.has-toc .reading-layout::before {
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface-reading);
+  box-shadow: var(--highlight);
+  -webkit-backdrop-filter: var(--reading-filter);
+  backdrop-filter: var(--reading-filter);
+}
 .reading-back {
-  margin-bottom: var(--sp-5);
+  margin-bottom: var(--sp-4);
+  color: var(--text-1);
+  text-shadow: var(--sky-shadow);
 }
 .reading-main {
   min-width: 0;
@@ -60,26 +74,54 @@
 }
 @container reading (min-width: 900px) {
   .reading-inner.has-toc {
-    max-width: 1000px;
+    max-width: 1060px;
   }
+  /* 纸张改由伪元素画在第一列，目录才能待在纸外面。 */
   .has-toc .reading-layout {
     display: grid;
-    grid-template-columns: minmax(0, 720px) 200px;
-    gap: var(--sp-8);
-    justify-content: space-between;
+    grid-template-columns: minmax(0, 1fr) 220px;
+    gap: 20px;
     align-items: start;
+    padding: 0;
+    border: none;
+    background: none;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .has-toc .reading-layout::before {
+    grid-row: 1 / 3;
+    grid-column: 1;
+    align-self: stretch;
+    content: '';
   }
   .has-toc .reading-main {
+    z-index: 1;
     grid-row: 1;
     grid-column: 1;
+    padding: var(--sp-7);
   }
   .has-toc .reading-toc {
     grid-row: 1;
     grid-column: 2;
     margin-bottom: 0;
+    padding: var(--sp-4);
+    border: 1px solid var(--line);
+    border-radius: var(--r-lg);
+    background: var(--surface-reading);
+    -webkit-backdrop-filter: var(--reading-filter);
+    backdrop-filter: var(--reading-filter);
+  }
+}
+@media (max-width: 900px) {
+  .reading-layout {
+    padding: var(--sp-5);
   }
 }
 @media (max-width: 600px) {
+  .reading-layout {
+    padding: var(--sp-5) var(--sp-4);
+  }
   .reading-cover {
     margin-top: var(--sp-5);
     aspect-ratio: 16 / 9;

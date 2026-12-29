@@ -19,8 +19,11 @@ defineProps({
 <style scoped>
 .empty-state {
   padding: var(--sp-8) var(--sp-5);
-  border: 1px dashed var(--line-strong);
+  border: 1px solid var(--line);
   border-radius: var(--r-lg);
+  background: var(--surface-1);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
   text-align: center;
 }
 .empty-state.is-compact {

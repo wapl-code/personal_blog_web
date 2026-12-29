@@ -1,5 +1,5 @@
 .markdown-body {
-  color: #d3d8e1;
+  color: #e3e8f4;
   font-size: var(--fs-base);
   line-height: 1.85;
   overflow-wrap: anywhere;
@@ -85,7 +85,7 @@
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: var(--r-md);
-  background: var(--surface-1);
+  background: rgba(6, 10, 24, 0.55);
 }
 .markdown-body .code-head {
   display: flex;

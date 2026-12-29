@@ -105,11 +105,14 @@ onBeforeUnmount(() => {
   bottom: var(--sp-5);
   z-index: 5;
   border: 1px solid var(--line-strong);
-  background: var(--surface-2);
+  background: var(--overlay);
+  color: var(--text-1);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
 }
 /* 按钮浮在正文上，悬停时仍要不透明。 */
 .to-top:hover:not(:disabled) {
-  background: var(--surface-3);
+  background: rgba(12, 18, 38, 0.85);
 }
 .to-top-enter-active,
 .to-top-leave-active {

@@ -90,24 +90,25 @@
   }
 }
 
-/* 小样 B：全屏夜空背景 + 玻璃卡片。玻璃带夜空的颜色，不发白，文字一律纸白。 */
+/* 全屏夜空画上的材质：玻璃只压暗并模糊背景，不叠白，所以不会发灰发粉；文字一律纸白。 */
 :root {
   --canvas: #0c1224;
-  --surface-1: rgba(18, 27, 54, 0.46);
+  --surface-1: rgba(255, 255, 255, 0.07);
   --surface-2: rgba(255, 255, 255, 0.09);
   --surface-3: rgba(255, 255, 255, 0.16);
-  --line: rgba(255, 255, 255, 0.14);
-  --line-strong: rgba(255, 255, 255, 0.26);
+  --glass-filter: blur(14px) brightness(0.74) saturate(1.25);
+  /* 长文阅读用：更实的夜色，背景只留一点色彩。 */
+  --surface-reading: rgba(13, 19, 40, 0.76);
+  --reading-filter: blur(28px) saturate(1.2);
+  --overlay: rgba(12, 18, 38, 0.6);
+  --line: rgba(255, 255, 255, 0.18);
+  --line-strong: rgba(255, 255, 255, 0.28);
   --highlight: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 18px 44px rgba(6, 10, 26, 0.26);
   --text-1: #f5f7fc;
-  --text-2: rgba(238, 242, 252, 0.84);
-  --text-3: rgba(232, 238, 252, 0.7);
+  --text-2: rgba(238, 242, 252, 0.86);
+  --text-3: rgba(232, 238, 252, 0.74);
   --accent: #ffc58f;
-  --glass-filter: blur(22px) saturate(1.3);
   --r-lg: 20px;
-}
-:root[data-glass='clear'] {
-  --surface-1: rgba(255, 255, 255, 0.07);
-  --glass-filter: blur(14px) brightness(0.74) saturate(1.25);
-  --line: rgba(255, 255, 255, 0.2);
+  /* 直接写在画上的文字用它保证清楚。 */
+  --sky-shadow: 0 1px 14px rgba(6, 10, 26, 0.75), 0 0 3px rgba(6, 10, 26, 0.5);
 }

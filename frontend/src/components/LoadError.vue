@@ -26,7 +26,7 @@ const emit = defineEmits(['retry'])
   padding: var(--sp-3) var(--sp-3) var(--sp-3) var(--sp-4);
   border: 1px solid rgba(240, 147, 138, 0.28);
   border-radius: var(--r-md);
-  background: var(--danger-soft);
+  background: linear-gradient(var(--danger-soft), var(--danger-soft)), var(--surface-reading);
   color: var(--danger);
   font-size: 14px;
   line-height: 1.6;

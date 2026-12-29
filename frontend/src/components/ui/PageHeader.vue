@@ -26,6 +26,7 @@ defineProps({
 }
 .page-header-text {
   min-width: 0;
+  text-shadow: var(--sky-shadow);
 }
 .page-header h1 {
   font-size: var(--fs-2xl);

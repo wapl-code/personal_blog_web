@@ -80,7 +80,7 @@
 
           <nav
             v-if="post && (post.previous || post.next)"
-            class="post-siblings"
+            class="card post-siblings"
             aria-label="上一篇和下一篇"
           >
             <RouterLink
@@ -275,9 +275,8 @@ onBeforeUnmount(() => {
 .post-siblings {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  max-width: 720px;
-  margin-top: var(--sp-8);
-  border-top: 1px solid var(--line);
+  margin-top: 20px;
+  padding: 0 var(--sp-5);
 }
 .post-sibling {
   display: flex;
@@ -321,12 +320,18 @@ onBeforeUnmount(() => {
     row-gap: 0;
   }
   .has-toc .reading-layout > .post-head {
+    z-index: 1;
     grid-row: 1;
     grid-column: 1;
     min-width: 0;
+    padding: var(--sp-7) var(--sp-7) 0;
   }
   .has-toc .reading-layout > .reading-main {
     grid-row: 2;
+    padding-top: 0;
+  }
+  .post-siblings {
+    margin-right: 240px;
   }
   .has-toc .reading-layout > .post-toc {
     grid-row: 1 / 3;
@@ -358,7 +363,7 @@ onBeforeUnmount(() => {
   }
   .post-siblings {
     grid-template-columns: minmax(0, 1fr);
-    margin-top: var(--sp-7);
+    padding: 0 var(--sp-4);
   }
   .post-sibling,
   .post-sibling.is-next {

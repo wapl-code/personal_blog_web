@@ -22,10 +22,6 @@ import './styles/markdown.css'
 import './styles/auth.css'
 
 installMotion()
-// 小样对比用：地址后加 ?glass=night 或 ?glass=clear 切换，选择会记住。
-const glass = new URLSearchParams(location.search).get('glass')
-if (glass) localStorage.setItem('sample-glass', glass)
-document.documentElement.dataset.glass = localStorage.getItem('sample-glass') || 'clear'
 const app = createApp(App)
 const pinia = createPinia()
 app.use(pinia)

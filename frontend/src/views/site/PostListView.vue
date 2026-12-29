@@ -25,7 +25,7 @@
           :class="span"
           aria-hidden="true"
         >
-          <div class="post-card">
+          <div class="card post-card">
             <i class="skeleton post-cover"></i>
             <div class="post-text">
               <i class="skeleton" style="width: 78%; height: 22px"></i>
@@ -66,7 +66,7 @@
           :class="spans[index]"
         >
           <RouterLink
-            class="post-card zoom-parent"
+            class="card is-link post-card zoom-parent"
             :class="{ 'is-featured': featured && index === 0 }"
             :to="{ name: 'post-detail', params: { slug: post.slug } }"
             @click="openPost($event, post)"
@@ -211,6 +211,9 @@ onMounted(loadTags)
 </script>
 
 <style scoped>
+.card-grid {
+  gap: 20px;
+}
 .posts-toolbar {
   margin-bottom: var(--sp-6);
 }
@@ -224,14 +227,12 @@ onMounted(loadTags)
 .post-cell {
   container: post-cell / inline-size;
 }
+.post-cell {
+  display: grid;
+}
 .post-card {
   display: block;
-  border-radius: var(--r-md);
-  color: inherit;
-  text-decoration: none;
-}
-.post-card:focus-visible {
-  outline-offset: 6px;
+  padding: var(--sp-3);
 }
 .post-cover {
   display: block;
@@ -243,7 +244,7 @@ onMounted(loadTags)
   flex-direction: column;
   gap: var(--sp-2);
   min-width: 0;
-  margin-top: var(--sp-4);
+  padding: var(--sp-4) var(--sp-2) var(--sp-2);
 }
 .post-card h2 {
   font-size: var(--fs-md);
@@ -278,13 +279,11 @@ onMounted(loadTags)
     grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
     gap: var(--sp-6);
     align-items: center;
-  }
-  .post-cover {
-    border-radius: var(--r-lg);
+    padding: var(--sp-4);
   }
   .post-text {
     gap: var(--sp-3);
-    margin-top: 0;
+    padding: 0 var(--sp-4) 0 0;
   }
   .post-card h2,
   .post-card.is-featured h2 {
