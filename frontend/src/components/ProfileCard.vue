@@ -109,12 +109,22 @@ onBeforeUnmount(() => {
 <style scoped>
 /* 资料直接写在夜空画上，不加卡片，让画面露出来。 */
 .hero {
+  position: relative;
   display: flex;
   min-height: 420px;
   padding: var(--sp-5) var(--sp-3);
   text-shadow: var(--sky-shadow);
 }
+/* 左上角一片柔和的暗影，保证文字压在彗星上也清楚。 */
+.hero::before {
+  position: absolute;
+  inset: -60px 0 30% -60px;
+  background: radial-gradient(ellipse at 28% 34%, rgba(8, 13, 32, 0.72), rgba(8, 13, 32, 0.4) 45%, transparent 72%);
+  content: '';
+  pointer-events: none;
+}
 .hero-body {
+  position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -195,6 +205,10 @@ onBeforeUnmount(() => {
   .hero {
     min-height: 440px;
     padding: var(--sp-3) var(--sp-1);
+  }
+  .hero::before {
+    inset: -40px -14px 40%;
+    background: linear-gradient(180deg, rgba(8, 13, 32, 0.66) 55%, transparent);
   }
   .hero-main {
     gap: var(--sp-4);

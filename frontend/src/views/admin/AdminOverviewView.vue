@@ -175,6 +175,10 @@ onMounted(load)
   font-size: var(--fs-sm);
   overflow-wrap: anywhere;
 }
+.admin-toolbar > :first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .hello-actions {
   display: flex;
   gap: var(--sp-2);

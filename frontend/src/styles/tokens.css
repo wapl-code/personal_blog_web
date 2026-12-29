@@ -96,7 +96,7 @@
   --surface-1: rgba(255, 255, 255, 0.07);
   --surface-2: rgba(255, 255, 255, 0.09);
   --surface-3: rgba(255, 255, 255, 0.16);
-  --glass-filter: blur(14px) brightness(0.74) saturate(1.25);
+  --glass-filter: blur(16px) brightness(0.6) saturate(1.3);
   /* 长文阅读用：更实的夜色，背景只留一点色彩。 */
   --surface-reading: rgba(13, 19, 40, 0.76);
   --reading-filter: blur(28px) saturate(1.2);

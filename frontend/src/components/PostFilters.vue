@@ -222,7 +222,7 @@ onBeforeUnmount(() => clearTimeout(timer))
   height: 14px;
 }
 .chip[aria-pressed='false'] .post-tag-count {
-  color: var(--text-3);
+  color: inherit;
 }
 @media (max-width: 1300px) {
   .post-filters {

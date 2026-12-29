@@ -45,6 +45,7 @@
   color: var(--text-2);
   font-size: var(--fs-md);
   line-height: 1.8;
+  overflow-wrap: anywhere;
 }
 .reading-meta {
   margin-top: var(--sp-4);

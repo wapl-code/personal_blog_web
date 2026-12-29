@@ -307,7 +307,7 @@ watch(
   font-size: var(--fs-xl);
   font-weight: 600;
   line-height: 1.45;
-  opacity: calc(0.8 - var(--distance) * 0.07);
+  opacity: calc(0.86 - var(--distance) * 0.05);
   overflow-wrap: anywhere;
   transition: color var(--dur-3) ease, opacity var(--dur-3) ease;
 }

@@ -645,6 +645,17 @@ async function handleLogout() {
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
 }
+/* 侧栏是浅色底，主按钮反过来用深底白字。 */
+.sidebar .btn-primary {
+  background: #1e3a5f;
+  color: #fff;
+}
+.sidebar .btn-primary:hover {
+  background: #28507f;
+}
+.sidebar .btn-ghost:hover:not(:disabled) {
+  background: rgba(20, 38, 63, 0.08);
+}
 .sidebar .icon-btn:hover:not(:disabled) {
   background: rgba(20, 38, 63, 0.08);
 }
