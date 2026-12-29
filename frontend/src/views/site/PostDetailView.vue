@@ -1,72 +1,72 @@
 <template>
   <div class="reading-shell">
     <section ref="scroller" class="reading-page" tabindex="-1">
-      <div class="reading-inner" :class="{ 'has-toc': toc.length || loading }">
+      <!-- 目录要等正文解析后才知道有没有，因此始终留出右侧位置，正文不会左右移动。 -->
+      <div class="reading-inner has-toc">
         <RouterLink v-slot="{ href, navigate }" :to="{ name: 'posts' }" custom>
-          <a class="reading-back" :href="href" @click="backToList($event, navigate)">
-            <span aria-hidden="true">←</span>返回文章列表
+          <a class="text-link is-back reading-back" :href="href" @click="backToList($event, navigate)">
+            <AppIcon name="arrow-left" :size="16" />
+            返回文章列表
           </a>
         </RouterLink>
 
-        <div v-if="notFound" class="reading-state liquid-glass">
-          <h1>文章不存在</h1>
-          <p>它可能还没有发布，或者地址写错了。</p>
-          <RouterLink :to="{ name: 'posts' }">回到文章列表</RouterLink>
-        </div>
+        <EmptyState
+          v-if="notFound"
+          heading="h1"
+          title="文章不存在"
+          text="它可能还没有发布，或者地址写错了。"
+        >
+          <RouterLink class="btn btn-secondary" :to="{ name: 'posts' }">回到文章列表</RouterLink>
+        </EmptyState>
         <LoadError v-else-if="error" :message="error" @retry="loadPost" />
 
-        <div v-else class="reading-layout" :aria-busy="loading">
-          <TableOfContents
-            v-if="toc.length"
-            class="reading-toc"
-            :items="toc"
-            :scroller="scroller"
-            @select="articleBody?.goToHeading($event)"
-          />
-          <div
-            v-else-if="loading"
-            class="reading-toc reading-toc-placeholder shimmer"
-            aria-hidden="true"
-          ></div>
+        <template v-else>
+          <article class="reading-layout" :aria-busy="loading">
+            <p v-if="loading" class="visually-hidden" role="status">正在读取文章……</p>
+            <header v-if="shown" class="post-head">
+              <h1 class="reading-title">{{ shown.title }}</h1>
+              <div class="meta reading-meta">
+                <time :datetime="shown.published_at">{{ formatDate(shown.published_at) }}</time>
+                <span v-if="shown.reading_minutes">约 {{ shown.reading_minutes }} 分钟读完</span>
+                <span v-if="shown.tags.length" class="post-tags">
+                  <RouterLink
+                    v-for="tag in shown.tags"
+                    :key="tag"
+                    class="tag"
+                    :to="{ name: 'posts', query: { tag } }"
+                    :aria-label="`查看标签“${tag}”下的文章`"
+                  >
+                    {{ tag }}
+                  </RouterLink>
+                </span>
+              </div>
+              <p v-if="shown.summary" class="reading-lead">{{ shown.summary }}</p>
+              <img
+                v-if="shown.cover_url && !coverFailed"
+                class="reading-cover"
+                :style="coverStyle"
+                :src="mediaUrl(shown.cover_url, 1600)"
+                alt=""
+                decoding="async"
+                @error="coverFailed = true"
+              />
+            </header>
+            <div v-else class="post-head" aria-hidden="true">
+              <i class="skeleton post-head-title"></i>
+              <i class="skeleton post-head-meta"></i>
+              <i class="skeleton post-head-lead"></i>
+              <i class="skeleton post-head-cover"></i>
+            </div>
 
-          <div class="reading-main">
-            <article class="reading-card">
-              <p v-if="loading" class="visually-hidden" role="status">正在读取文章……</p>
-              <template v-if="shown">
-                <header>
-                  <p class="reading-kicker">WAPL · ORBIT LOG</p>
-                  <h1 class="reading-title">{{ shown.title }}</h1>
-                  <div class="post-meta">
-                    <time :datetime="shown.published_at">
-                      {{ formatDate(shown.published_at) }}
-                    </time>
-                    <span v-if="shown.reading_minutes">约 {{ shown.reading_minutes }} 分钟读完</span>
-                    <span v-if="shown.tags.length" class="post-tags">
-                      <RouterLink
-                        v-for="tag in shown.tags"
-                        :key="tag"
-                        class="reading-chip"
-                        :to="{ name: 'posts', query: { tag } }"
-                        :aria-label="`查看标签“${tag}”下的文章`"
-                      >
-                        {{ tag }}
-                      </RouterLink>
-                    </span>
-                  </div>
-                </header>
+            <TableOfContents
+              v-if="toc.length"
+              class="reading-toc post-toc"
+              :items="toc"
+              :scroller="scroller"
+              @select="articleBody?.goToHeading($event)"
+            />
 
-                <img
-                  v-if="shown.cover_url && !coverFailed"
-                  class="reading-cover"
-                  :style="coverStyle"
-                  :src="mediaUrl(shown.cover_url, 1600)"
-                  alt=""
-                  decoding="async"
-                  @error="coverFailed = true"
-                />
-
-                <p v-if="shown.summary" class="reading-lead post-summary">{{ shown.summary }}</p>
-              </template>
+            <div class="reading-main">
               <ArticleBody
                 v-if="post"
                 ref="articleBody"
@@ -74,45 +74,33 @@
                 :html="article.html"
                 :scroller="scroller"
               />
-              <ArticleSkeleton
-                v-else
-                :header="!shown"
-                :class="{ 'reading-body': shown }"
-              />
-            </article>
+              <ArticleSkeleton v-else class="reading-body" />
+            </div>
+          </article>
 
-            <nav
-              v-if="post && (post.previous || post.next)"
-              class="post-siblings"
-              aria-label="上一篇和下一篇"
+          <nav
+            v-if="post && (post.previous || post.next)"
+            class="post-siblings"
+            aria-label="上一篇和下一篇"
+          >
+            <RouterLink
+              v-if="post.previous"
+              class="post-sibling"
+              :to="siblingRoute(post.previous)"
             >
-              <RouterLink
-                v-if="post.previous"
-                v-tilt="0"
-                class="post-sibling liquid-glass"
-                :to="siblingRoute(post.previous)"
-              >
-                <span class="post-sibling-arrow" aria-hidden="true">←</span>
-                <span class="post-sibling-text">
-                  <span>上一篇</span>
-                  <strong>{{ post.previous.title }}</strong>
-                </span>
-              </RouterLink>
-              <RouterLink
-                v-if="post.next"
-                v-tilt="0"
-                class="post-sibling post-sibling-next liquid-glass"
-                :to="siblingRoute(post.next)"
-              >
-                <span class="post-sibling-text">
-                  <span>下一篇</span>
-                  <strong>{{ post.next.title }}</strong>
-                </span>
-                <span class="post-sibling-arrow" aria-hidden="true">→</span>
-              </RouterLink>
-            </nav>
-          </div>
-        </div>
+              <span><AppIcon name="arrow-left" :size="14" />上一篇</span>
+              <strong class="clamp-2">{{ post.previous.title }}</strong>
+            </RouterLink>
+            <RouterLink
+              v-if="post.next"
+              class="post-sibling is-next"
+              :to="siblingRoute(post.next)"
+            >
+              <span>下一篇<AppIcon name="arrow-right" :size="14" /></span>
+              <strong class="clamp-2">{{ post.next.title }}</strong>
+            </RouterLink>
+          </nav>
+        </template>
       </div>
     </section>
     <ReadingProgress :scroller="scroller" />
@@ -129,6 +117,8 @@ import ArticleSkeleton from '../../components/ArticleSkeleton.vue'
 import LoadError from '../../components/LoadError.vue'
 import ReadingProgress from '../../components/ReadingProgress.vue'
 import TableOfContents from '../../components/TableOfContents.vue'
+import AppIcon from '../../components/ui/AppIcon.vue'
+import EmptyState from '../../components/ui/EmptyState.vue'
 import { useScrollMemory } from '../../composables/useScrollMemory.js'
 import { useSiteStore } from '../../stores/site.js'
 import { formatDate } from '../../utils/date.js'
@@ -252,103 +242,139 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.post-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 14px;
-  color: #53677e;
-  font-size: 13px;
+.reading-meta {
+  gap: var(--sp-2) var(--sp-4);
 }
 .post-tags {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--sp-2);
 }
-.post-summary {
-  padding-left: 18px;
-  border-left: 3px solid #a5b4fc;
+/* 窄屏时目录排在封面和正文之间。 */
+.post-toc {
+  margin-top: var(--sp-6);
 }
-.reading-title + .post-meta + .post-summary {
-  margin-top: 24px;
+.post-head-title {
+  width: 76%;
+  height: calc(var(--fs-2xl) * 1.3);
+}
+.post-head-meta {
+  width: 42%;
+  height: 20px;
+  margin-top: var(--sp-4);
+}
+.post-head-lead {
+  height: 60px;
+  margin-top: var(--sp-4);
+}
+.post-head-cover {
+  aspect-ratio: 2 / 1;
+  margin-top: var(--sp-6);
+  border-radius: var(--r-lg);
 }
 .post-siblings {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-  margin-top: 18px;
+  max-width: 720px;
+  margin-top: var(--sp-8);
+  border-top: 1px solid var(--line);
 }
 .post-sibling {
   display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 20px 22px;
-  border-radius: 22px;
-  color: var(--glass-text);
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+  padding: var(--sp-5) var(--sp-5) var(--sp-5) 0;
+  border-radius: 4px;
+  color: var(--text-2);
   text-decoration: none;
+  transition: color var(--dur-1) ease;
 }
-.post-sibling-next {
+.post-sibling.is-next {
   grid-column: 2;
-  justify-content: flex-end;
+  align-items: flex-end;
+  padding-right: 0;
+  padding-left: var(--sp-5);
   text-align: right;
 }
-.post-sibling-text {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
+.post-sibling + .post-sibling {
+  border-left: 1px solid var(--line);
+  border-radius: 0;
 }
-.post-sibling-text > span {
-  color: var(--glass-muted);
-  font-size: 12px;
+.post-sibling > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  color: var(--text-3);
+  font-size: var(--fs-sm);
 }
-.post-sibling-text strong {
-  display: -webkit-box;
-  overflow: hidden;
-  font-size: 15px;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+.post-sibling strong {
+  font-weight: 500;
+  line-height: 1.6;
 }
-.post-sibling-arrow {
-  display: grid;
-  width: 38px;
-  height: 38px;
-  flex: none;
-  place-items: center;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.6);
-  color: var(--glass-link);
-  font-size: 16px;
-  transition: translate 0.45s var(--ease-spring), background 0.3s ease;
+.post-sibling:hover {
+  color: var(--text-1);
 }
-.post-sibling:is(:hover, :focus-visible) .post-sibling-arrow {
-  background: #fff;
-  translate: -5px 0;
+@container reading (min-width: 900px) {
+  .has-toc .reading-layout {
+    grid-template-rows: auto 1fr;
+    row-gap: 0;
+  }
+  .has-toc .reading-layout > .post-head {
+    grid-row: 1;
+    grid-column: 1;
+    min-width: 0;
+  }
+  .has-toc .reading-layout > .reading-main {
+    grid-row: 2;
+  }
+  .has-toc .reading-layout > .post-toc {
+    grid-row: 1 / 3;
+    margin-top: 0;
+  }
 }
-.post-sibling-next:is(:hover, :focus-visible) .post-sibling-arrow {
-  translate: 5px 0;
-}
-.post-sibling:focus-visible {
-  outline: 2px solid #7dd3fc;
-  outline-offset: 3px;
+@media (max-width: 900px) {
+  .reading-back {
+    min-height: 44px;
+    margin: -10px 0 var(--sp-3);
+  }
+  /* 标签本身保持小巧，只把可点范围扩大到 44px。 */
+  .post-tags {
+    gap: var(--sp-4) var(--sp-3);
+  }
+  .post-tags .tag {
+    position: relative;
+  }
+  .post-tags .tag::after {
+    position: absolute;
+    inset: -11px -6px;
+    content: '';
+  }
 }
 @media (max-width: 600px) {
-  .post-siblings {
-    grid-template-columns: 1fr;
-    gap: 12px;
+  .post-head-cover {
+    margin-top: var(--sp-5);
+    aspect-ratio: 16 / 9;
   }
-  .post-sibling-next {
+  .post-siblings {
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: var(--sp-7);
+  }
+  .post-sibling,
+  .post-sibling.is-next {
     grid-column: 1;
+    align-items: flex-start;
+    padding: var(--sp-4) 0;
+    text-align: left;
+  }
+  .post-sibling + .post-sibling {
+    border-top: 1px solid var(--line);
+    border-left: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .post-sibling-arrow {
+  .post-sibling {
     transition: none;
-  }
-  .post-sibling:is(:hover, :focus-visible) .post-sibling-arrow {
-    translate: none;
   }
 }
 </style>

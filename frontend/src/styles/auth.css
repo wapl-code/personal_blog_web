@@ -2,11 +2,10 @@
 .auth-title {
   font-size: var(--fs-xl);
 }
-.auth-subtitle,
-.auth-intro {
+.auth-lead {
   margin-top: var(--sp-2);
   color: var(--text-2);
-  font-size: 14px;
+  font-size: var(--fs-base);
   overflow-wrap: anywhere;
   white-space: pre-line;
 }
@@ -45,6 +44,11 @@
   min-height: 46px;
   margin-top: var(--sp-3);
 }
+.auth-back {
+  width: 100%;
+  min-height: 46px;
+  margin-top: var(--sp-5);
+}
 .auth-closed {
   margin-top: var(--sp-4);
   color: var(--text-3);
@@ -56,4 +60,12 @@
   justify-content: space-between;
   gap: var(--sp-2) var(--sp-4);
   margin-top: var(--sp-5);
+}
+@media (max-width: 900px) {
+  .auth-links {
+    margin-top: var(--sp-3);
+  }
+  .auth-links .text-link {
+    min-height: 44px;
+  }
 }

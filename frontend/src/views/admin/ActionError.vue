@@ -1,46 +1,43 @@
 <template>
   <div v-if="message" class="action-error" role="alert">
-    <p>{{ message }}</p>
-    <button type="button" aria-label="关闭提示" @click="emit('dismiss')">×</button>
+    <div class="notice is-error">
+      <p>{{ message }}</p>
+      <button type="button" class="icon-btn" aria-label="关闭提示" @click="emit('dismiss')">
+        <AppIcon name="close" :size="16" />
+      </button>
+    </div>
   </div>
 </template>
 
 <script setup>
+import AppIcon from '../../components/ui/AppIcon.vue'
+
 defineProps({ message: { type: String, default: '' } })
 const emit = defineEmits(['dismiss'])
 </script>
 
 <style scoped>
-/* 吸附在顶部：在长列表中间操作失败时也能看到原因。 */
+/* 吸附在顶部：在长列表中间操作失败时也能看到原因。底色不透明，避免下面的文字透出来。 */
 .action-error {
   position: sticky;
   top: 0;
   z-index: 3;
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  margin: 0 0 14px;
-  padding: 12px 14px;
-  border: 1px solid #fecaca;
-  border-radius: 10px;
-  background: #fff1f2;
-  color: #b91c1c;
-  font-size: 13px;
-  line-height: 1.7;
+  border-radius: var(--r-md);
+  background: var(--canvas);
 }
-.action-error p {
-  margin: 0;
+.notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding-block: var(--sp-1);
+  padding-right: var(--sp-1);
+}
+.notice p {
+  min-width: 0;
   overflow-wrap: anywhere;
 }
-.action-error button {
-  flex: none;
-  padding: 0 6px;
-  border: none;
-  background: transparent;
+.notice .icon-btn {
   color: inherit;
-  font-size: 20px;
-  line-height: 1.2;
-  cursor: pointer;
 }
 </style>

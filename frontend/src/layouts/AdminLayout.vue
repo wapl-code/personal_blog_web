@@ -6,7 +6,7 @@
         <strong>后台管理</strong>
       </RouterLink>
 
-      <nav class="admin-nav" aria-label="后台导航">
+      <nav ref="nav" class="admin-nav" aria-label="后台导航">
         <RouterLink
           v-for="item in navItems"
           :key="item.to"
@@ -52,7 +52,7 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '../components/ui/AppIcon.vue'
 import InitialAvatar from '../components/ui/InitialAvatar.vue'
@@ -63,6 +63,7 @@ const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
 const loggingOut = ref(false)
+const nav = ref(null)
 const accountName = computed(() => authStore.user?.display_name || '管理员')
 
 const navItems = [
@@ -80,6 +81,13 @@ function isActive(item) {
   if (item.exact) return route.path === item.to
   return route.path === item.to || route.path.startsWith(`${item.to}/`)
 }
+
+// 手机上导航横向滚动，让当前栏目保持可见。
+function showActiveItem() {
+  nav.value?.querySelector('.active')?.scrollIntoView({ block: 'nearest', inline: 'center' })
+}
+onMounted(showActiveItem)
+watch(() => route.path, showActiveItem, { flush: 'post' })
 
 async function handleLogout() {
   if (loggingOut.value) return

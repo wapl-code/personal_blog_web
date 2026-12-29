@@ -1,121 +1,108 @@
 <template>
-  <div class="admin-guestbook">
+  <div class="admin-page">
     <div class="admin-toolbar">
-      <div>
-        <p class="eyebrow">GUESTBOOK</p>
-        <p class="toolbar-meta">共 {{ total }} 条留言</p>
-      </div>
-      <div class="filter-tabs" role="group" aria-label="留言状态筛选">
+      <div class="segmented" role="group" aria-label="留言状态筛选">
         <button
           v-for="option in statusOptions"
           :key="option.value"
           type="button"
-          class="filter-tab"
-          :class="{ active: statusFilter === option.value }"
           :aria-pressed="statusFilter === option.value"
           @click="changeFilter(option.value)"
         >
           {{ option.label }}
         </button>
       </div>
+      <p class="admin-count">{{ total ? `共 ${total} 条留言` : '' }}</p>
     </div>
 
-    <p v-if="error" class="admin-message admin-message-error" role="alert">
-      {{ error }}
-    </p>
-    <p v-if="formError" class="admin-message admin-message-error" role="alert">
-      {{ formError }}
-    </p>
+    <ActionError :message="formError" @dismiss="formError = ''" />
 
-    <p v-if="loading" class="admin-message">正在加载留言……</p>
-    <div v-else-if="!messages.length" class="admin-empty">
-      <h2>{{ emptyTitle }}</h2>
-      <p>管理员通过审核的留言会显示在前台留言板。</p>
+    <LoadError v-if="error" :message="error" :busy="loading" @retry="loadMessages" />
+    <div v-else-if="loading" class="admin-list" role="status">
+      <span class="visually-hidden">正在加载留言……</span>
+      <div v-for="n in 5" :key="n" class="message">
+        <span class="skeleton avatar-skeleton"></span>
+        <div class="message-body">
+          <span class="skeleton sk-line" :style="{ maxWidth: '220px' }"></span>
+          <span class="skeleton sk-line" :style="{ maxWidth: `${520 - (n % 3) * 90}px` }"></span>
+        </div>
+      </div>
     </div>
+    <EmptyState
+      v-else-if="!messages.length"
+      :title="emptyTitle"
+      text="管理员通过审核的留言会显示在前台留言板。"
+    />
 
-    <div v-else class="admin-message-list">
-      <article
-        v-for="message in messages"
-        :key="message.id"
-        class="admin-message-item"
-      >
-        <header class="admin-message-head">
-          <div class="admin-message-author">
-            <img
-              v-if="message.author_avatar_url"
-              class="author-avatar-image"
-              :src="message.author_avatar_url"
-              alt=""
-              loading="lazy"
-            />
-            <span v-else class="author-avatar" aria-hidden="true">
-              {{ initialOf(message.author_name) }}
-            </span>
-            <div class="author-info">
-              <strong>{{ message.author_name }}</strong>
-              <span>{{ message.author_email }}</span>
-            </div>
-          </div>
-          <div class="admin-message-meta">
-            <time :datetime="message.created_at">
-              {{ formatDateTime(message.created_at) }}
-            </time>
-            <span class="status-badge" :class="message.status">
+    <div v-else class="admin-list">
+      <article v-for="message in messages" :key="message.id" class="message">
+        <InitialAvatar :name="message.author_name" :src="message.author_avatar_url || ''" />
+        <div class="message-body">
+          <header class="message-head">
+            <strong>{{ message.author_name }}</strong>
+            <span
+              class="badge"
+              :class="message.status === 'approved' ? 'is-success' : 'is-accent'"
+            >
               {{ message.status === 'approved' ? '已通过' : '待审核' }}
             </span>
-          </div>
-        </header>
+            <span class="meta">
+              <span class="message-email">{{ message.author_email }}</span>
+              <time :datetime="message.created_at">
+                {{ formatDateTime(message.created_at) }}
+              </time>
+            </span>
+          </header>
 
-        <p class="admin-message-content">{{ message.content }}</p>
+          <p class="message-text">{{ message.content }}</p>
 
-        <div v-if="message.admin_reply" class="admin-reply-box">
-          <div class="admin-reply-head">
-            <span>管理员回复</span>
-            <time v-if="message.replied_at" :datetime="message.replied_at">
-              {{ formatDateTime(message.replied_at) }}
-            </time>
+          <div v-if="message.admin_reply" class="message-reply">
+            <p class="meta">
+              <span>管理员回复</span>
+              <time v-if="message.replied_at" :datetime="message.replied_at">
+                {{ formatDateTime(message.replied_at) }}
+              </time>
+            </p>
+            <p class="message-text">{{ message.admin_reply }}</p>
           </div>
-          <p>{{ message.admin_reply }}</p>
+
+          <div v-if="replyEditingId === message.id" class="field reply-editor">
+            <textarea
+              v-model="replyDraft"
+              class="input"
+              rows="3"
+              maxlength="2000"
+              aria-label="回复内容"
+              placeholder="输入回复内容……"
+              :disabled="busyId === message.id"
+            ></textarea>
+            <p class="field-hint">回复会显示在留言下方；留言通过审核后才会公开。</p>
+            <div class="reply-actions">
+              <button
+                type="button"
+                class="btn btn-primary btn-sm"
+                :disabled="busyId === message.id"
+                @click="saveReply(message)"
+              >
+                {{ busyId === message.id ? '保存中……' : '保存回复' }}
+              </button>
+              <button
+                type="button"
+                class="btn btn-ghost btn-sm"
+                :disabled="busyId === message.id"
+                @click="cancelReply"
+              >
+                取消
+              </button>
+            </div>
+          </div>
         </div>
 
-        <div
-          v-if="replyEditingId === message.id"
-          class="reply-editor"
-        >
-          <textarea
-            v-model="replyDraft"
-            rows="3"
-            maxlength="2000"
-            placeholder="输入回复内容……"
-            :disabled="busyId === message.id"
-          ></textarea>
-          <p class="reply-hint">
-            回复会显示在留言下方；留言通过审核后才会公开。
-          </p>
-          <div class="reply-actions">
-            <button
-              type="button"
-              class="secondary-button"
-              :disabled="busyId === message.id"
-              @click="cancelReply"
-            >
-              取消
-            </button>
-            <button
-              type="button"
-              class="primary-button"
-              :disabled="busyId === message.id"
-              @click="saveReply(message)"
-            >
-              {{ busyId === message.id ? '保存中……' : '保存回复' }}
-            </button>
-          </div>
-        </div>
-
-        <div class="admin-message-actions">
+        <div class="admin-row-actions message-actions">
           <button
             type="button"
-            class="secondary-button"
+            class="btn btn-sm"
+            :class="message.status === 'approved' ? 'btn-ghost' : 'btn-secondary'"
             :disabled="busyId === message.id"
             @click="toggleStatus(message)"
           >
@@ -129,7 +116,7 @@
           </button>
           <button
             type="button"
-            class="ghost-button"
+            class="btn btn-ghost btn-sm"
             :disabled="busyId === message.id"
             @click="startReply(message)"
           >
@@ -137,33 +124,23 @@
           </button>
           <button
             type="button"
-            class="danger-button"
+            class="btn btn-sm is-quiet-danger"
             :disabled="busyId === message.id"
             @click="removeMessage(message)"
           >
-            {{ busyId === message.id ? '删除中……' : '删除' }}
+            删除
           </button>
         </div>
       </article>
     </div>
 
-    <nav
-      v-if="!loading && totalPages > 1"
-      class="admin-pager"
-      aria-label="留言分页"
-    >
-      <button type="button" :disabled="page <= 1" @click="goToPage(page - 1)">
-        上一页
-      </button>
-      <span>第 {{ page }} / {{ totalPages }} 页</span>
-      <button
-        type="button"
-        :disabled="page >= totalPages"
-        @click="goToPage(page + 1)"
-      >
-        下一页
-      </button>
-    </nav>
+    <ListPager
+      v-if="!loading"
+      :page="page"
+      :total-pages="totalPages"
+      label="留言分页"
+      @change="goToPage"
+    />
   </div>
 </template>
 
@@ -174,7 +151,12 @@ import {
   listAdminGuestbook,
   updateGuestbookMessage
 } from '../../api/guestbook.js'
+import ListPager from '../../components/ListPager.vue'
+import LoadError from '../../components/LoadError.vue'
+import EmptyState from '../../components/ui/EmptyState.vue'
+import InitialAvatar from '../../components/ui/InitialAvatar.vue'
 import { formatDateTime } from '../../utils/date.js'
+import ActionError from './ActionError.vue'
 
 const pageSize = 10
 const statusOptions = [
@@ -200,10 +182,6 @@ const emptyTitle = computed(() => {
   if (statusFilter.value === 'approved') return '还没有已通过的留言'
   return '还没有留言'
 })
-
-function initialOf(name) {
-  return String(name || '?').trim().slice(0, 1).toUpperCase() || '?'
-}
 
 async function loadMessages() {
   loading.value = true
@@ -327,331 +305,71 @@ onMounted(loadMessages)
 </script>
 
 <style scoped>
-.admin-guestbook {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-.admin-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-}
-.eyebrow {
-  margin: 0 0 6px;
-  color: #7a91b2;
-  font-size: 11px;
-  letter-spacing: 3px;
-}
-.toolbar-meta {
-  margin: 0;
-  color: #53677e;
-  font-size: 13px;
-}
-.filter-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 4px;
-  border: 1px solid #dbe5f1;
-  border-radius: 10px;
-  background: #fff;
-}
-.filter-tab {
-  padding: 7px 13px;
-  border: none;
-  border-radius: 7px;
-  background: transparent;
-  color: #53677e;
-  font: inherit;
-  font-size: 13px;
-  cursor: pointer;
-}
-.filter-tab:hover {
-  background: #f2f7ff;
-  color: #1e3450;
-}
-.filter-tab.active {
-  background: #eaf2ff;
-  color: #2563eb;
-  font-weight: 600;
-}
-.admin-message,
-.admin-empty {
-  margin: 0;
-  padding: 20px 22px;
-  border: 1px dashed #c7d6e8;
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.78);
-  color: #53677e;
-  font-size: 14px;
-  line-height: 1.8;
-}
-.admin-message-error {
-  border-color: #fecaca;
-  border-style: solid;
-  background: #fff1f2;
-  color: #b91c1c;
-}
-.admin-empty h2 {
-  margin: 0 0 8px;
-  color: #1e3450;
-  font-size: 20px;
-}
-.admin-empty p {
-  margin: 0;
-}
-.admin-message-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.admin-message-item {
-  padding: 20px 22px;
-  border: 1px solid #dbe5f1;
-  border-radius: 16px;
-  background: #fff;
-  box-shadow: 0 8px 24px rgba(30, 58, 95, 0.06);
-}
-.admin-message-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-}
-.admin-message-author {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  min-width: 0;
-}
-.author-avatar {
+.message {
   display: grid;
-  width: 38px;
-  height: 38px;
-  flex: none;
-  place-items: center;
-  border-radius: 50%;
-  background: #eaf2ff;
-  color: #2563eb;
-  font-size: 15px;
-  font-weight: 600;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--sp-2) var(--sp-3);
+  align-items: start;
+  padding: var(--sp-4) 0;
+  border-bottom: 1px solid var(--line);
+  --avatar-size: 32px;
 }
-.author-avatar-image {
-  width: 38px;
-  height: 38px;
-  flex: none;
-  border: 1px solid #dbe5f1;
+.avatar-skeleton {
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
-  object-fit: cover;
 }
-.author-info {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+.message-body {
   min-width: 0;
 }
-.author-info strong {
-  color: #172b46;
-  font-size: 14px;
-}
-.author-info span {
-  overflow: hidden;
-  color: #7a91b2;
-  font-size: 11px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.admin-message-meta {
+.message-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
-  gap: 9px;
-  flex-shrink: 0;
+  gap: 2px var(--sp-3);
+  min-height: 32px;
 }
-.admin-message-meta time {
-  color: #7a91b2;
-  font-size: 11px;
+.message-head strong,
+.message-email {
+  overflow-wrap: anywhere;
 }
-.status-badge {
-  padding: 3px 9px;
-  border-radius: 999px;
-  font-size: 11px;
-}
-.status-badge.pending {
-  background: #fff7d6;
-  color: #a16207;
-}
-.status-badge.approved {
-  background: #dcfce7;
-  color: #15803d;
-}
-.admin-message-content {
-  margin: 13px 0 0;
-  color: #2d4058;
-  font-size: 14px;
-  line-height: 1.75;
+.message-text {
+  max-width: 72ch;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
-.admin-reply-box {
-  margin-top: 12px;
-  padding: 12px 14px;
-  border-left: 3px solid #7db7ff;
-  border-radius: 0 10px 10px 0;
-  background: #f5f9ff;
+.message-reply {
+  margin-top: var(--sp-3);
+  padding-left: var(--sp-4);
+  border-left: 2px solid var(--line-strong);
 }
-.admin-reply-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  color: #2563eb;
-  font-size: 11px;
-  font-weight: 600;
-}
-.admin-reply-head time {
-  color: #8aa0bc;
-  font-weight: 400;
-}
-.admin-reply-box p {
-  margin: 6px 0 0;
-  color: #35506e;
-  font-size: 13px;
-  line-height: 1.7;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
+.message-reply .message-text {
+  color: var(--text-2);
 }
 .reply-editor {
-  margin-top: 14px;
-  padding: 14px;
-  border: 1px solid #dbe5f1;
-  border-radius: 12px;
-  background: #f8fbff;
-}
-.reply-editor textarea {
-  width: 100%;
-  box-sizing: border-box;
-  padding: 9px 11px;
-  border: 1px solid #cbd9e9;
-  border-radius: 8px;
-  outline: none;
-  background: #fff;
-  color: #172b46;
-  font: inherit;
-  font-size: 13px;
-  line-height: 1.7;
-  resize: vertical;
-}
-.reply-editor textarea:focus {
-  border-color: #60a5fa;
-  box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.14);
-}
-.reply-hint {
-  margin: 7px 0 0;
-  color: #7a91b2;
-  font-size: 11px;
-  line-height: 1.6;
-}
-.reply-actions,
-.admin-message-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  max-width: 640px;
+  margin-top: var(--sp-3);
 }
 .reply-actions {
-  justify-content: flex-end;
-  margin-top: 10px;
-}
-.admin-message-actions {
-  margin-top: 14px;
-}
-.primary-button,
-.secondary-button,
-.ghost-button,
-.danger-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-  padding: 7px 12px;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  font: inherit;
-  font-size: 12px;
-  text-decoration: none;
-  cursor: pointer;
-}
-.primary-button {
-  background: #2563eb;
-  color: #fff;
-}
-.primary-button:hover:not(:disabled) {
-  background: #1d4ed8;
-}
-.secondary-button {
-  border-color: #cbd9e9;
-  background: #fff;
-  color: #1e3450;
-}
-.secondary-button:hover:not(:disabled) {
-  background: #f4f8fd;
-}
-.ghost-button {
-  border-color: #cbd9e9;
-  background: #fff;
-  color: #1e3450;
-}
-.ghost-button:hover:not(:disabled) {
-  background: #f4f8fd;
-}
-.danger-button {
-  border-color: #fecaca;
-  background: #fff1f2;
-  color: #b91c1c;
-}
-.danger-button:hover:not(:disabled) {
-  background: #ffe4e6;
-}
-.primary-button:disabled,
-.secondary-button:disabled,
-.ghost-button:disabled,
-.danger-button:disabled {
-  opacity: 0.55;
-  cursor: wait;
-}
-.admin-pager {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  padding: 4px 0;
-  color: #53677e;
-  font-size: 13px;
+  gap: var(--sp-2);
 }
-.admin-pager button {
-  padding: 7px 12px;
-  border: 1px solid #cbd9e9;
-  border-radius: 8px;
-  background: #fff;
-  color: #1e3450;
-  font: inherit;
-  cursor: pointer;
-}
-.admin-pager button:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
+@media (max-width: 1100px) {
+  .message-actions {
+    grid-column: 2;
+    /* 第一个按钮的文字与正文左边对齐。 */
+    margin-left: calc(-1 * var(--sp-3));
+  }
+  .message-actions:has(> .btn-secondary) {
+    margin-left: 0;
+  }
 }
 @media (max-width: 700px) {
-  .admin-toolbar,
-  .admin-message-head {
-    align-items: stretch;
-    flex-direction: column;
+  .message {
+    padding-bottom: var(--sp-2);
   }
-  .admin-message-meta {
-    justify-content: flex-start;
+  .message-actions {
+    grid-column: 1 / -1;
   }
 }
 </style>

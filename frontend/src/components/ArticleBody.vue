@@ -2,7 +2,7 @@
   <div class="article-body">
     <!-- html 只能来自 utils/markdown.js，已经过 DOMPurify 清洗。 -->
     <div ref="body" class="markdown-body" @click="onClick" v-html="html"></div>
-    <p class="article-status" role="status">{{ status }}</p>
+    <p class="visually-hidden" role="status">{{ status }}</p>
   </div>
 </template>
 
@@ -120,16 +120,8 @@ defineExpose({ goToHeading })
 </script>
 
 <style scoped>
+/* 复制提示绝对定位，以这里为参照，不会撑出滚动区域。 */
 .article-body {
   position: relative;
-}
-.article-status {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
 }
 </style>

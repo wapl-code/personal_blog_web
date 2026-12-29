@@ -1,13 +1,11 @@
 <template>
   <div class="post-filters">
     <form class="post-search" role="search" @submit.prevent="submit">
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <circle cx="11" cy="11" r="6.5" />
-        <path d="m16 16 4.5 4.5" />
-      </svg>
+      <AppIcon class="post-search-icon" name="search" />
       <input
         ref="input"
         v-model="text"
+        class="input"
         type="text"
         inputmode="search"
         enterkeyhint="search"
@@ -16,49 +14,69 @@
         placeholder="搜索标题、摘要和正文"
         aria-label="搜索文章"
       />
-      <button v-if="text" type="button" class="post-search-clear" @click="clearText">
-        清除
+      <button
+        v-if="text"
+        type="button"
+        class="icon-btn post-search-clear"
+        aria-label="清除搜索"
+        title="清除搜索"
+        @click="clearText"
+      >
+        <AppIcon name="close" :size="16" />
       </button>
     </form>
 
     <div
       v-if="chips.length"
       ref="chipRow"
-      class="post-tag-filter"
+      class="post-tags"
       role="group"
       aria-label="按标签筛选"
     >
-      <button type="button" :aria-pressed="!tag" @click="emit('tag', '')">全部</button>
+      <button type="button" class="chip" :aria-pressed="!tag" @click="emit('tag', '')">
+        全部
+      </button>
       <button
         v-for="item in visibleChips"
         :key="item.name"
         type="button"
+        class="chip"
         :aria-pressed="isActive(item)"
         @click="emit('tag', isActive(item) ? '' : item.name)"
       >
-        {{ item.name }}<span v-if="item.count" class="post-tag-count">{{ item.count }}</span>
+        <span class="post-tag-name">{{ item.name }}</span>
+        <span v-if="item.count" class="post-tag-count">{{ item.count }}</span>
       </button>
       <button
         v-if="chips.length > VISIBLE_TAGS"
         type="button"
-        class="post-tag-more"
+        class="chip"
         :aria-expanded="expanded"
         @click="expanded = !expanded"
       >
         {{ expanded ? '收起' : `更多标签（${chips.length - VISIBLE_TAGS}）` }}
+        <AppIcon :name="expanded ? 'chevron-up' : 'chevron-down'" :size="14" />
       </button>
+    </div>
+    <div v-else-if="loading" class="post-tags" aria-hidden="true">
+      <i v-for="width in [52, 76, 64, 88]" :key="width" class="chip" :style="{ width: `${width}px` }">
+        <i class="skeleton post-tag-skeleton"></i>
+      </i>
     </div>
   </div>
 </template>
 
 <script setup>
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import AppIcon from './ui/AppIcon.vue'
 
 const props = defineProps({
   q: { type: String, default: '' },
   tag: { type: String, default: '' },
   // [{ name, count }]
-  tags: { type: Array, default: () => [] }
+  tags: { type: Array, default: () => [] },
+  // 标签还在读取：先占住位置，避免下面的列表跳动。
+  loading: { type: Boolean, default: false }
 })
 const emit = defineEmits(['search', 'tag'])
 
@@ -138,203 +156,88 @@ onBeforeUnmount(() => clearTimeout(timer))
 <style scoped>
 .post-filters {
   display: flex;
-  flex-direction: column;
-  gap: 16px;
+  align-items: flex-start;
+  gap: var(--sp-3) var(--sp-5);
 }
 .post-search {
   position: relative;
-  width: 100%;
-  max-width: 300px;
-  transition: max-width 0.45s var(--ease-out);
+  flex: none;
+  width: 280px;
 }
-.post-search:focus-within {
-  max-width: 400px;
+.post-search .input {
+  padding-right: 44px;
+  padding-left: 42px;
 }
-/* 聚焦时的光晕单独一层，只改变透明度。 */
-.post-search::before {
+.post-search-icon {
   position: absolute;
-  inset: -5px;
-  border-radius: 999px;
-  background: linear-gradient(90deg, #38bdf8, #818cf8, #f0abfc);
-  content: '';
-  filter: blur(12px);
-  opacity: 0;
-  transition: opacity 0.4s ease;
-}
-.post-search:focus-within::before {
-  opacity: 0.6;
-}
-.post-search svg {
-  position: absolute;
-  top: 50%;
-  left: 17px;
-  z-index: 2;
-  width: 18px;
-  height: 18px;
-  fill: none;
-  stroke: rgba(255, 255, 255, 0.85);
-  stroke-linecap: round;
-  stroke-width: 1.8;
-  transform: translateY(-50%);
-  transition: stroke var(--dur-base) ease, scale var(--dur-base) var(--ease-spring);
+  top: 13px;
+  left: 14px;
+  color: var(--text-3);
   pointer-events: none;
-}
-.post-search:focus-within svg {
-  stroke: #1d4ed8;
-  scale: 1.1;
-}
-.post-search input {
-  position: relative;
-  z-index: 1;
-  box-sizing: border-box;
-  width: 100%;
-  height: 44px;
-  padding: 0 62px 0 45px;
-  border: 1px solid rgba(255, 255, 255, 0.42);
-  border-radius: 999px;
-  outline: none;
-  background: rgba(10, 24, 48, 0.38);
-  -webkit-backdrop-filter: blur(16px) saturate(1.6);
-  backdrop-filter: blur(16px) saturate(1.6);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
-  color: #fff;
-  font-size: 14px;
-  transition:
-    background var(--dur-base) ease,
-    border-color var(--dur-base) ease,
-    color var(--dur-base) ease;
-}
-.post-search input::placeholder {
-  color: rgba(255, 255, 255, 0.78);
-}
-.post-search input:hover {
-  border-color: rgba(255, 255, 255, 0.7);
-}
-.post-search:focus-within input {
-  border-color: #fff;
-  background: rgba(247, 250, 254, 0.95);
-  color: #12263f;
-}
-.post-search:focus-within input::placeholder {
-  color: #5a6d85;
-}
-/* 高对比度模式下光晕不可见，保留系统轮廓。 */
-@media (forced-colors: active) {
-  .post-search input:focus {
-    outline: 2px solid;
-  }
 }
 .post-search-clear {
   position: absolute;
-  top: 4px;
-  right: 6px;
-  z-index: 2;
-  height: 36px;
-  padding: 0 12px;
-  border: none;
-  border-radius: 999px;
+  top: calc((44px - var(--control)) / 2);
+  right: 2px;
+}
+.post-search-clear:hover:not(:disabled) {
   background: transparent;
-  color: rgba(255, 255, 255, 0.92);
-  font-size: 13px;
-  cursor: pointer;
 }
-.post-search:focus-within .post-search-clear {
-  color: #1d4ed8;
-}
-.post-tag-filter {
+/* 上下留白让第一行标签与搜索框居中对齐。 */
+.post-tags {
   display: flex;
+  flex: 1;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--sp-1);
+  min-width: 0;
+  padding: 5px 0;
 }
-.post-tag-filter button {
-  max-width: 100%;
-  min-height: 34px;
-  padding: 5px 14px;
-  border: 1px solid rgba(255, 255, 255, 0.34);
-  border-radius: 999px;
-  background: rgba(10, 24, 48, 0.36);
-  -webkit-backdrop-filter: blur(12px) saturate(1.6);
-  backdrop-filter: blur(12px) saturate(1.6);
-  color: #fff;
-  font-size: 13px;
-  overflow-wrap: anywhere;
-  cursor: pointer;
-  transition:
-    background var(--dur-base) ease,
-    border-color var(--dur-base) ease,
-    color var(--dur-base) ease,
-    box-shadow var(--dur-base) ease,
-    transform 0.4s var(--ease-spring);
-}
-.post-tag-filter button:hover {
-  border-color: rgba(255, 255, 255, 0.7);
-  background: rgba(255, 255, 255, 0.22);
-  transform: translateY(-2px);
-}
-.post-tag-filter button:active {
-  transform: scale(0.93);
-}
-.post-tag-filter button[aria-pressed='true'] {
-  border-color: #fff;
-  background: rgba(255, 255, 255, 0.95);
-  box-shadow: 0 6px 22px rgba(147, 197, 253, 0.5);
-  color: #1d4ed8;
-}
-.post-tag-filter .post-tag-more {
-  border-style: dashed;
+.post-tag-name {
+  max-width: 14em;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .post-tag-count {
-  margin-left: 6px;
-  font-size: 12px;
-  opacity: 0.8;
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
 }
-.post-filters button:focus-visible {
-  outline: 2px solid #38bdf8;
-  outline-offset: 2px;
+.post-tag-skeleton {
+  width: 100%;
+  height: 14px;
 }
-@media (max-width: 700px) {
-  .post-search,
-  .post-search:focus-within {
-    max-width: none;
+.chip[aria-pressed='false'] .post-tag-count {
+  color: var(--text-3);
+}
+@media (max-width: 1300px) {
+  .post-filters {
+    align-items: stretch;
+    flex-direction: column;
   }
-  .post-search input {
-    font-size: 16px;
+  .post-search {
+    width: 320px;
   }
-  /* 标签单行横向滚动，左右伸到屏幕边缘并渐隐。20px 对应页面左右边距。 */
-  .post-tag-filter {
+}
+@media (max-width: 900px) {
+  .post-search {
+    width: 100%;
+  }
+  /* 标签单行横向滚动，伸到屏幕两侧，右端渐隐提示后面还有。 */
+  .post-tags {
     position: relative;
     flex-wrap: nowrap;
-    margin: -6px -20px;
-    padding: 6px 36px 6px 20px;
+    margin: 0 calc(-1 * var(--page-x));
+    padding: 2px var(--sp-7) 2px var(--page-x);
     overflow-x: auto;
     overscroll-behavior-x: contain;
     scrollbar-width: none;
-    -webkit-mask: linear-gradient(90deg, transparent, #000 20px calc(100% - 36px), transparent);
-    mask: linear-gradient(90deg, transparent, #000 20px calc(100% - 36px), transparent);
+    -webkit-mask: linear-gradient(90deg, #000 calc(100% - var(--sp-7)), transparent);
+    mask: linear-gradient(90deg, #000 calc(100% - var(--sp-7)), transparent);
   }
-  .post-tag-filter::-webkit-scrollbar {
-    display: none;
+  .post-tags .chip {
+    min-height: 44px;
   }
-  .post-tag-filter button {
-    flex: none;
-    max-width: 70vw;
-    min-height: 40px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .post-search,
-  .post-search::before,
-  .post-search svg,
-  .post-search input,
-  .post-tag-filter button {
-    transition: none;
-  }
-  .post-tag-filter button:hover,
-  .post-tag-filter button:active {
-    transform: none;
+  .post-tags .chip:focus-visible {
+    outline-offset: -2px;
   }
 }
 </style>

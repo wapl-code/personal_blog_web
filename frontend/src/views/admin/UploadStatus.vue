@@ -1,14 +1,23 @@
 <template>
   <div v-if="message || failures.length" class="upload-status">
-    <p v-if="message" class="upload-message" role="status">{{ message }}</p>
-    <div v-if="failures.length" class="upload-failures" role="alert">
+    <p v-if="message" class="notice" :class="{ 'is-success': !uploading }" role="status">
+      {{ message }}
+    </p>
+    <div v-if="failures.length" class="notice is-error" role="alert">
       <p>{{ failures.length }} 个文件没有上传：</p>
       <ul>
         <li v-for="(item, index) in failures" :key="index">
-          <strong>{{ item.name }}</strong>：{{ item.reason }}
+          <strong>{{ item.name }}</strong>
+          <span>{{ item.reason }}</span>
         </li>
       </ul>
-      <button v-if="canRetry" type="button" :disabled="uploading" @click="emit('retry')">
+      <button
+        v-if="canRetry"
+        type="button"
+        class="btn btn-secondary btn-sm"
+        :disabled="uploading"
+        @click="emit('retry')"
+      >
         重试失败的文件
       </button>
     </div>
@@ -29,53 +38,31 @@ const emit = defineEmits(['retry'])
 .upload-status {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  margin-bottom: 14px;
-  font-size: 13px;
-  line-height: 1.7;
+  gap: var(--sp-2);
 }
-.upload-message,
-.upload-failures {
-  margin: 0;
-  padding: 10px 14px;
-  border: 1px solid #bbf7d0;
-  border-radius: 10px;
-  background: #f0fdf4;
-  color: #15803d;
-}
-.upload-failures {
-  max-height: 180px;
+.is-error {
+  max-height: 220px;
   overflow-y: auto;
-  border-color: #fecaca;
-  background: #fff1f2;
-  color: #b91c1c;
 }
-.upload-failures p {
-  margin: 0;
+.is-error ul {
+  margin: var(--sp-1) 0 0;
+  padding: 0;
+  list-style: none;
 }
-.upload-failures ul {
-  margin: 4px 0 0;
-  padding-left: 18px;
-}
-.upload-failures li {
+.is-error li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--sp-3);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
   overflow-wrap: anywhere;
 }
-.upload-failures button {
-  margin-top: 8px;
-  padding: 6px 12px;
-  border: 1px solid #fecaca;
-  border-radius: 8px;
-  background: #fff;
-  color: #b91c1c;
-  font-size: 12px;
-  cursor: pointer;
+.is-error li strong {
+  min-width: 0;
+  color: var(--text-1);
+  font-weight: 500;
 }
-.upload-failures button:disabled {
-  opacity: 0.55;
-  cursor: wait;
-}
-.upload-failures button:focus-visible {
-  outline: 2px solid #b91c1c;
-  outline-offset: 2px;
+.is-error .btn {
+  margin-top: var(--sp-3);
 }
 </style>

@@ -1,16 +1,14 @@
 <template>
   <div>
     <h1 class="auth-title">进入 {{ siteStore.siteTitle }}</h1>
-    <p v-if="siteStore.publicInfo.login_intro" class="auth-intro">
+    <p v-if="siteStore.publicInfo.login_intro" class="auth-lead">
       {{ siteStore.publicInfo.login_intro }}
     </p>
-    <p v-else class="auth-subtitle">{{ subtitle }}</p>
+    <p v-else class="auth-lead">{{ subtitle }}</p>
 
-    <div class="auth-tabs" role="group" aria-label="登录方式">
+    <div class="segmented auth-tabs" role="group" aria-label="登录方式">
       <button
         type="button"
-        class="auth-tab"
-        :class="{ active: mode === 'code' }"
         :aria-pressed="mode === 'code'"
         @click="changeMode('code')"
       >
@@ -18,8 +16,6 @@
       </button>
       <button
         type="button"
-        class="auth-tab"
-        :class="{ active: mode === 'password' }"
         :aria-pressed="mode === 'password'"
         @click="changeMode('password')"
       >
@@ -27,20 +23,20 @@
       </button>
     </div>
 
-    <p v-if="resetSuccess" class="auth-notice auth-notice-success" role="status">
+    <p v-if="resetSuccess" class="notice is-success auth-notice" role="status">
       密码已重设，请使用新密码或验证码登录。
     </p>
-    <p v-else-if="hint" class="auth-notice auth-notice-info" role="status">
+    <p v-else-if="hint" class="notice auth-notice" role="status">
       {{ hint }}
     </p>
 
     <form class="auth-form" novalidate @submit.prevent="submit">
-      <div class="auth-field">
-        <label for="login-email">邮箱</label>
+      <div class="field">
+        <label class="field-label" for="login-email">邮箱</label>
         <input
           id="login-email"
           v-model.trim="email"
-          class="auth-input"
+          class="input"
           type="email"
           autocomplete="email"
           placeholder="you@example.com"
@@ -48,13 +44,13 @@
         />
       </div>
 
-      <div v-if="mode === 'code'" class="auth-field">
-        <label for="login-code">邮箱验证码</label>
+      <div v-if="mode === 'code'" class="field">
+        <label class="field-label" for="login-code">邮箱验证码</label>
         <div class="auth-code-row">
           <input
             id="login-code"
             v-model.trim="code"
-            class="auth-input"
+            class="input"
             inputmode="numeric"
             maxlength="6"
             autocomplete="one-time-code"
@@ -63,24 +59,24 @@
           />
           <button
             type="button"
-            class="auth-code-button"
+            class="btn btn-secondary"
             :disabled="sending || countdown > 0 || loading"
             @click="sendCode"
           >
             {{ codeButtonText }}
           </button>
         </div>
-        <p v-if="sent" class="auth-hint">
+        <p v-if="sent" class="field-hint">
           如果这个邮箱已经注册，验证码会发送到你的收件箱。
         </p>
       </div>
 
-      <div v-else class="auth-field">
-        <label for="login-password">密码</label>
+      <div v-else class="field">
+        <label class="field-label" for="login-password">密码</label>
         <input
           id="login-password"
           v-model="password"
-          class="auth-input"
+          class="input"
           type="password"
           autocomplete="current-password"
           placeholder="你的密码"
@@ -88,16 +84,16 @@
         />
       </div>
 
-      <p v-if="displayError" class="auth-error" role="alert">{{ displayError }}</p>
+      <p v-if="displayError" class="notice is-error" role="alert">{{ displayError }}</p>
 
-      <button class="auth-submit" type="submit" :disabled="loading">
+      <button class="btn btn-primary auth-submit" type="submit" :disabled="loading">
         {{ loading ? '开门中……' : '翻开日志' }}
       </button>
     </form>
 
     <RouterLink
       v-if="siteStore.publicInfo.registration_enabled"
-      class="auth-secondary"
+      class="btn btn-secondary auth-secondary"
       :to="{ name: 'register', query: redirectQuery }"
     >
       第一次来？用邮箱注册
@@ -105,11 +101,11 @@
     <p v-else class="auth-closed">目前不开放注册，已有账号可以直接登录。</p>
 
     <div class="auth-links">
-      <RouterLink v-if="siteStore.canRead('any')" class="auth-text-link" to="/">
+      <RouterLink v-if="siteStore.canRead('any')" class="text-link" to="/">
         先随便看看
       </RouterLink>
       <RouterLink
-        class="auth-text-link"
+        class="text-link"
         :to="{ name: 'forgot-password', query: redirectQuery }"
       >
         忘记密码？

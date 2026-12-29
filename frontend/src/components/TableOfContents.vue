@@ -9,6 +9,7 @@
     >
       <span>目录</span>
       <span class="toc-count">{{ items.length }} 节</span>
+      <AppIcon class="toc-chevron" name="chevron-down" />
     </button>
     <p class="toc-title">目录</p>
     <ol :id="listId" ref="list">
@@ -28,6 +29,7 @@
 
 <script setup>
 import { nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
+import AppIcon from './ui/AppIcon.vue'
 
 const props = defineProps({
   // [{ id, text, depth }]，来自 renderMarkdownWithToc。
@@ -85,7 +87,7 @@ watch(
 )
 watch(() => props.items, scheduleUpdate, { flush: 'post' })
 
-/** 把滑块移到当前小节；目录折叠或没有当前小节时隐藏。 */
+/** 把竖线上的标记移到当前小节；目录折叠或没有当前小节时隐藏。 */
 function moveMarker() {
   const link = list.value?.querySelector('[aria-current]')
   const box = marker.value
@@ -129,139 +131,103 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-/* 材质（底色、边框、阴影）来自 styles/reading.css 的 .reading-toc，与正文卡片一致。 */
+/* 窄屏：两条细线之间的一行，点开后展开列表。 */
 .toc {
-  overflow: hidden;
-  color: #33475f;
-  font-size: 13px;
+  border-block: 1px solid var(--line);
+  font-size: 14px;
 }
 .toc-toggle {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: var(--sp-3);
   width: 100%;
   min-height: 48px;
-  padding: 0 18px;
+  padding: 0;
   border: none;
   background: transparent;
-  color: #12263f;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
+  color: var(--text-1);
+  font-weight: 500;
+  text-align: left;
+}
+.toc-toggle:focus-visible {
+  outline-offset: -2px;
 }
 .toc-count {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  color: #53677e;
-  font-size: 12px;
+  margin-left: auto;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
   font-weight: 400;
+  font-variant-numeric: tabular-nums;
 }
-.toc-count::after {
-  width: 7px;
-  height: 7px;
-  border-right: 1.6px solid currentColor;
-  border-bottom: 1.6px solid currentColor;
-  content: '';
-  transform: translateY(-2px) rotate(45deg);
-  transition: transform var(--dur-base) var(--ease-out);
+.toc-chevron {
+  color: var(--text-3);
+  transition: transform var(--dur-2) var(--ease);
 }
-.toc-open .toc-count::after {
-  transform: translateY(2px) rotate(225deg);
+.toc-open .toc-chevron {
+  transform: rotate(180deg);
 }
 .toc-title {
   display: none;
-  margin: 0;
-  padding: 22px 22px 10px;
-  color: #12263f;
-  font-size: 14px;
-  font-weight: 600;
+  margin-bottom: var(--sp-3);
+  color: var(--text-3);
+  font-size: var(--fs-sm);
 }
 .toc ol {
   position: relative;
   display: none;
   max-height: 50vh;
-  margin: 0;
-  padding: 0 12px 14px;
+  margin: 0 0 var(--sp-4);
+  padding: 0;
   overflow-y: auto;
   list-style: none;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(30, 58, 95, 0.25) transparent;
 }
 .toc-open ol {
   display: block;
-  animation: toc-open 0.35s var(--ease-out);
 }
-@keyframes toc-open {
-  from {
-    opacity: 0;
-    translate: 0 -8px;
-  }
+/* 细线画在每一项上，列表滚动时不会断开。 */
+.toc a {
+  display: block;
+  padding: 11px var(--sp-2) 11px var(--sp-4);
+  border-left: 1px solid var(--line-strong);
+  color: var(--text-2);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+  transition: color var(--dur-1) ease;
+}
+.toc a:hover,
+.toc a[aria-current] {
+  color: var(--text-1);
+}
+.toc a:focus-visible {
+  outline-offset: -2px;
+}
+.toc .toc-depth-1 a {
+  padding-left: var(--sp-6);
+}
+.toc .toc-depth-2 a {
+  padding-left: var(--sp-7);
 }
 .toc-marker {
   position: absolute;
   top: 0;
-  right: 12px;
-  left: 12px;
-  z-index: 0;
-  border-radius: 10px;
-  background: linear-gradient(90deg, rgba(99, 102, 241, 0.16), rgba(56, 189, 248, 0.08));
+  left: 0;
+  width: 2px;
+  background: var(--accent);
   opacity: 0;
   pointer-events: none;
-  transition:
-    transform 0.45s var(--ease-out),
-    opacity 0.25s ease;
+  transition: transform var(--dur-2) var(--ease), opacity var(--dur-2) ease;
 }
-.toc-marker::before {
-  position: absolute;
-  top: 8px;
-  bottom: 8px;
-  left: 0;
-  width: 3px;
-  border-radius: 3px;
-  background: linear-gradient(180deg, #38bdf8, #818cf8);
-  content: '';
-}
-.toc a {
-  position: relative;
-  z-index: 1;
-  display: block;
-  padding: 8px 10px 8px 14px;
-  border-radius: 10px;
-  color: inherit;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-  text-decoration: none;
-  transition: color var(--dur-fast) ease;
-}
-.toc a:hover {
-  color: #1d4ed8;
-}
-.toc a[aria-current] {
-  color: #1e3a9f;
-  font-weight: 600;
-}
-.toc a:focus-visible,
-.toc-toggle:focus-visible {
-  outline: 2px solid #2563eb;
-  outline-offset: -2px;
-}
-.toc .toc-depth-1 a {
-  padding-left: 28px;
-  font-size: 12.5px;
-}
-.toc .toc-depth-2 a {
-  padding-left: 42px;
-  font-size: 12.5px;
-}
-/* 详情页把滚动容器命名为 reading：够宽时固定在侧边，否则折叠在正文上方。 */
+/* 宽度条件与 styles/reading.css 一致：够宽时固定在正文右侧。 */
 @container reading (min-width: 900px) {
   .toc {
     position: sticky;
     top: 0;
     display: flex;
     flex-direction: column;
-    max-height: calc(100vh - 92px);
+    max-height: calc(100vh - 2 * var(--page-y));
+    border: none;
+    font-size: var(--fs-sm);
   }
   .toc-toggle {
     display: none;
@@ -272,23 +238,23 @@ onBeforeUnmount(() => {
   .toc ol {
     display: block;
     max-height: none;
-    animation: none;
+    margin-bottom: 0;
   }
-}
-@media (max-width: 900px) {
   .toc a {
-    padding-top: 10px;
-    padding-bottom: 10px;
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+  .toc .toc-depth-1 a {
+    padding-left: 28px;
+  }
+  .toc .toc-depth-2 a {
+    padding-left: 40px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .toc ol,
-  .toc-open ol {
-    animation: none;
-  }
   .toc a,
   .toc-marker,
-  .toc-count::after {
+  .toc-chevron {
     transition: none;
   }
 }

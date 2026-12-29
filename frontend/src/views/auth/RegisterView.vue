@@ -1,25 +1,25 @@
 <template>
   <div v-if="closed">
     <h1 class="auth-title">暂时不开放注册</h1>
-    <p class="auth-intro">站长目前关闭了新账号注册，已有账号仍可以正常登录。</p>
-    <RouterLink class="auth-secondary" :to="{ name: 'login', query: redirectQuery }">
+    <p class="auth-lead">站长目前关闭了新账号注册，已有账号仍可以正常登录。</p>
+    <RouterLink class="btn btn-primary auth-back" :to="{ name: 'login', query: redirectQuery }">
       去登录
     </RouterLink>
     <div v-if="siteStore.canRead('any')" class="auth-links">
-      <RouterLink class="auth-text-link" to="/">先随便看看</RouterLink>
+      <RouterLink class="text-link" to="/">先随便看看</RouterLink>
     </div>
   </div>
   <div v-else>
     <h1 class="auth-title">登记一个小站账号</h1>
-    <p class="auth-subtitle">先确认邮箱，再留下暗号。</p>
+    <p class="auth-lead">先确认邮箱，再留下暗号。</p>
 
     <form class="auth-form" novalidate @submit.prevent="submit">
-      <div class="auth-field">
-        <label for="register-email">邮箱</label>
+      <div class="field">
+        <label class="field-label" for="register-email">邮箱</label>
         <input
           id="register-email"
           v-model.trim="email"
-          class="auth-input"
+          class="input"
           type="email"
           autocomplete="email"
           placeholder="you@example.com"
@@ -27,13 +27,13 @@
         />
       </div>
 
-      <div class="auth-field">
-        <label for="register-code">邮箱验证码</label>
+      <div class="field">
+        <label class="field-label" for="register-code">邮箱验证码</label>
         <div class="auth-code-row">
           <input
             id="register-code"
             v-model.trim="code"
-            class="auth-input"
+            class="input"
             inputmode="numeric"
             maxlength="6"
             autocomplete="one-time-code"
@@ -42,22 +42,22 @@
           />
           <button
             type="button"
-            class="auth-code-button"
+            class="btn btn-secondary"
             :disabled="sending || countdown > 0 || loading"
             @click="sendCode"
           >
             {{ codeButtonText }}
           </button>
         </div>
-        <p v-if="sent" class="auth-hint">验证码已发送，请查收邮箱。</p>
+        <p v-if="sent" class="field-hint">验证码已发送，请查收邮箱。</p>
       </div>
 
-      <div class="auth-field">
-        <label for="register-name">昵称（可选）</label>
+      <div class="field">
+        <label class="field-label" for="register-name">昵称（可选）</label>
         <input
           id="register-name"
           v-model.trim="displayName"
-          class="auth-input"
+          class="input"
           maxlength="50"
           autocomplete="nickname"
           placeholder="不填就用邮箱前缀"
@@ -65,27 +65,27 @@
         />
       </div>
 
-      <div class="auth-field">
-        <label for="register-password">密码</label>
+      <div class="field">
+        <label class="field-label" for="register-password">密码</label>
         <input
           id="register-password"
           v-model="password"
-          class="auth-input"
+          class="input"
           type="password"
           maxlength="128"
           autocomplete="new-password"
           placeholder="至少 8 位"
           :disabled="loading"
         />
-        <p class="auth-hint">密码至少 8 位，建议使用一句只有你记得的暗号。</p>
+        <p class="field-hint">密码至少 8 位，建议使用一句只有你记得的暗号。</p>
       </div>
 
-      <div class="auth-field">
-        <label for="register-confirm">再说一遍密码</label>
+      <div class="field">
+        <label class="field-label" for="register-confirm">再说一遍密码</label>
         <input
           id="register-confirm"
           v-model="confirmPassword"
-          class="auth-input"
+          class="input"
           type="password"
           maxlength="128"
           autocomplete="new-password"
@@ -94,15 +94,15 @@
         />
       </div>
 
-      <p v-if="displayError" class="auth-error" role="alert">{{ displayError }}</p>
+      <p v-if="displayError" class="notice is-error" role="alert">{{ displayError }}</p>
 
-      <button class="auth-submit" type="submit" :disabled="loading">
+      <button class="btn btn-primary auth-submit" type="submit" :disabled="loading">
         {{ loading ? '登记中……' : '留下名字，翻开日志' }}
       </button>
     </form>
 
     <div class="auth-links">
-      <RouterLink class="auth-text-link" :to="{ name: 'login', query: redirectQuery }">
+      <RouterLink class="text-link" :to="{ name: 'login', query: redirectQuery }">
         已经登记过了？回登录
       </RouterLink>
     </div>

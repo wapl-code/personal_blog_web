@@ -441,8 +441,9 @@ a.tag:hover {
   .btn-sm {
     min-height: 40px;
   }
-  .chip {
-    min-height: 40px;
+  .chip,
+  .segmented > button {
+    min-height: 44px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

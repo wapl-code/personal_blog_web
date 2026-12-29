@@ -1,128 +1,283 @@
 <template>
-  <div class="admin-overview">
-    <section class="admin-card admin-card-hero">
-      <p class="eyebrow">WAPL ADMIN</p>
-      <h2>你好，{{ authStore.user?.display_name || '管理员' }}</h2>
-      <p>
-        你已经通过管理员权限校验。文章、项目、图库、动态和留言管理都已经接入。
-      </p>
-    </section>
+  <div class="admin-page overview">
+    <header class="admin-toolbar">
+      <div>
+        <h2>你好，{{ authStore.user?.display_name || '管理员' }}</h2>
+        <p class="hello-meta">
+          {{ authStore.user?.email }} · 管理员<template v-if="data">
+            · 共 {{ data.users }} 位注册用户</template>
+        </p>
+      </div>
+      <div class="hello-actions">
+        <RouterLink class="btn btn-secondary" :to="{ name: 'admin-moment-new' }">
+          发动态
+        </RouterLink>
+        <RouterLink class="btn btn-primary" :to="{ name: 'admin-post-new' }">
+          <AppIcon name="plus" :size="16" />
+          写文章
+        </RouterLink>
+      </div>
+    </header>
 
-    <section class="admin-card">
-      <p class="eyebrow">权限状态</p>
-      <p v-if="state === 'checking'" class="status">正在确认管理员接口……</p>
-      <p v-else-if="state === 'ok'" class="status status-ok">{{ message }}</p>
-      <p v-else class="status status-error">{{ message }}</p>
-      <dl class="admin-meta">
-        <div>
-          <dt>账号</dt>
-          <dd>{{ authStore.user?.email }}</dd>
-        </div>
-        <div>
-          <dt>角色</dt>
-          <dd>管理员</dd>
-        </div>
-      </dl>
-    </section>
+    <LoadError v-if="error" :message="error" :busy="loading" @retry="load" />
+
+    <template v-if="data || !error">
+      <p v-if="!data" class="visually-hidden" role="status">正在读取概览……</p>
+      <nav class="stats" aria-label="内容统计">
+        <RouterLink v-for="item in stats" :key="item.label" class="stat" :to="item.to">
+          <span class="stat-label">{{ item.label }}</span>
+          <strong v-if="data">{{ item.value }}</strong>
+          <span v-else class="skeleton stat-skeleton"></span>
+          <span
+            v-if="data"
+            :class="item.attention ? 'badge is-accent' : 'stat-note'"
+          >{{ item.note }}</span>
+        </RouterLink>
+      </nav>
+
+      <div class="todo">
+        <section>
+          <header class="section-head">
+            <h2>待审核留言</h2>
+            <RouterLink class="text-link" :to="{ name: 'admin-guestbook' }">
+              全部留言
+              <AppIcon name="arrow-right" :size="16" />
+            </RouterLink>
+          </header>
+          <div v-if="!data" class="admin-list">
+            <div v-for="n in 3" :key="n" class="todo-row">
+              <span class="skeleton sk-line"></span>
+            </div>
+          </div>
+          <ul v-else-if="data.recent_pending.length" class="admin-list todo-list">
+            <li v-for="item in data.recent_pending" :key="item.id">
+              <RouterLink class="todo-row" :to="{ name: 'admin-guestbook' }">
+                <span class="clamp-2">{{ item.excerpt }}</span>
+                <span class="meta">
+                  <span>{{ item.author_name }}</span>
+                  <time :datetime="item.created_at">{{ formatDateTime(item.created_at) }}</time>
+                </span>
+              </RouterLink>
+            </li>
+          </ul>
+          <p v-else class="todo-empty">没有等待处理的留言。</p>
+        </section>
+
+        <section>
+          <header class="section-head">
+            <h2>没写完的草稿</h2>
+            <RouterLink class="text-link" :to="{ name: 'admin-posts' }">
+              全部文章
+              <AppIcon name="arrow-right" :size="16" />
+            </RouterLink>
+          </header>
+          <div v-if="!data" class="admin-list">
+            <div v-for="n in 3" :key="n" class="todo-row">
+              <span class="skeleton sk-line"></span>
+            </div>
+          </div>
+          <ul v-else-if="data.recent_drafts.length" class="admin-list todo-list">
+            <li v-for="item in data.recent_drafts" :key="item.id">
+              <RouterLink
+                class="todo-row"
+                :to="{ name: 'admin-post-edit', params: { id: item.id } }"
+              >
+                <span class="clamp-2">{{ item.title }}</span>
+                <span class="meta">
+                  <time :datetime="item.updated_at">
+                    更新于 {{ formatDateTime(item.updated_at) }}
+                  </time>
+                </span>
+              </RouterLink>
+            </li>
+          </ul>
+          <p v-else class="todo-empty">没有草稿，都发布了。</p>
+        </section>
+      </div>
+    </template>
   </div>
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { getAdminOverview } from '../../api/admin.js'
+import LoadError from '../../components/LoadError.vue'
+import AppIcon from '../../components/ui/AppIcon.vue'
 import { useAuthStore } from '../../stores/auth.js'
+import { formatDateTime } from '../../utils/date.js'
+import { formatBytes } from '../../utils/format.js'
 
 const authStore = useAuthStore()
-const state = ref('checking')
-const message = ref('')
+const data = ref(null)
+const loading = ref(false)
+const error = ref('')
 
-onMounted(async () => {
-  try {
-    const result = await getAdminOverview()
-    state.value = 'ok'
-    message.value = result?.message || '管理员权限验证通过'
-  } catch (error) {
-    state.value = 'error'
-    message.value = error?.message || '管理员权限确认失败'
-  }
+const drafts = (count) => (count.draft ? `${count.draft} 份草稿` : '全部已发布')
+
+const stats = computed(() => {
+  const value = data.value
+  const pending = value?.guestbook.pending || 0
+  return [
+    {
+      label: '文章',
+      to: '/admin/posts',
+      value: value?.posts.published,
+      note: value && drafts(value.posts)
+    },
+    {
+      label: '项目',
+      to: '/admin/projects',
+      value: value?.projects.published,
+      note: value && drafts(value.projects)
+    },
+    { label: '动态', to: '/admin/moments', value: value?.moments, note: '条记录' },
+    {
+      label: '图片',
+      to: '/admin/media',
+      value: value?.media.count,
+      note: value && `占用 ${formatBytes(value.media.bytes)}`
+    },
+    {
+      label: '留言',
+      to: '/admin/guestbook',
+      value: value?.guestbook.approved,
+      note: pending ? `${pending} 条待审核` : '全部已处理',
+      attention: pending > 0
+    }
+  ]
 })
+
+async function load() {
+  loading.value = true
+  try {
+    data.value = await getAdminOverview()
+    error.value = ''
+  } catch (exception) {
+    error.value = exception?.message || '概览加载失败，请稍后再试'
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(load)
 </script>
 
 <style scoped>
-.admin-overview {
+.overview {
+  gap: var(--sp-6);
+}
+.admin-toolbar h2 {
+  font-size: var(--fs-lg);
+}
+.hello-meta {
+  margin-top: var(--sp-1);
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+}
+.hello-actions {
+  display: flex;
+  gap: var(--sp-2);
+}
+.stats {
   display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(260px, 0.9fr);
-  gap: 18px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  border-block: 1px solid var(--line);
 }
-.admin-card {
-  padding: 26px;
-  border: 1px solid #dbe5f1;
-  border-radius: 18px;
-  background: #fff;
-  box-shadow: 0 10px 30px rgba(30, 58, 95, 0.07);
+.stat {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-1);
+  padding: var(--sp-4) var(--sp-5);
+  color: inherit;
+  text-decoration: none;
+  transition: background var(--dur-1) ease;
 }
-.admin-card-hero {
-  background: linear-gradient(135deg, #153766, #0a1d3c);
+.stat + .stat {
+  border-left: 1px solid var(--line);
+}
+.stat:hover {
+  background: var(--surface-1);
+}
+.stat:focus-visible {
+  outline-offset: -2px;
+}
+.stat-label {
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+.stat strong {
+  font-size: var(--fs-xl);
+  line-height: var(--lh-tight);
+  font-variant-numeric: tabular-nums;
+}
+.stat-note {
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+}
+.stat-skeleton {
+  width: 56px;
+  height: 56px;
+}
+.todo {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-6) var(--sp-7);
+}
+.todo-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.todo-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 44px;
+  padding: var(--sp-3) 0;
+  border-bottom: 1px solid var(--line);
+  color: inherit;
+  text-decoration: none;
+}
+.todo-row > .clamp-2 {
+  line-height: 1.6;
+  transition: color var(--dur-1) ease;
+}
+.todo-row:hover > .clamp-2 {
   color: #fff;
 }
-.eyebrow {
-  margin: 0 0 10px;
-  color: #7a91b2;
-  font-size: 11px;
-  letter-spacing: 3px;
+.todo-empty {
+  padding: var(--sp-4) 0;
+  border-top: 1px solid var(--line);
+  color: var(--text-3);
 }
-.admin-card-hero .eyebrow {
-  color: #9bb6d8;
+@media (max-width: 900px) {
+  .todo {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
-.admin-card h2 {
-  margin: 0 0 12px;
-  font-size: 20px;
+@media (max-width: 700px) {
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border-bottom: none;
+  }
+  .stat {
+    padding: var(--sp-3) 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .stat + .stat {
+    border-left: none;
+  }
+  .stat:last-child {
+    grid-column: 1 / -1;
+  }
 }
-.admin-card p {
-  margin: 0;
-  color: #53677e;
-  font-size: 14px;
-  line-height: 1.8;
-}
-.admin-card-hero p {
-  color: #d3e2f5;
-}
-.status {
-  margin-bottom: 18px;
-  font-weight: 600;
-}
-.status-ok {
-  color: #15803d;
-}
-.status-error {
-  color: #b91c1c;
-}
-.admin-meta {
-  display: grid;
-  gap: 10px;
-  margin: 0;
-}
-.admin-meta div {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding-top: 10px;
-  border-top: 1px solid #edf2f8;
-}
-.admin-meta dt {
-  color: #7a91b2;
-  font-size: 12px;
-}
-.admin-meta dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-  color: #1e3450;
-  font-size: 13px;
-  text-align: right;
-}
-@media (max-width: 860px) {
-  .admin-overview {
-    grid-template-columns: 1fr;
+@media (prefers-reduced-motion: reduce) {
+  .stat,
+  .todo-row > .clamp-2 {
+    transition: none;
   }
 }
 </style>

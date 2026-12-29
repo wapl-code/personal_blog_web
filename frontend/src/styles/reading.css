@@ -6,6 +6,8 @@
 .reading-page {
   height: 100%;
   overflow-y: auto;
+  /* 正文加载前后都给滚动条留位，内容不左右移动。 */
+  scrollbar-gutter: stable;
   padding: var(--page-y) var(--page-x) var(--sp-9);
   outline: none;
   container: reading / inline-size;
@@ -56,7 +58,7 @@
 .reading-toc-placeholder {
   min-height: 48px;
 }
-@container reading (min-width: 960px) {
+@container reading (min-width: 900px) {
   .reading-inner.has-toc {
     max-width: 1000px;
   }

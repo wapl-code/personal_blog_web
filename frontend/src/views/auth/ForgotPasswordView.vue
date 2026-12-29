@@ -1,15 +1,15 @@
 <template>
   <div>
     <h1 class="auth-title">找回暗号</h1>
-    <p class="auth-subtitle">用注册邮箱收一个验证码，再换一个新密码。</p>
+    <p class="auth-lead">用注册邮箱收一个验证码，再换一个新密码。</p>
 
     <form class="auth-form" novalidate @submit.prevent="submit">
-      <div class="auth-field">
-        <label for="forgot-email">邮箱</label>
+      <div class="field">
+        <label class="field-label" for="forgot-email">邮箱</label>
         <input
           id="forgot-email"
           v-model.trim="email"
-          class="auth-input"
+          class="input"
           type="email"
           autocomplete="email"
           placeholder="you@example.com"
@@ -17,13 +17,13 @@
         />
       </div>
 
-      <div class="auth-field">
-        <label for="forgot-code">邮箱验证码</label>
+      <div class="field">
+        <label class="field-label" for="forgot-code">邮箱验证码</label>
         <div class="auth-code-row">
           <input
             id="forgot-code"
             v-model.trim="code"
-            class="auth-input"
+            class="input"
             inputmode="numeric"
             maxlength="6"
             autocomplete="one-time-code"
@@ -32,39 +32,39 @@
           />
           <button
             type="button"
-            class="auth-code-button"
+            class="btn btn-secondary"
             :disabled="sending || countdown > 0 || loading"
             @click="sendCode"
           >
             {{ codeButtonText }}
           </button>
         </div>
-        <p v-if="sent" class="auth-hint">
+        <p v-if="sent" class="field-hint">
           如果这个邮箱已经注册，验证码会发送到你的收件箱。
         </p>
       </div>
 
-      <div class="auth-field">
-        <label for="forgot-password">新密码</label>
+      <div class="field">
+        <label class="field-label" for="forgot-password">新密码</label>
         <input
           id="forgot-password"
           v-model="password"
-          class="auth-input"
+          class="input"
           type="password"
           maxlength="128"
           autocomplete="new-password"
           placeholder="至少 8 位"
           :disabled="loading"
         />
-        <p class="auth-hint">重设后，这个账号其他设备上的登录会失效。</p>
+        <p class="field-hint">重设后，这个账号其他设备上的登录会失效。</p>
       </div>
 
-      <div class="auth-field">
-        <label for="forgot-confirm">再说一遍新密码</label>
+      <div class="field">
+        <label class="field-label" for="forgot-confirm">再说一遍新密码</label>
         <input
           id="forgot-confirm"
           v-model="confirmPassword"
-          class="auth-input"
+          class="input"
           type="password"
           maxlength="128"
           autocomplete="new-password"
@@ -73,15 +73,15 @@
         />
       </div>
 
-      <p v-if="displayError" class="auth-error" role="alert">{{ displayError }}</p>
+      <p v-if="displayError" class="notice is-error" role="alert">{{ displayError }}</p>
 
-      <button class="auth-submit" type="submit" :disabled="loading">
+      <button class="btn btn-primary auth-submit" type="submit" :disabled="loading">
         {{ loading ? '重设中……' : '重设密码' }}
       </button>
     </form>
 
     <div class="auth-links">
-      <RouterLink class="auth-text-link" :to="{ name: 'login', query: redirectQuery }">
+      <RouterLink class="text-link" :to="{ name: 'login', query: redirectQuery }">
         想起来了？回登录
       </RouterLink>
     </div>

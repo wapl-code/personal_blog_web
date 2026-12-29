@@ -1,122 +1,137 @@
 <template>
-  <div class="moment-editor">
-    <RouterLink class="back-link" :to="{ name: 'admin-moments' }">
-      ← 返回动态列表
-    </RouterLink>
-
-    <p v-if="initializing" class="editor-message">正在读取动态……</p>
-    <div v-else-if="loadError" class="editor-message editor-message-error">
-      <p>{{ loadError }}</p>
-      <RouterLink :to="{ name: 'admin-moments' }">返回动态列表</RouterLink>
+  <div class="admin-page editor-page">
+    <div v-if="initializing || loadError">
+      <div class="editor-bar">
+        <div class="editor-bar-row">
+          <RouterLink class="text-link is-back" :to="{ name: 'admin-moments' }">
+            <AppIcon name="arrow-left" :size="16" />
+            返回动态列表
+          </RouterLink>
+        </div>
+      </div>
+      <LoadError v-if="loadError" :message="loadError" @retry="loadMoment" />
+      <div v-else class="editor-layout" role="status">
+        <span class="visually-hidden">正在读取动态……</span>
+        <div class="editor-main">
+          <span class="skeleton sk-title"></span>
+          <span class="skeleton sk-body"></span>
+        </div>
+        <div class="editor-side">
+          <span v-for="n in 4" :key="n" class="skeleton sk-field"></span>
+        </div>
+      </div>
     </div>
 
-    <form v-else class="editor-form" novalidate @submit.prevent="save">
-      <div class="editor-field">
-        <label for="moment-content">动态内容</label>
-        <textarea
-          id="moment-content"
-          v-model="content"
-          rows="7"
-          maxlength="5000"
-          placeholder="记录此刻的想法、生活片段或随手拍……"
-          :disabled="saving"
-        ></textarea>
-        <p class="editor-hint">
-          最多 5000 个字符；可以只发文字，也可以只发图片。
-        </p>
+    <form v-else novalidate @submit.prevent="save">
+      <div class="editor-bar">
+        <div class="editor-bar-row">
+          <RouterLink class="text-link is-back" :to="{ name: 'admin-moments' }">
+            <AppIcon name="arrow-left" :size="16" />
+            返回动态列表
+          </RouterLink>
+          <button class="btn btn-primary" type="submit" :disabled="saving">
+            {{ saving ? '保存中……' : '保存动态' }}
+          </button>
+        </div>
+        <p v-if="formError" class="notice is-error" role="alert">{{ formError }}</p>
       </div>
 
-      <div class="editor-field">
-        <label for="moment-published">发布时间</label>
-        <input
-          id="moment-published"
-          v-model="publishedAt"
-          type="datetime-local"
-          :disabled="saving"
-        />
-        <p class="editor-hint">
-          留空则使用当前时间；调整时间可以改变动态在时间线中的位置。
-        </p>
-      </div>
+      <div class="editor-layout">
+        <div class="editor-main">
+          <div class="field">
+            <label class="field-label" for="moment-content">动态内容</label>
+            <textarea
+              id="moment-content"
+              v-model="content"
+              class="input"
+              rows="7"
+              maxlength="5000"
+              placeholder="记录此刻的想法、生活片段或随手拍……"
+              :disabled="saving"
+            ></textarea>
+            <p class="field-hint">最多 5000 个字符；可以只发文字，也可以只发图片。</p>
+          </div>
 
-      <div class="editor-field">
-        <div class="images-heading">
-          <label>图片（可选，最多 9 张）</label>
-          <div class="images-heading-actions">
-            <span class="images-count">{{ images.length }}/9</span>
-            <button
-              type="button"
-              class="secondary-button"
-              :disabled="saving || images.length >= 9"
-              @click="pickerOpen = true"
-            >
-              {{ images.length >= 9 ? '已满 9 张' : '添加图片' }}
-            </button>
+          <section>
+            <header class="section-head">
+              <h2>图片 <span class="admin-count">{{ images.length }}/9</span></h2>
+              <button
+                type="button"
+                class="btn btn-secondary btn-sm"
+                :disabled="saving || images.length >= 9"
+                @click="pickerOpen = true"
+              >
+                {{ images.length >= 9 ? '已满 9 张' : '添加图片' }}
+              </button>
+            </header>
+
+            <p v-if="!images.length" class="field-hint">
+              还没有图片。可以只发文字动态，也可以从图库挑选图片。
+            </p>
+            <div v-else class="order-list">
+              <article v-for="(image, index) in images" :key="image.media_id" class="order-row">
+                <span class="order-index">{{ index + 1 }}</span>
+                <span class="frame order-thumb">
+                  <img
+                    :src="mediaUrl(image.url, 160)"
+                    :alt="image.original_name"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                </span>
+                <strong class="order-name" :title="image.original_name">{{ image.original_name }}</strong>
+                <div class="order-actions">
+                  <button
+                    type="button"
+                    class="icon-btn is-sm"
+                    :disabled="saving || index === 0"
+                    title="上移"
+                    :aria-label="`上移第 ${index + 1} 张`"
+                    @click="moveImage(index, -1)"
+                  >
+                    <AppIcon name="chevron-up" :size="16" />
+                  </button>
+                  <button
+                    type="button"
+                    class="icon-btn is-sm"
+                    :disabled="saving || index === images.length - 1"
+                    title="下移"
+                    :aria-label="`下移第 ${index + 1} 张`"
+                    @click="moveImage(index, 1)"
+                  >
+                    <AppIcon name="chevron-down" :size="16" />
+                  </button>
+                  <button
+                    type="button"
+                    class="icon-btn is-sm is-quiet-danger"
+                    :disabled="saving"
+                    title="移除"
+                    :aria-label="`移除第 ${index + 1} 张`"
+                    @click="removeImage(index)"
+                  >
+                    <AppIcon name="close" :size="16" />
+                  </button>
+                </div>
+              </article>
+            </div>
+          </section>
+        </div>
+
+        <div class="editor-side">
+          <div class="field">
+            <label class="field-label" for="moment-published">发布时间</label>
+            <input
+              id="moment-published"
+              v-model="publishedAt"
+              class="input"
+              type="datetime-local"
+              :disabled="saving"
+            />
+            <p class="field-hint">
+              留空则使用当前时间；调整时间可以改变动态在时间线中的位置。
+            </p>
           </div>
         </div>
-
-        <p v-if="!images.length" class="images-empty">
-          还没有图片。可以只发文字动态，也可以从图库挑选图片。
-        </p>
-
-        <div v-else class="editor-images">
-          <article
-            v-for="(image, index) in images"
-            :key="image.media_id"
-            class="editor-image"
-          >
-            <div class="editor-image-thumb">
-              <img :src="image.url" :alt="image.original_name" loading="lazy" />
-            </div>
-            <div class="editor-image-info">
-              <strong :title="image.original_name">
-                {{ image.original_name }}
-              </strong>
-              <span>第 {{ index + 1 }} 张</span>
-            </div>
-            <div class="editor-image-actions">
-              <button
-                type="button"
-                class="mini-button"
-                :disabled="saving || index === 0"
-                title="上移"
-                @click="moveImage(index, -1)"
-              >
-                ↑
-              </button>
-              <button
-                type="button"
-                class="mini-button"
-                :disabled="saving || index === images.length - 1"
-                title="下移"
-                @click="moveImage(index, 1)"
-              >
-                ↓
-              </button>
-              <button
-                type="button"
-                class="mini-button danger"
-                :disabled="saving"
-                @click="removeImage(index)"
-              >
-                移除
-              </button>
-            </div>
-          </article>
-        </div>
-      </div>
-
-      <p v-if="formError" class="editor-message editor-message-error" role="alert">
-        {{ formError }}
-      </p>
-
-      <div class="editor-actions">
-        <RouterLink class="secondary-button" :to="{ name: 'admin-moments' }">
-          取消
-        </RouterLink>
-        <button class="primary-button" type="submit" :disabled="saving">
-          {{ saving ? '保存中……' : '保存动态' }}
-        </button>
       </div>
     </form>
 
@@ -133,7 +148,10 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { createMoment, getAdminMoment, updateMoment } from '../../api/moments.js'
+import LoadError from '../../components/LoadError.vue'
 import MediaPicker from '../../components/MediaPicker.vue'
+import AppIcon from '../../components/ui/AppIcon.vue'
+import { mediaUrl } from '../../utils/media.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -252,244 +270,3 @@ async function save() {
 
 onMounted(loadMoment)
 </script>
-
-<style scoped>
-.moment-editor {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-.back-link {
-  color: #6b86a6;
-  font-size: 13px;
-  text-decoration: none;
-}
-.back-link:hover {
-  color: #2563eb;
-  text-decoration: underline;
-}
-.editor-message {
-  margin: 0;
-  padding: 20px 22px;
-  border: 1px solid #dbe5f1;
-  border-radius: 16px;
-  background: #fff;
-  color: #53677e;
-  font-size: 14px;
-  line-height: 1.8;
-}
-.editor-message-error {
-  border-color: #fecaca;
-  background: #fff1f2;
-  color: #b91c1c;
-}
-.editor-message p {
-  margin: 0 0 10px;
-}
-.editor-message a {
-  color: inherit;
-}
-.editor-form {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-  padding: 28px;
-  border: 1px solid #dbe5f1;
-  border-radius: 18px;
-  background: #fff;
-  box-shadow: 0 10px 30px rgba(30, 58, 95, 0.07);
-}
-.editor-field label {
-  display: block;
-  margin-bottom: 7px;
-  color: #53677e;
-  font-size: 12px;
-  letter-spacing: 1px;
-}
-.editor-field textarea,
-.editor-field input {
-  width: 100%;
-  box-sizing: border-box;
-  padding: 10px 12px;
-  border: 1px solid #cbd9e9;
-  border-radius: 9px;
-  outline: none;
-  background: #fff;
-  color: #172b46;
-  font: inherit;
-  font-size: 14px;
-}
-.editor-field textarea {
-  resize: vertical;
-  line-height: 1.75;
-}
-.editor-field textarea:focus,
-.editor-field input:focus {
-  border-color: #60a5fa;
-  box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.14);
-}
-.editor-hint {
-  margin: 7px 0 0;
-  color: #7a91b2;
-  font-size: 12px;
-  line-height: 1.6;
-}
-.images-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 8px;
-}
-.images-heading label {
-  margin: 0;
-}
-.images-heading-actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.images-count {
-  color: #7a91b2;
-  font-size: 12px;
-}
-.images-empty {
-  margin: 0;
-  padding: 18px;
-  border: 1px dashed #c7d6e8;
-  border-radius: 12px;
-  color: #7a91b2;
-  font-size: 13px;
-  line-height: 1.7;
-}
-.editor-images {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.editor-image {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px;
-  border: 1px solid #dbe5f1;
-  border-radius: 12px;
-  background: #f8fbff;
-}
-.editor-image-thumb {
-  width: 54px;
-  height: 54px;
-  flex: none;
-  overflow: hidden;
-  border-radius: 9px;
-  background: #e8f0fa;
-}
-.editor-image-thumb img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.editor-image-info {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
-}
-.editor-image-info strong,
-.editor-image-info span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.editor-image-info strong {
-  color: #1e3450;
-  font-size: 13px;
-}
-.editor-image-info span {
-  color: #7a91b2;
-  font-size: 11px;
-}
-.editor-image-actions {
-  display: flex;
-  flex: none;
-  gap: 6px;
-}
-.primary-button,
-.secondary-button,
-.mini-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-  border-radius: 9px;
-  font: inherit;
-  cursor: pointer;
-  text-decoration: none;
-}
-.primary-button {
-  padding: 10px 18px;
-  border: 1px solid transparent;
-  background: #2563eb;
-  color: #fff;
-  box-shadow: 0 8px 20px rgba(37, 99, 235, 0.22);
-}
-.primary-button:hover:not(:disabled) {
-  background: #1d4ed8;
-}
-.secondary-button {
-  padding: 8px 14px;
-  border: 1px solid #cbd9e9;
-  background: #fff;
-  color: #1e3450;
-  font-size: 13px;
-}
-.secondary-button:hover:not(:disabled) {
-  background: #f4f8fd;
-}
-.mini-button {
-  min-width: 34px;
-  padding: 6px 9px;
-  border: 1px solid #cbd9e9;
-  background: #fff;
-  color: #1e3450;
-  font-size: 12px;
-}
-.mini-button:hover:not(:disabled) {
-  background: #eef5ff;
-}
-.mini-button.danger {
-  border-color: #fecaca;
-  background: #fff1f2;
-  color: #b91c1c;
-}
-.mini-button:disabled,
-.primary-button:disabled,
-.secondary-button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-.editor-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-  padding-top: 4px;
-}
-@media (max-width: 700px) {
-  .editor-form {
-    padding: 20px;
-  }
-  .images-heading,
-  .editor-image {
-    align-items: flex-start;
-  }
-  .editor-image {
-    flex-wrap: wrap;
-  }
-  .editor-image-actions {
-    width: 100%;
-    justify-content: flex-end;
-  }
-}
-</style>
