@@ -10,14 +10,14 @@
 
   <div v-if="ready && pageFailure.message" class="page-failure" role="alert">
     <p>{{ pageFailure.message }}</p>
-    <button type="button" @click="openFresh(pageFailure.href)">刷新页面</button>
+    <button type="button" class="btn btn-secondary btn-sm" @click="openFresh(pageFailure.href)">刷新页面</button>
     <button
       type="button"
-      class="page-failure-close"
+      class="icon-btn"
       aria-label="关闭提示"
       @click="clearFailure"
     >
-      ×
+      <AppIcon name="close" />
     </button>
   </div>
 </template>
@@ -26,6 +26,7 @@
 import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import BootScreen from './components/BootScreen.vue'
+import AppIcon from './components/ui/AppIcon.vue'
 import { clearFailure, openFresh, pageFailure } from './router/recovery.js'
 import { useAuthStore } from './stores/auth.js'
 
@@ -66,49 +67,21 @@ onBeforeUnmount(() => {
 <style scoped>
 .page-failure {
   position: fixed;
-  top: 18px;
+  top: var(--sp-4);
   left: 50%;
   z-index: 1000;
   display: flex;
   align-items: center;
-  gap: 10px;
-  box-sizing: border-box;
+  gap: var(--sp-2);
   width: max-content;
   max-width: calc(100vw - 32px);
-  padding: 10px 10px 10px 18px;
-  border: 1px solid rgba(248, 113, 113, 0.55);
-  border-radius: 16px;
-  background: rgba(255, 241, 241, 0.97);
-  box-shadow: 0 16px 40px rgba(4, 12, 28, 0.3);
-  color: #7f1d1d;
+  padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-4);
+  border: 1px solid rgba(240, 147, 138, 0.4);
+  border-radius: var(--r-lg);
+  background: var(--surface-2);
+  box-shadow: var(--shadow-pop);
   font-size: 14px;
   line-height: 1.6;
   transform: translateX(-50%);
-}
-.page-failure p {
-  margin: 0;
-}
-.page-failure button {
-  flex: none;
-  min-height: 40px;
-  padding: 6px 14px;
-  border: 1px solid rgba(153, 27, 27, 0.35);
-  border-radius: 10px;
-  background: #fff;
-  color: #991b1b;
-  font-size: 13px;
-  cursor: pointer;
-}
-.page-failure .page-failure-close {
-  width: 40px;
-  padding: 0;
-  border-color: transparent;
-  background: transparent;
-  font-size: 20px;
-  line-height: 1;
-}
-.page-failure button:focus-visible {
-  outline: 2px solid #991b1b;
-  outline-offset: 2px;
 }
 </style>

@@ -1,62 +1,21 @@
 import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, h, nextTick, ref } from 'vue'
-import HomeArticleBento from '../../src/components/HomeArticleBento.vue'
+import HomeArticles from '../../src/components/HomeArticles.vue'
 import LyricsDisplay from '../../src/components/LyricsDisplay.vue'
-import { useCountUp } from '../../src/composables/useCountUp.js'
+import ProfileCard from '../../src/components/ProfileCard.vue'
 import { morphCover } from '../../src/router/viewTransition.js'
 
 vi.mock('../../src/router/viewTransition.js', () => ({ morphCover: vi.fn() }))
-
-const directives = { tilt: {}, reveal: {} }
-
-function mountCounter(values) {
-  let shown
-  const Counter = defineComponent({
-    setup() {
-      shown = useCountUp(() => values.value)
-      return () => h('i')
-    }
-  })
-  return { wrapper: mount(Counter), shown: () => shown.value }
-}
 
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.clearAllMocks()
 })
 
-describe('useCountUp', () => {
-  it('逐步滚动到目标值，未知的值原样保留', async () => {
-    let frame
-    vi.stubGlobal('requestAnimationFrame', (callback) => ((frame = callback), 1))
-    vi.stubGlobal('cancelAnimationFrame', () => {})
-    const values = ref([13, null])
-    const { shown } = mountCounter(values)
-    expect(shown()).toEqual([0, null])
-    frame(0)
-    frame(300)
-    expect(shown()[0]).toBeGreaterThan(0)
-    expect(shown()[0]).toBeLessThan(13)
-    frame(5000)
-    expect(shown()).toEqual([13, null])
-    values.value = [13, 4]
-    await nextTick()
-    frame(6000)
-    frame(9000)
-    expect(shown()).toEqual([13, 4])
-  })
-
-  it('减少动态效果时直接显示结果', () => {
-    vi.stubGlobal('matchMedia', () => ({ matches: true }))
-    expect(mountCounter(ref([36])).shown()).toEqual([36])
-  })
-})
-
 describe('LyricsDisplay', () => {
   const lines = Array.from({ length: 30 }, (_, index) => `第 ${index} 句`)
   const mountLyrics = (props) =>
-    mount(LyricsDisplay, { props, global: { directives } })
+    mount(LyricsDisplay, { props })
 
   it('只渲染当前句附近的歌词，并高亮当前句', async () => {
     const wrapper = mountLyrics({ lines, current: 12 })
@@ -76,40 +35,51 @@ describe('LyricsDisplay', () => {
   })
 })
 
-describe('HomeArticleBento', () => {
-  const articles = Array.from({ length: 7 }, (_, id) => ({
+describe('HomeArticles', () => {
+  const articles = Array.from({ length: 4 }, (_, id) => ({
     id,
     slug: `post-${id}`,
     title: `文章 ${id}`,
-    cover_url: `/cover-${id}.jpg`,
+    cover_url: id === 1 ? null : `/cover-${id}.jpg`,
     published_at: '2026-12-01T00:00:00Z'
   }))
-  const mountBento = (items) =>
-    mount(HomeArticleBento, {
+  const mountArticles = (items) =>
+    mount(HomeArticles, {
       props: { articles: items },
       global: {
-        directives,
         stubs: { RouterLink: { template: '<a href="#" @click.prevent><slot /></a>' } }
       }
     })
 
-  it('超过一组时显示翻页，点击后滚动到对应位置', async () => {
-    expect(mountBento(articles.slice(0, 3)).find('.bento-pager').exists()).toBe(false)
-    const wrapper = mountBento(articles)
-    expect(wrapper.findAll('.pager-dot')).toHaveLength(3)
-    const scrollTo = vi.fn()
-    wrapper.get('.bento-track').element.scrollTo = scrollTo
-    await wrapper.findAll('.pager-dot')[2].trigger('click')
-    expect(scrollTo).toHaveBeenCalledOnce()
-    expect(wrapper.get('[aria-label="上一组文章"]').attributes('disabled')).toBeDefined()
+  it('第一篇是头条，其余进列表；没有封面或封面失效时不留空框', async () => {
+    const wrapper = mountArticles(articles)
+    expect(wrapper.get('.lead h3').text()).toBe('文章 0')
+    expect(wrapper.findAll('.row')).toHaveLength(3)
+    expect(wrapper.findAll('.row-cover')).toHaveLength(2)
+    await wrapper.get('.lead img').trigger('error')
+    expect(wrapper.get('.lead .frame-fallback').text()).toBe('文')
+    expect(mountArticles(articles.slice(0, 1)).find('.rows').exists()).toBe(false)
   })
 
   it('普通点击时封面参与转场，用新标签页打开时不参与', async () => {
-    const wrapper = mountBento(articles)
-    const card = wrapper.get('.bento-card')
-    await card.trigger('click', { ctrlKey: true })
+    const wrapper = mountArticles(articles)
+    const lead = wrapper.get('.lead')
+    await lead.trigger('click', { ctrlKey: true })
     expect(morphCover).not.toHaveBeenCalled()
-    await card.trigger('click')
-    expect(morphCover).toHaveBeenCalledWith(wrapper.get('.bento-cover').element)
+    await lead.trigger('click')
+    expect(morphCover).toHaveBeenCalledWith(wrapper.get('.lead img').element)
+  })
+})
+
+describe('ProfileCard', () => {
+  const mountHero = (props) =>
+    mount(ProfileCard, { props, global: { stubs: { RouterLink: { template: '<a><slot /></a>' } } } })
+
+  it('简介、头像和统计为空时仍然完整', () => {
+    const wrapper = mountHero({ displayName: 'wapl 的小站' })
+    expect(wrapper.get('h1').text()).toBe('wapl 的小站')
+    expect(wrapper.find('.hero-bio').exists()).toBe(false)
+    expect(wrapper.find('.hero-stats').exists()).toBe(false)
+    expect(wrapper.get('.hero-avatar').text()).toBe('W')
   })
 })

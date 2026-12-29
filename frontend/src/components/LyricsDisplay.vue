@@ -1,5 +1,5 @@
 <template>
-  <section v-tilt="14" class="card liquid-glass lyrics-card">
+  <section class="lyrics" aria-label="歌词">
     <p v-if="message" class="lyrics-message">{{ message }}</p>
     <div v-else class="lyrics-window">
       <!-- 每行按序号固定位置，换行时只移动整条轨道，因此能平滑滑动。 -->
@@ -48,75 +48,48 @@ const visibleLines = computed(() => {
 </script>
 
 <style scoped>
-.card {
+.lyrics {
+  --row: 28px;
   position: relative;
+  height: calc(var(--row) * 2);
   overflow: hidden;
-  border-radius: 28px;
-  color: var(--glass-muted);
 }
 .lyrics-window {
-  --row: 32px;
   height: 100%;
-  overflow: hidden;
-  -webkit-mask-image: linear-gradient(transparent, #000 32%, #000 68%, transparent);
-  mask-image: linear-gradient(transparent, #000 32%, #000 68%, transparent);
+  mask-image: linear-gradient(#000 55%, transparent);
 }
 .lyrics-track {
   position: absolute;
-  top: 50%;
-  right: 24px;
-  left: 24px;
-  transform: translateY(calc(var(--row) * (var(--row-index) * -1 - 0.5)));
-  transition: transform 0.65s var(--ease-out);
+  top: 0;
+  right: 0;
+  left: 0;
+  transform: translateY(calc(var(--row) * var(--row-index) * -1));
+  transition: transform var(--dur-3) var(--ease);
 }
 .lyrics-track p {
   position: absolute;
   top: calc(var(--row) * var(--row-index));
-  /* 当前行会放大，左右留出放大后的空间，长句不会被切掉。 */
-  right: 13%;
-  left: 13%;
+  right: 0;
+  left: 0;
   height: var(--row);
-  margin: 0;
   overflow: hidden;
-  color: var(--glass-muted);
-  font-size: 15px;
+  color: var(--text-3);
+  font-size: 14px;
   line-height: var(--row);
-  opacity: 0.8;
-  text-align: center;
   text-overflow: ellipsis;
   white-space: nowrap;
-  transition: transform 0.65s var(--ease-out), color 0.4s ease, opacity 0.4s ease;
+  transition: color var(--dur-3) ease;
 }
 .lyrics-track p.active {
-  color: var(--glass-text);
-  font-weight: 600;
-  opacity: 1;
-  transform: scale(1.34);
+  color: var(--accent);
+  font-weight: 500;
 }
 .lyrics-message {
-  display: grid;
+  display: flex;
+  align-items: center;
   height: 100%;
-  margin: 0;
-  padding: 0 24px;
-  place-items: center;
-  color: var(--glass-muted);
-  font-size: 15px;
-  text-align: center;
-}
-@media (max-width: 700px) {
-  .lyrics-window {
-    --row: 28px;
-  }
-  .lyrics-track {
-    right: 14px;
-    left: 14px;
-  }
-  .lyrics-track p {
-    font-size: 14px;
-  }
-  .lyrics-track p.active {
-    transform: scale(1.25);
-  }
+  color: var(--text-3);
+  font-size: 14px;
 }
 @media (prefers-reduced-motion: reduce) {
   .lyrics-track,

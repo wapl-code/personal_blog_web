@@ -131,7 +131,7 @@ import { usePagedList } from '../../composables/usePagedList.js'
 import { formatDateTime } from '../../utils/date.js'
 import ListPager from '../ListPager.vue'
 import LoadError from '../LoadError.vue'
-import ActionButton from '../community/ActionButton.vue'
+import ActionButton from '../ui/ActionButton.vue'
 
 const {
   items: messages,

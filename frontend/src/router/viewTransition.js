@@ -1,5 +1,5 @@
 import { nextTick } from 'vue'
-import { prefersReducedMotion } from '../directives/tilt.js'
+import { prefersReducedMotion } from '../utils/motion.js'
 
 const COVER_NAME = 'page-cover'
 let coverSource = null

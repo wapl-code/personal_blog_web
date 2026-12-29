@@ -208,8 +208,8 @@ import {
   listGuestbookMessages
 } from '../../api/guestbook.js'
 import { errorMessage } from '../../api/http.js'
-import ActionButton from '../../components/community/ActionButton.vue'
-import InitialAvatar from '../../components/community/InitialAvatar.vue'
+import ActionButton from '../../components/ui/ActionButton.vue'
+import InitialAvatar from '../../components/ui/InitialAvatar.vue'
 import ListPager from '../../components/ListPager.vue'
 import LoadError from '../../components/LoadError.vue'
 import { usePagedList } from '../../composables/usePagedList.js'

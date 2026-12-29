@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { reveal } from '../../src/directives/reveal.js'
-import { tilt } from '../../src/directives/tilt.js'
 import { installViewTransition, morphCover } from '../../src/router/viewTransition.js'
 
 function setReducedMotion(matches) {
@@ -55,17 +54,6 @@ describe('v-reveal', () => {
   it('浏览器不支持 IntersectionObserver 时内容直接可见', () => {
     vi.stubGlobal('IntersectionObserver', undefined)
     expect(render().element.dataset.reveal).toBeUndefined()
-  })
-})
-
-describe('v-tilt', () => {
-  it('Vue 更新 class 后仍保留倾斜样式', async () => {
-    const wrapper = mount(
-      { props: ['name'], template: '<p v-tilt="8" :class="name">x</p>' },
-      { props: { name: 'a' }, global: { directives: { tilt } } }
-    )
-    await wrapper.setProps({ name: 'b' })
-    expect(wrapper.classes()).toEqual(expect.arrayContaining(['b', 'liquid-tiltable']))
   })
 })
 

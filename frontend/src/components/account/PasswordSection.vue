@@ -82,7 +82,7 @@
 import { computed, ref } from 'vue'
 import { changeAccountPassword } from '../../api/account.js'
 import { errorMessage } from '../../api/http.js'
-import ActionButton from '../community/ActionButton.vue'
+import ActionButton from '../ui/ActionButton.vue'
 
 const MIN_LENGTH = 8
 

@@ -192,7 +192,7 @@
 <script setup>
 import { computed, nextTick, reactive, ref, watch } from 'vue'
 import MusicPlayer from '../../components/MusicPlayer.vue'
-import { prefersReducedMotion } from '../../directives/tilt.js'
+import { prefersReducedMotion } from '../../utils/motion.js'
 import { useMusicStore } from '../../stores/music.js'
 
 const music = useMusicStore()

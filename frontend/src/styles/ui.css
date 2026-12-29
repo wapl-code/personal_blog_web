@@ -1,0 +1,468 @@
+/* 共享界面件。类名与用途对照见 docs/frontend-redesign.md 第 4 节。 */
+
+/* ---------- 页面骨架 ---------- */
+.page {
+  height: 100%;
+  overflow-y: auto;
+  padding: var(--page-y) var(--page-x) var(--sp-8);
+  outline: none;
+}
+.page-inner {
+  max-width: 1120px;
+  margin: 0 auto;
+}
+.page-inner.is-narrow {
+  max-width: 760px;
+}
+.section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  margin-bottom: var(--sp-4);
+}
+.section-head h2 {
+  font-size: var(--fs-lg);
+}
+
+/* ---------- 按钮 ---------- */
+.btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  min-height: var(--control);
+  padding: 0 var(--sp-4);
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--text-1);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background var(--dur-1) ease,
+    border-color var(--dur-1) ease,
+    color var(--dur-1) ease,
+    transform var(--dur-1) var(--ease);
+}
+.btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+.btn:disabled {
+  opacity: 0.5;
+}
+.btn-primary {
+  background: var(--text-1);
+  color: var(--text-invert);
+}
+.btn-primary:hover:not(:disabled) {
+  background: #fff;
+}
+.btn-secondary {
+  border-color: var(--line-strong);
+  background: rgba(255, 255, 255, 0.04);
+}
+.btn-secondary:hover:not(:disabled) {
+  border-color: rgba(255, 255, 255, 0.26);
+  background: rgba(255, 255, 255, 0.08);
+}
+.btn-ghost {
+  color: var(--text-2);
+}
+.btn-ghost:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-1);
+}
+.btn-danger {
+  border-color: rgba(240, 147, 138, 0.32);
+  color: var(--danger);
+}
+.btn-danger:hover:not(:disabled) {
+  background: var(--danger-soft);
+}
+.btn-sm {
+  min-height: 32px;
+  padding: 0 var(--sp-3);
+  border-radius: 8px;
+  font-size: var(--fs-sm);
+}
+.icon-btn {
+  display: inline-grid;
+  flex: none;
+  width: var(--control);
+  height: var(--control);
+  padding: 0;
+  place-items: center;
+  border: none;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--text-2);
+  text-decoration: none;
+  transition: background var(--dur-1) ease, color var(--dur-1) ease;
+}
+.icon-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--text-1);
+}
+.icon-btn:disabled {
+  opacity: 0.4;
+}
+.icon-btn[aria-pressed='true'] {
+  color: var(--accent);
+}
+/* 浮在图片上的图标按钮。 */
+.icon-btn.is-overlay {
+  background: var(--overlay);
+  color: #fff;
+}
+.icon-btn.is-overlay:hover:not(:disabled) {
+  background: rgba(10, 13, 19, 0.9);
+}
+
+/* ---------- 链接 ---------- */
+.text-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  border-radius: 4px;
+  color: var(--text-2);
+  font-size: 14px;
+  text-decoration: none;
+  transition: color var(--dur-1) ease;
+}
+.text-link:hover {
+  color: var(--text-1);
+}
+.text-link .app-icon {
+  transition: transform var(--dur-2) var(--ease);
+}
+.text-link:hover .app-icon {
+  transform: translateX(2px);
+}
+.text-link.is-back:hover .app-icon {
+  transform: translateX(-2px);
+}
+
+/* ---------- 表单 ---------- */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+.field-label {
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  line-height: var(--lh-ui);
+}
+.input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  outline: none;
+  background: var(--surface-2);
+  color: var(--text-1);
+  font-size: var(--fs-base);
+  line-height: 1.5;
+  transition: border-color var(--dur-1) ease, box-shadow var(--dur-1) ease;
+}
+textarea.input {
+  min-height: 112px;
+  line-height: var(--lh-body);
+  resize: vertical;
+}
+.input::placeholder {
+  color: var(--text-3);
+}
+.input:hover:not(:disabled) {
+  border-color: rgba(255, 255, 255, 0.24);
+}
+.input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+.input:disabled {
+  opacity: 0.6;
+}
+.field-hint {
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+}
+.field-error {
+  color: var(--danger);
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+}
+.notice {
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.notice.is-error {
+  border-color: rgba(240, 147, 138, 0.28);
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.notice.is-success {
+  border-color: rgba(134, 201, 164, 0.28);
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+/* ---------- 卡片与图片 ---------- */
+.card {
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface-1);
+  box-shadow: var(--highlight);
+}
+.card.is-link {
+  color: inherit;
+  text-decoration: none;
+  transition: border-color var(--dur-2) ease, background var(--dur-2) ease;
+}
+.card.is-link:hover {
+  border-color: var(--line-strong);
+  background: var(--surface-2);
+}
+.frame {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+}
+/* 图片边缘的 1px 内描边，让深色图片不会和画布糊在一起。 */
+.frame::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  content: '';
+  pointer-events: none;
+}
+.frame > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.frame.is-zoom > img {
+  transition: transform var(--dur-3) var(--ease);
+}
+.zoom-parent:hover .frame.is-zoom > img {
+  transform: scale(1.03);
+}
+/* 没有封面时的占位：标题首字压在素色底上。 */
+.frame-fallback {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+  background: linear-gradient(160deg, var(--surface-3), var(--surface-1));
+  color: rgba(255, 255, 255, 0.24);
+  font-size: var(--fs-xl);
+  font-weight: 600;
+}
+
+/* ---------- 标签、筛选、状态、切换 ---------- */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 2px var(--sp-2);
+  border-radius: var(--r-sm);
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+a.tag {
+  transition: background var(--dur-1) ease, color var(--dur-1) ease;
+}
+a.tag:hover {
+  background: rgba(255, 255, 255, 0.13);
+  color: var(--text-1);
+}
+.chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 var(--sp-3);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+  transition: background var(--dur-1) ease, color var(--dur-1) ease;
+}
+.chip:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-1);
+}
+.chip[aria-pressed='true'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+  white-space: nowrap;
+}
+.badge::before {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--text-3);
+  content: '';
+}
+.badge.is-success::before {
+  background: var(--success);
+}
+.badge.is-accent::before {
+  background: var(--accent);
+}
+.badge.is-danger::before {
+  background: var(--danger);
+}
+.segmented {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface-1);
+}
+.segmented > button {
+  min-height: calc(var(--control) - 8px);
+  padding: 0 var(--sp-4);
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 14px;
+  font-weight: 500;
+  transition: background var(--dur-1) ease, color var(--dur-1) ease;
+}
+.segmented > button:hover {
+  color: var(--text-1);
+}
+.segmented > button:is([aria-selected='true'], [aria-pressed='true']) {
+  background: var(--surface-3);
+  color: var(--text-1);
+}
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-3);
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-ui);
+  font-variant-numeric: tabular-nums;
+}
+.clamp-1,
+.clamp-2,
+.clamp-3 {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+}
+.clamp-2 {
+  -webkit-line-clamp: 2;
+}
+.clamp-3 {
+  -webkit-line-clamp: 3;
+}
+
+/* ---------- 加载占位 ---------- */
+.skeleton {
+  display: block;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  animation: skeleton 1.6s ease-in-out infinite alternate;
+}
+@keyframes skeleton {
+  to {
+    background: var(--surface-3);
+  }
+}
+
+/* ---------- 弹窗 ---------- */
+.dialog-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  padding: var(--sp-4);
+  place-items: center;
+  overflow-y: auto;
+  background: var(--scrim);
+}
+.dialog {
+  width: min(100%, 560px);
+  padding: var(--sp-5);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-lg);
+  outline: none;
+  background: var(--surface-1);
+  box-shadow: var(--shadow-pop);
+}
+
+@media (max-width: 900px) {
+  /* 小于 16px 的输入框会让 iOS 自动放大页面。 */
+  .input {
+    font-size: 16px;
+  }
+  .btn-sm {
+    min-height: 40px;
+  }
+  .chip {
+    min-height: 40px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn,
+  .icon-btn,
+  .text-link,
+  .text-link .app-icon,
+  .input,
+  .card.is-link,
+  .frame.is-zoom > img,
+  .chip,
+  .segmented > button {
+    transition: none;
+  }
+  .btn:active:not(:disabled),
+  .text-link:hover .app-icon,
+  .zoom-parent:hover .frame.is-zoom > img {
+    transform: none;
+  }
+  .skeleton {
+    animation: none;
+  }
+}

@@ -1,0 +1,144 @@
+<template>
+  <div class="articles">
+    <RouterLink
+      class="lead zoom-parent"
+      :to="{ name: 'post-detail', params: { slug: lead.slug } }"
+      @click="flyCover"
+    >
+      <span class="frame is-zoom lead-cover">
+        <img
+          v-if="lead.cover_url && !broken.has(lead.id)"
+          :src="mediaUrl(lead.cover_url, 1000)"
+          alt=""
+          decoding="async"
+          @error="broken.add(lead.id)"
+        />
+        <span v-else class="frame-fallback" aria-hidden="true">{{ initial(lead.title) }}</span>
+      </span>
+      <h3 class="clamp-2">{{ lead.title }}</h3>
+      <p v-if="lead.summary" class="lead-summary clamp-2">{{ lead.summary }}</p>
+      <span class="meta">
+        <time :datetime="lead.published_at">{{ formatDate(lead.published_at) }}</time>
+        <span v-if="lead.reading_minutes">{{ lead.reading_minutes }} 分钟</span>
+      </span>
+    </RouterLink>
+
+    <ul v-if="rest.length" class="rows">
+      <li v-for="post in rest" :key="post.id">
+        <RouterLink
+          class="row zoom-parent"
+          :to="{ name: 'post-detail', params: { slug: post.slug } }"
+          @click="flyCover"
+        >
+          <span class="row-text">
+            <strong class="clamp-2">{{ post.title }}</strong>
+            <span class="meta">
+              <time :datetime="post.published_at">{{ formatDate(post.published_at) }}</time>
+              <span v-if="post.reading_minutes">{{ post.reading_minutes }} 分钟</span>
+            </span>
+          </span>
+          <span v-if="post.cover_url && !broken.has(post.id)" class="frame is-zoom row-cover">
+            <img
+              :src="mediaUrl(post.cover_url, 320)"
+              alt=""
+              loading="lazy"
+              decoding="async"
+              @error="broken.add(post.id)"
+            />
+          </span>
+        </RouterLink>
+      </li>
+    </ul>
+  </div>
+</template>
+
+<script setup>
+import { computed, reactive } from 'vue'
+import { morphCover } from '../router/viewTransition.js'
+import { formatDate } from '../utils/date.js'
+import { mediaUrl } from '../utils/media.js'
+import { isPlainClick } from '../utils/preview.js'
+
+const props = defineProps({
+  articles: { type: Array, required: true }
+})
+
+const broken = reactive(new Set())
+const lead = computed(() => props.articles[0])
+const rest = computed(() => props.articles.slice(1))
+
+function initial(title) {
+  return [...String(title || '').trim()][0]?.toUpperCase() || '·'
+}
+
+// 封面飞到详情页；用新标签页打开时当前页面不动，不需要。
+function flyCover(event) {
+  if (isPlainClick(event)) morphCover(event.currentTarget.querySelector('.frame img'))
+}
+</script>
+
+<style scoped>
+.lead {
+  display: block;
+  border-radius: var(--r-lg);
+  color: inherit;
+  text-decoration: none;
+}
+.lead-cover {
+  display: block;
+  aspect-ratio: 2 / 1;
+  border-radius: var(--r-lg);
+}
+.lead h3 {
+  margin-top: var(--sp-4);
+  font-size: var(--fs-lg);
+}
+.lead-summary {
+  margin-top: var(--sp-2);
+  color: var(--text-2);
+}
+.lead .meta {
+  margin-top: var(--sp-2);
+}
+.rows {
+  margin: var(--sp-5) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  min-height: 88px;
+  padding: var(--sp-3) 0;
+  border-top: 1px solid var(--line);
+  color: inherit;
+  text-decoration: none;
+}
+.row-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+.row strong {
+  font-size: 16px;
+  line-height: 1.5;
+  transition: color var(--dur-1) ease;
+}
+.row:hover strong,
+.lead:hover h3 {
+  color: #fff;
+}
+.row-cover {
+  flex: none;
+  width: 96px;
+  height: 64px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .row strong {
+    transition: none;
+  }
+}
+</style>

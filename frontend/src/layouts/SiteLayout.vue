@@ -1,19 +1,17 @@
 <template>
   <div class="site-shell">
-    <div class="home-bg"><ShootingStars /></div>
+    <div class="site-sky" aria-hidden="true"></div>
     <div class="site-frame">
       <header class="mobile-topbar" :inert="drawerOpen">
         <button
           type="button"
-          class="mobile-menu"
+          class="icon-btn"
           aria-label="打开导航"
           aria-controls="site-sidebar"
           :aria-expanded="drawerOpen"
           @click="drawerOpen = true"
         >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M4 7h16M4 12h16M4 17h16" />
-          </svg>
+          <AppIcon name="menu" :size="20" />
         </button>
         <span class="mobile-title">
           {{ siteStore.siteTitle }}
@@ -44,8 +42,8 @@
 <script setup>
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import ShootingStars from '../components/ShootingStars.vue'
 import Sidebar from '../components/Sidebar.vue'
+import AppIcon from '../components/ui/AppIcon.vue'
 import { useAuthStore } from '../stores/auth.js'
 import { useMusicStore } from '../stores/music.js'
 import { useSiteStore } from '../stores/site.js'
@@ -94,37 +92,39 @@ watch(
   height: 100vh;
   height: 100dvh;
   overflow: hidden;
-  color: #fff;
 }
-.mobile-topbar {
-  display: none;
-}
-.mobile-backdrop {
-  display: none;
-}
-.home-bg {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  overflow: hidden;
-  background: url('/home-bg-together.jpg') center / cover no-repeat;
+/* 静态星点，只在画布顶部，越往下越淡。 */
+.site-sky {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 420px;
+  background:
+    radial-gradient(1px 1px at 12% 22%, rgba(255, 255, 255, 0.5), transparent),
+    radial-gradient(1px 1px at 27% 58%, rgba(255, 255, 255, 0.28), transparent),
+    radial-gradient(1.4px 1.4px at 41% 14%, rgba(255, 255, 255, 0.42), transparent),
+    radial-gradient(1px 1px at 58% 40%, rgba(255, 255, 255, 0.3), transparent),
+    radial-gradient(1px 1px at 66% 9%, rgba(255, 255, 255, 0.5), transparent),
+    radial-gradient(1.4px 1.4px at 79% 30%, rgba(255, 255, 255, 0.34), transparent),
+    radial-gradient(1px 1px at 91% 16%, rgba(255, 255, 255, 0.46), transparent),
+    linear-gradient(180deg, #0f1520, transparent);
+  mask-image: linear-gradient(#000 30%, transparent);
   pointer-events: none;
 }
 .site-frame {
   position: relative;
-  z-index: 1;
   display: flex;
-  height: 100vh;
-  height: 100dvh;
-  overflow: hidden;
+  height: 100%;
 }
 .site-main {
+  position: relative;
   flex: 1;
   min-width: 0;
-  height: 100vh;
   overflow: hidden;
-  padding: 0;
   outline: none;
+}
+.mobile-topbar,
+.mobile-backdrop {
+  display: none;
 }
 @media (max-width: 900px) {
   .site-frame {
@@ -132,73 +132,44 @@ watch(
   }
   .mobile-topbar {
     display: flex;
-    align-items: center;
-    flex-shrink: 0;
-    gap: 12px;
-    height: 58px;
-    padding: 0 14px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.28);
-    background: rgba(4, 12, 28, 0.42);
-    -webkit-backdrop-filter: blur(18px) saturate(1.3);
-    backdrop-filter: blur(18px) saturate(1.3);
-    color: #fff;
-  }
-  .mobile-menu {
-    display: grid;
-    width: 44px;
-    height: 44px;
     flex: none;
-    padding: 0;
-    place-items: center;
-    border: 1px solid rgba(255, 255, 255, 0.4);
-    border-radius: 12px;
-    background: rgba(255, 255, 255, 0.16);
-    color: #fff;
-    cursor: pointer;
-  }
-  .mobile-menu:focus-visible {
-    outline: 2px solid #a6dfff;
-    outline-offset: 2px;
-  }
-  .mobile-menu svg {
-    width: 21px;
-    height: 21px;
-    fill: none;
-    stroke: currentColor;
-    stroke-linecap: round;
-    stroke-width: 1.8;
+    align-items: center;
+    gap: var(--sp-1);
+    height: 56px;
+    padding: 0 var(--sp-4) 0 var(--sp-2);
+    border-bottom: 1px solid var(--line);
+    background: var(--canvas);
   }
   .mobile-title {
     min-width: 0;
     overflow: hidden;
-    font-family: var(--font-body);
-    font-size: 17px;
     font-weight: 600;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
   .mobile-backdrop {
-    display: block;
     position: fixed;
     inset: 0;
     z-index: 40;
-    background: rgba(2, 6, 23, 0.45);
-    -webkit-backdrop-filter: blur(3px);
-    backdrop-filter: blur(3px);
+    display: block;
+    background: var(--scrim);
   }
   .backdrop-enter-active,
   .backdrop-leave-active {
-    transition: opacity 0.28s ease;
+    transition: opacity var(--dur-3) ease;
   }
   .backdrop-enter-from,
   .backdrop-leave-to {
     opacity: 0;
   }
   .site-main {
-    flex: 1;
-    width: 100%;
-    height: auto;
     min-height: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .backdrop-enter-active,
+  .backdrop-leave-active {
+    transition: none;
   }
 }
 </style>

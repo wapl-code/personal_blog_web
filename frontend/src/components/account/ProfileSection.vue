@@ -113,8 +113,8 @@ import {
 import { errorMessage } from '../../api/http.js'
 import { useAuthStore } from '../../stores/auth.js'
 import { formatDate } from '../../utils/date.js'
-import ActionButton from '../community/ActionButton.vue'
-import InitialAvatar from '../community/InitialAvatar.vue'
+import ActionButton from '../ui/ActionButton.vue'
+import InitialAvatar from '../ui/InitialAvatar.vue'
 
 const MAX_AVATAR_BYTES = 8 * 1024 * 1024
 const AVATAR_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif'])

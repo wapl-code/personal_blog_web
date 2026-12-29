@@ -1,15 +1,14 @@
 <template>
   <div class="article-skeleton" aria-hidden="true">
     <template v-if="header">
-      <i class="shimmer" style="width: 22%; height: 12px"></i>
-      <i class="shimmer" style="width: 72%; height: 34px"></i>
-      <i class="shimmer" style="width: 38%; height: 16px"></i>
-      <i class="shimmer article-skeleton-cover"></i>
+      <i class="skeleton" style="width: 72%; height: 34px"></i>
+      <i class="skeleton" style="width: 38%; height: 16px"></i>
+      <i class="skeleton article-skeleton-cover"></i>
     </template>
     <i
       v-for="(width, index) in LINES"
       :key="index"
-      class="shimmer"
+      class="skeleton"
       :style="{ width: `${width}%`, height: index === 4 ? '26px' : '14px' }"
     ></i>
   </div>
@@ -28,17 +27,12 @@ defineProps({
 .article-skeleton {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-}
-.article-skeleton i {
-  display: block;
-  border-radius: 8px;
-  background: rgba(30, 58, 95, 0.09);
+  gap: var(--sp-4);
 }
 .article-skeleton .article-skeleton-cover {
   width: 100%;
   aspect-ratio: 2 / 1;
-  margin: 12px 0;
-  border-radius: 20px;
+  margin: var(--sp-3) 0;
+  border-radius: var(--r-lg);
 }
 </style>

@@ -1,7 +1,7 @@
-import { prefersReducedMotion } from './tilt.js'
+import { prefersReducedMotion } from '../utils/motion.js'
 
-const STEP = 70
-const MAX_DELAY = 490
+const STEP = 40
+const MAX_DELAY = 240
 
 let observer = null
 
@@ -23,7 +23,7 @@ function finish(el) {
 
 /**
  * 滚动到可见时淡入上移一次。值是同组里的序号，用来错开时间：v-reveal="index"。
- * 可以和 v-tilt 一起用。不要用在 position: sticky 或需要立即可见的元素上。
+ * 不要用在 position: sticky 或需要立即可见的元素上。
  */
 export const reveal = {
   created(el, { value }) {

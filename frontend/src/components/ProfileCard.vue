@@ -1,45 +1,40 @@
 <template>
-  <section v-tilt="14" class="card liquid-glass profile-card">
-    <div class="card-content">
-      <div class="top">
-        <div class="avatar-halo">
-          <img
-            class="avatar"
-            :src="mediaUrl(avatar, 320)"
-            :alt="displayName"
-            width="96"
-            height="96"
-            decoding="async"
-          />
-        </div>
-        <div class="intro">
-          <h2>{{ displayName }}</h2>
-          <p>{{ bio }}</p>
+  <section class="hero" aria-label="站点介绍">
+    <img
+      class="hero-art"
+      src="/home-bg-together.jpg"
+      alt=""
+      width="1215"
+      height="648"
+      decoding="async"
+      fetchpriority="high"
+    />
+    <div class="hero-body">
+      <div class="hero-main">
+        <InitialAvatar
+          class="hero-avatar"
+          :name="displayName"
+          :src="mediaUrl(avatar, 320) || ''"
+        />
+        <div class="hero-text">
+          <h1>{{ displayName }}</h1>
+          <p v-if="bio" class="hero-bio">{{ bio }}</p>
+          <ul v-if="stats.length" class="hero-stats">
+            <li v-for="stat in stats" :key="stat.label">
+              <RouterLink :to="stat.to">
+                <strong>{{ stat.value ?? '–' }}</strong> {{ stat.unit }}{{ stat.label }}
+              </RouterLink>
+            </li>
+          </ul>
         </div>
       </div>
 
-      <div class="bottom">
-        <div class="stats">
-          <RouterLink
-            v-for="(stat, index) in stats"
-            :key="stat.label"
-            class="stat"
-            :class="`tone-${stat.tone}`"
-            :to="stat.to"
-          >
-            <strong>{{ shownValues[index] ?? '–' }}</strong>
-            <span>{{ stat.label }}</span>
-          </RouterLink>
-        </div>
-
-        <div class="platforms">
-          <template
-            v-for="(link, index) in socialLinks"
-            :key="`${link.label}-${index}`"
-          >
+      <div class="hero-side">
+        <div class="hero-links">
+          <template v-for="(link, index) in socialLinks" :key="`${link.label}-${index}`">
             <a
               v-if="safeHref(link.url)"
-              class="platform-button"
+              class="icon-btn"
               v-bind="linkAttrs(link.url)"
               :title="link.label"
               :aria-label="link.label"
@@ -49,7 +44,7 @@
             <button
               v-else
               type="button"
-              class="platform-button"
+              class="icon-btn"
               disabled
               :title="`${link.label} 链接待配置`"
               :aria-label="`${link.label} 链接待配置`"
@@ -59,14 +54,19 @@
           </template>
           <button
             type="button"
-            class="platform-button"
+            class="icon-btn"
             :title="shared ? '链接已复制' : '复制当前页面链接'"
             aria-label="复制当前页面链接"
             @click="sharePage"
           >
-            <PlatformIcon :name="shared ? 'check' : 'share'" />
+            <AppIcon :name="shared ? 'check' : 'share'" />
           </button>
+          <span class="visually-hidden" role="status">{{ shared ? '链接已复制' : '' }}</span>
         </div>
+        <RouterLink v-if="action" class="btn btn-primary" :to="action.to">
+          {{ action.label }}
+          <AppIcon name="arrow-right" :size="16" />
+        </RouterLink>
       </div>
     </div>
   </section>
@@ -75,21 +75,24 @@
 <script setup>
 import { onBeforeUnmount, ref } from 'vue'
 import PlatformIcon from './PlatformIcon.vue'
-import { useCountUp } from '../composables/useCountUp.js'
+import AppIcon from './ui/AppIcon.vue'
+import InitialAvatar from './ui/InitialAvatar.vue'
 import { copyText } from '../utils/clipboard.js'
 import { linkAttrs, safeHref } from '../utils/links.js'
 import { mediaUrl } from '../utils/media.js'
 
-const props = defineProps({
-  avatar: { type: String, default: '/avatar.jpg' },
-  displayName: { type: String, default: 'wapl' },
-  bio: { type: String, default: '一个穷逼' },
+defineProps({
+  avatar: { type: String, default: '' },
+  // 站点设置里可能是空的，由父组件换成站点标题。
+  displayName: { type: String, required: true },
+  bio: { type: String, default: '' },
   socialLinks: { type: Array, default: () => [] },
-  // [{ label, value, to, tone }]，value 为空表示数量未知，显示「–」。
-  stats: { type: Array, default: () => [] }
+  // [{ label, value, unit, to }]，value 为空表示数量未知，显示「–」。
+  stats: { type: Array, default: () => [] },
+  // 主按钮：{ label, to }
+  action: { type: Object, default: null }
 })
 
-const shownValues = useCountUp(() => props.stats.map((stat) => stat.value))
 const shared = ref(false)
 let shareTimer = null
 
@@ -113,250 +116,156 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.card {
+.hero {
   position: relative;
-  overflow: hidden;
-  border-radius: 28px;
-  color: #12263f;
-}
-.card-content {
-  position: relative;
-  height: 100%;
-  padding: 28px 30px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 20px;
-}
-.top {
-  display: flex;
-  align-items: center;
-  gap: 22px;
-}
-/* 头像外圈：一圈慢慢转动的极光色，后面再叠一层同色的柔光。 */
-.avatar-halo {
-  position: relative;
-  flex-shrink: 0;
-  padding: 4px;
-  border-radius: 50%;
-  isolation: isolate;
-}
-.avatar-halo::before,
-.avatar-halo::after {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: 50%;
-  background: conic-gradient(
-    #7dd3fc,
-    #a78bfa 22%,
-    #f9a8d4 42%,
-    #fde68a 58%,
-    #5eead4 78%,
-    #7dd3fc
-  );
-  content: '';
-  animation: halo-spin 14s linear infinite;
-}
-.avatar-halo::after {
-  inset: -5px;
-  z-index: -2;
-  filter: blur(12px);
-  opacity: 0.6;
-}
-@keyframes halo-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-.avatar {
-  display: block;
-  box-sizing: border-box;
-  width: 96px;
-  height: 96px;
-  border: 3px solid #fff;
-  border-radius: 50%;
-  object-fit: cover;
-  transition: transform 0.5s var(--ease-spring);
-}
-.avatar-halo:hover .avatar {
-  transform: scale(1.05) rotate(-5deg);
-}
-.intro h2 {
-  margin: 0 0 8px;
-  font-size: 34px;
-  line-height: 1.1;
-}
-.intro p {
-  margin: 0;
-  color: var(--glass-text);
-  font-size: var(--body-font-size);
-  line-height: var(--body-line-height);
-}
-.bottom {
   display: flex;
   align-items: flex-end;
+  min-height: 380px;
+  overflow: hidden;
+  border-radius: var(--r-lg);
+  background: var(--surface-1);
+  isolation: isolate;
+}
+.hero-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 22%;
+}
+/* 只压暗文字所在的下半部分，天空保持原样。 */
+.hero::before {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(
+    180deg,
+    rgba(10, 13, 19, 0) 30%,
+    rgba(10, 13, 19, 0.62) 68%,
+    rgba(10, 13, 19, 0.9) 100%
+  );
+  content: '';
+}
+.hero::after {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.09);
+  content: '';
+  pointer-events: none;
+}
+.hero-body {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
   justify-content: space-between;
-  gap: 20px;
+  gap: var(--sp-5);
+  min-width: 0;
+  padding: var(--sp-6);
 }
-.stats {
+.hero-main {
   display: flex;
-  gap: 34px;
+  align-items: flex-end;
+  gap: var(--sp-5);
+  min-width: 0;
 }
-.stat {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  border-radius: 8px;
-  color: var(--glass-text);
-  text-decoration: none;
-  transition: transform var(--dur-base) var(--ease-spring);
+.hero-avatar {
+  --avatar-size: 84px;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.22);
 }
-.stat:hover {
-  transform: translateY(-3px);
+.hero-text {
+  min-width: 0;
 }
-.stat:hover span {
-  text-decoration: underline;
-  text-underline-offset: 4px;
+.hero h1 {
+  font-size: var(--fs-2xl);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
 }
-.stat:focus-visible,
-.platform-button:focus-visible {
-  outline: 2px solid var(--glass-link);
-  outline-offset: 4px;
+.hero-bio {
+  max-width: 34em;
+  margin-top: var(--sp-2);
+  color: rgba(236, 238, 242, 0.86);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
 }
-.stat strong {
-  font-size: 30px;
-  line-height: 1;
-  color: #1d4ed8;
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-}
-.stat.tone-projects strong { color: #7e22ce; }
-.stat.tone-photos strong { color: #be123c; }
-.stat span {
-  margin-top: 6px;
-  font-size: 13px;
-  font-weight: var(--font-weight-ui);
-  color: var(--glass-muted);
-}
-.platforms {
+.hero-stats {
   display: flex;
   flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 10px;
-}
-.platform-button {
-  display: grid;
-  width: 44px;
-  height: 44px;
+  gap: var(--sp-1) var(--sp-5);
+  margin: var(--sp-3) 0 0;
   padding: 0;
-  place-items: center;
-  border: none;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.72);
-  color: #12263f;
-  font-size: 19px;
+  list-style: none;
+}
+.hero-stats a {
+  border-radius: 4px;
+  color: rgba(236, 238, 242, 0.74);
+  font-size: 14px;
   text-decoration: none;
-  cursor: pointer;
-  box-shadow: 0 8px 20px rgba(18, 38, 63, 0.12);
-  transition:
-    transform 0.4s var(--ease-spring),
-    background 0.2s ease,
-    color 0.2s ease,
-    box-shadow 0.3s ease;
+  transition: color var(--dur-1) ease;
 }
-.platform-button:hover:not(:disabled) {
-  transform: translateY(-5px) scale(1.06);
-  background: linear-gradient(135deg, #5b8cff, #8b5cf6);
-  color: #fff;
-  box-shadow: 0 14px 26px rgba(99, 102, 241, 0.4);
+.hero-stats strong {
+  color: var(--text-1);
+  font-variant-numeric: tabular-nums;
 }
-.platform-button:active:not(:disabled) {
-  transform: translateY(-1px) scale(0.95);
-  transition-duration: 0.1s;
+.hero-stats a:hover {
+  color: var(--text-1);
 }
-.platform-button:disabled {
-  opacity: 0.42;
-  cursor: not-allowed;
+.hero-side {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-4);
 }
-/* 侧栏和播放器占去大半宽度时收紧间距，让统计和图标排在同一行。 */
-@media (min-width: 701px) and (max-width: 1366px) {
-  .bottom {
-    gap: 12px;
-  }
-  .stats {
-    gap: 20px;
-  }
-  .platforms {
-    gap: 6px;
-  }
-  .platform-button {
-    width: 38px;
-    height: 38px;
-    border-radius: 12px;
-  }
+.hero-links {
+  display: flex;
 }
-@media (max-width: 700px) {
-  .card-content {
-    gap: 18px;
-    padding: 18px;
-  }
-  .top {
-    gap: 14px;
-  }
-  .avatar {
-    width: 72px;
-    height: 72px;
-    border-width: 2px;
-  }
-  .intro h2 {
-    margin-bottom: 5px;
-    font-size: 28px;
-  }
-  .bottom {
-    flex-direction: column;
+.hero-links .icon-btn {
+  color: rgba(236, 238, 242, 0.8);
+}
+@media (max-width: 1100px) {
+  .hero-body {
     align-items: stretch;
-    gap: 16px;
+    flex-direction: column;
   }
-  .stats {
+  .hero-side {
     justify-content: space-between;
-    gap: 12px;
   }
-  .stat {
-    flex: 1;
-    align-items: center;
-    min-width: 0;
+}
+@media (max-width: 600px) {
+  .hero {
+    min-height: 420px;
   }
-  .stat strong {
-    font-size: 26px;
+  .hero-art {
+    object-position: 46% 0;
   }
-  .stat span {
-    white-space: nowrap;
+  .hero-body {
+    gap: var(--sp-4);
+    padding: var(--sp-4);
   }
-  .platforms {
-    justify-content: flex-start;
-    gap: 8px;
+  .hero-main {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: var(--sp-3);
   }
-  .platform-button {
-    width: 40px;
-    height: 40px;
-    border-radius: 12px;
+  .hero-avatar {
+    --avatar-size: 64px;
+  }
+  .hero-side {
+    align-items: stretch;
+    flex-direction: column-reverse;
+    gap: var(--sp-2);
+  }
+  .hero-links {
+    margin-left: calc(-1 * var(--sp-3));
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .avatar-halo::before,
-  .avatar-halo::after {
-    animation: none;
-  }
-  .avatar,
-  .stat,
-  .platform-button {
+  .hero-stats a {
     transition: none;
-  }
-  .avatar-halo:hover .avatar,
-  .stat:hover,
-  .platform-button:hover:not(:disabled) {
-    transform: none;
   }
 }
 </style>

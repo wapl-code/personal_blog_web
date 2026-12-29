@@ -64,7 +64,7 @@ const iconName = computed(() => {
 <style scoped>
 .platform-icon {
   display: block;
-  width: 21px;
-  height: 21px;
+  width: 18px;
+  height: 18px;
 }
 </style>

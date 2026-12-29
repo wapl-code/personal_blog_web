@@ -8,24 +8,23 @@ import '@fontsource/jetbrains-mono/latin-500.css'
 import '@fontsource/jetbrains-mono/latin-600.css'
 import App from './App.vue'
 import { reveal } from './directives/reveal.js'
-import { tilt } from './directives/tilt.js'
 import router from './router/index.js'
 import { installRecovery, reportFailure } from './router/recovery.js'
 import { installSession } from './router/session.js'
 import { installViewTransition } from './router/viewTransition.js'
 import { useSiteStore } from './stores/site.js'
 import { installMotion } from './utils/motion.js'
-import './styles/auth.css'
-import './styles/markdown.css'
+import './styles/tokens.css'
+import './styles/base.css'
+import './styles/ui.css'
 import './styles/motion.css'
-import './styles/liquid-glass.css'
-import './styles/typography.css'
+import './styles/markdown.css'
+import './styles/auth.css'
 
 installMotion()
 const app = createApp(App)
 const pinia = createPinia()
 app.use(pinia)
-app.directive('tilt', tilt)
 app.directive('reveal', reveal)
 
 // 组件初始化或渲染出错时页面会缺失内容，需要告诉用户；其余错误只记录。
