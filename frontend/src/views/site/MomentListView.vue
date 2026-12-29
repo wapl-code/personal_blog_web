@@ -16,7 +16,7 @@
             <i class="skeleton" style="width: 40px; height: 32px"></i>
             <i class="skeleton" style="width: 80px; height: 13px"></i>
           </div>
-          <div class="moment">
+          <div class="card day-moments moment">
             <i class="skeleton" style="width: 40px; height: 13px"></i>
             <i class="skeleton moment-text" style="width: 62%; height: 18px"></i>
             <i v-if="n !== 2" class="skeleton moment-images moment-images-skeleton"></i>
@@ -48,7 +48,7 @@
             </span>
           </h2>
 
-          <div class="day-moments">
+          <div class="card day-moments">
             <article v-for="moment in day.moments" :key="moment.id" v-reveal class="moment">
               <time class="meta" :datetime="moment.published_at">
                 {{ timeOf(moment.published_at) }}
@@ -191,7 +191,7 @@ watch(loading, (value) => {
 
 <style scoped>
 .moments-inner {
-  max-width: 800px;
+  max-width: 880px;
 }
 .diary {
   transition: opacity var(--dur-2) ease;
@@ -202,18 +202,25 @@ watch(loading, (value) => {
 .moment-day {
   display: grid;
   grid-template-columns: 112px minmax(0, 1fr);
-  gap: var(--sp-7);
-  padding: var(--sp-6) 0;
-  border-top: 1px solid var(--line);
+  gap: var(--sp-5);
+}
+.moment-day + .moment-day {
+  margin-top: var(--sp-6);
+}
+.day-moments {
+  min-width: 0;
+  padding: var(--sp-5);
 }
 /* 滚动时日期停在顶部，直到这一天的内容结束。 */
 .day-label {
   position: sticky;
-  top: var(--sp-5);
+  top: 0;
   display: flex;
   flex-direction: column;
   align-self: start;
   gap: var(--sp-2);
+  padding-top: var(--sp-5);
+  text-shadow: var(--sky-shadow);
 }
 .day-number {
   font-size: var(--fs-2xl);
@@ -223,7 +230,7 @@ watch(loading, (value) => {
 .day-rest {
   display: flex;
   flex-direction: column;
-  color: var(--text-3);
+  color: var(--text-1);
   font-size: var(--fs-sm);
   font-weight: 400;
   line-height: var(--lh-ui);
@@ -247,7 +254,7 @@ watch(loading, (value) => {
   gap: var(--sp-1);
   margin-top: var(--sp-4);
   overflow: hidden;
-  border-radius: var(--r-lg);
+  border-radius: var(--r-md);
 }
 .moment-images-skeleton {
   aspect-ratio: 3 / 2;
@@ -304,14 +311,17 @@ watch(loading, (value) => {
 @media (max-width: 700px) {
   .moment-day {
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--sp-4);
-    padding: var(--sp-5) 0;
+    gap: var(--sp-3);
   }
   .day-label {
     position: static;
     flex-direction: row;
     align-items: baseline;
     gap: var(--sp-3);
+    padding-top: 0;
+  }
+  .day-moments {
+    padding: var(--sp-4);
   }
   .day-number {
     font-size: var(--fs-xl);

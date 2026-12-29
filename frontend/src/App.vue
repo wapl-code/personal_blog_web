@@ -78,7 +78,7 @@ onBeforeUnmount(() => {
   padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-4);
   border: 1px solid rgba(240, 147, 138, 0.4);
   border-radius: var(--r-lg);
-  background: var(--surface-2);
+  background: var(--surface-solid);
   box-shadow: var(--shadow-pop);
   font-size: 14px;
   line-height: 1.6;

@@ -35,6 +35,10 @@ defineProps({
   margin-top: var(--sp-2);
   color: var(--text-2);
 }
+/* 按钮直接放在画上，需要一层深色底。 */
+.page-header-actions :slotted(.btn-secondary) {
+  background: var(--overlay);
+}
 .page-header-actions {
   display: flex;
   flex-wrap: wrap;

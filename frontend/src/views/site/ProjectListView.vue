@@ -7,7 +7,7 @@
       <div v-else-if="loading && !loaded">
         <p class="visually-hidden" role="status">正在读取项目……</p>
         <div class="projects" aria-hidden="true">
-          <div v-for="n in 4" :key="n" class="project">
+          <div v-for="n in 4" :key="n" class="card project">
             <i class="skeleton project-cover"></i>
             <div class="project-text">
               <i class="skeleton" style="width: 46%; height: 24px"></i>
@@ -33,7 +33,7 @@
           v-for="(project, index) in projects"
           :key="project.id"
           v-reveal="index < 4 ? index : index % 2"
-          class="project zoom-parent"
+          class="card is-link project zoom-parent"
         >
           <div v-if="hasCovers" class="frame is-zoom project-cover">
             <img
@@ -174,7 +174,7 @@ watch(loading, (busy) => {
 .projects {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--sp-7) var(--sp-6);
+  gap: 20px;
   transition: opacity var(--dur-2) ease;
 }
 .projects.is-refreshing {
@@ -183,18 +183,18 @@ watch(loading, (busy) => {
 .project {
   position: relative;
   min-width: 0;
+  padding: var(--sp-3);
 }
 .project-cover {
   display: block;
   aspect-ratio: 16 / 10;
-  border-radius: var(--r-lg);
 }
 .project-text {
   display: flex;
   flex-direction: column;
   gap: var(--sp-2);
   min-width: 0;
-  margin-top: var(--sp-4);
+  padding: var(--sp-4) var(--sp-2) var(--sp-2);
 }
 .project h2 {
   font-size: var(--fs-lg);
@@ -255,7 +255,7 @@ watch(loading, (busy) => {
   }
   .projects:not(.is-text) > .project:first-child:nth-last-child(odd) .project-text {
     gap: var(--sp-3);
-    margin-top: 0;
+    padding: 0 var(--sp-4) 0 0;
   }
   .projects:not(.is-text) > .project:first-child:nth-last-child(odd) h2 {
     font-size: var(--fs-xl);
@@ -263,20 +263,15 @@ watch(loading, (busy) => {
 }
 .projects.is-text {
   grid-template-columns: minmax(0, 1fr);
-  gap: 0;
-  max-width: 760px;
+  max-width: 820px;
 }
 .is-text .project {
-  padding: var(--sp-5) 0;
-  border-top: 1px solid var(--line);
+  padding: var(--sp-5);
 }
 .is-text .project-text {
-  margin-top: 0;
+  padding: 0;
 }
 @media (max-width: 900px) {
-  .projects {
-    gap: var(--sp-6) var(--sp-5);
-  }
   .project-foot {
     row-gap: 0;
   }

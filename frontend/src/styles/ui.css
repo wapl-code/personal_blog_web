@@ -280,6 +280,22 @@ textarea.input {
   font-weight: 600;
 }
 
+/* 大段文字用的夜色纸，比玻璃卡片更实。 */
+.sheet {
+  padding: var(--sp-7);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface-reading);
+  box-shadow: var(--highlight);
+  -webkit-backdrop-filter: var(--reading-filter);
+  backdrop-filter: var(--reading-filter);
+}
+@media (max-width: 600px) {
+  .sheet {
+    padding: var(--sp-5) var(--sp-4);
+  }
+}
+
 /* ---------- 标签、筛选、状态、切换 ---------- */
 .tag {
   display: inline-flex;
@@ -355,7 +371,7 @@ a.tag:hover {
   padding: 3px;
   border: 1px solid var(--line);
   border-radius: var(--r-md);
-  background: var(--surface-1);
+  background: var(--overlay);
 }
 .segmented > button {
   min-height: calc(var(--control) - 8px);
@@ -431,7 +447,7 @@ a.tag:hover {
   border: 1px solid var(--line-strong);
   border-radius: var(--r-lg);
   outline: none;
-  background: var(--surface-1);
+  background: var(--surface-solid);
   box-shadow: var(--shadow-pop);
 }
 

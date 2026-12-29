@@ -1,6 +1,6 @@
 <template>
   <section class="page message-page">
-    <div v-reveal class="message" :class="{ 'has-badge': badge }">
+    <div v-reveal class="card message" :class="{ 'has-badge': badge }">
       <img v-if="badge" class="message-badge" :src="badge" alt="" width="140" height="140" />
       <div v-else class="frame message-picture">
         <img src="/cloud-600.webp" alt="" width="600" height="1050" decoding="async" />
@@ -48,15 +48,17 @@ const canGoBack = Boolean(window.history.state?.back)
 .message {
   display: grid;
   grid-template-columns: minmax(0, 320px) minmax(0, 380px);
-  gap: var(--sp-8);
+  gap: var(--sp-7);
   align-items: center;
   margin: auto;
+  padding: var(--sp-5) var(--sp-7) var(--sp-5) var(--sp-5);
 }
 .message-picture {
   aspect-ratio: 4 / 5;
-  border-radius: var(--r-lg);
+  border-radius: 12px;
 }
 .message.has-badge {
+  padding: var(--sp-6);
   grid-template-columns: auto minmax(0, 380px);
   gap: var(--sp-7);
 }
@@ -95,6 +97,7 @@ const canGoBack = Boolean(window.history.state?.back)
     grid-template-columns: minmax(0, 1fr);
     gap: var(--sp-5);
     width: min(100%, 420px);
+    padding: var(--sp-4) var(--sp-4) var(--sp-5);
   }
   .message-picture {
     aspect-ratio: 4 / 3;

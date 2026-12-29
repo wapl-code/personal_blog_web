@@ -1,6 +1,6 @@
 <template>
   <section ref="scroller" class="page">
-    <div class="page-inner is-narrow">
+    <div class="page-inner sheet about">
       <LoadError
         v-if="!site.loaded && site.error"
         :message="site.error"
@@ -108,6 +108,9 @@ onMounted(() => site.ensureLoaded())
 </script>
 
 <style scoped>
+.about {
+  max-width: 820px;
+}
 .about-head {
   display: flex;
   align-items: center;

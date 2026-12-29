@@ -43,8 +43,13 @@ const emit = defineEmits(['change'])
   margin-top: var(--sp-6);
   padding-top: var(--sp-5);
   border-top: 1px solid var(--line);
-  color: var(--text-3);
+  color: var(--text-1);
+  text-shadow: var(--sky-shadow);
   font-size: var(--fs-sm);
   font-variant-numeric: tabular-nums;
+}
+.list-pager .btn {
+  background: var(--overlay);
+  text-shadow: none;
 }
 </style>

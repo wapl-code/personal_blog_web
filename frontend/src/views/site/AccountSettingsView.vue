@@ -1,6 +1,6 @@
 <template>
   <section class="page">
-    <div class="page-inner is-narrow">
+    <div class="page-inner settings">
       <PageHeader title="设置" />
       <ProfileSection v-reveal />
       <PasswordSection v-reveal="1" />
@@ -23,3 +23,9 @@ onMounted(() => {
   if (route.hash === '#messages') document.getElementById('messages')?.scrollIntoView()
 })
 </script>
+
+<style scoped>
+.settings {
+  max-width: 820px;
+}
+</style>

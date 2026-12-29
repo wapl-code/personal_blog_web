@@ -3,7 +3,7 @@
     <div class="page-inner music-inner">
       <PageHeader class="music-title" title="音乐" />
 
-      <div v-reveal class="music-player">
+      <div v-reveal class="card music-player">
         <MusicPlayer variant="full" />
       </div>
 
@@ -33,7 +33,7 @@
       <section
         v-if="activeTab === 'lyrics'"
         id="music-lyrics"
-        class="music-panel lyrics-view"
+        class="card music-panel lyrics-view"
         role="tabpanel"
         aria-labelledby="lyrics-tab"
       >
@@ -78,7 +78,7 @@
       <section
         v-else
         id="music-playlist"
-        class="music-panel"
+        class="card music-panel"
         role="tabpanel"
         aria-labelledby="playlist-tab"
       >
@@ -235,14 +235,14 @@ watch(
 }
 /* 整页占满一屏：播放器停在左侧，只有右侧的歌词和歌单滚动。矮屏时封面跟着缩小。 */
 .music-inner {
-  --player: clamp(240px, calc(100dvh - 440px), 340px);
+  --player: clamp(272px, calc(100dvh - 430px), 380px);
   display: grid;
   grid-template-areas:
     'title tabs'
     'player panel';
   grid-template-columns: var(--player) minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
-  column-gap: var(--sp-8);
+  column-gap: 20px;
   height: 100%;
   min-height: 600px;
 }
@@ -251,6 +251,8 @@ watch(
 }
 .music-player {
   grid-area: player;
+  align-self: start;
+  padding: var(--sp-5);
 }
 .music-tabs {
   grid-area: tabs;
@@ -262,6 +264,8 @@ watch(
   grid-area: panel;
   min-width: 0;
   min-height: 0;
+  padding: var(--sp-4) var(--sp-5);
+  overflow: hidden;
 }
 .panel-state {
   color: var(--text-2);
@@ -341,7 +345,7 @@ watch(
   transition: background var(--dur-1) ease;
 }
 button.track-item:hover:not(:disabled) {
-  background: var(--surface-1);
+  background: rgba(255, 255, 255, 0.06);
 }
 .track-item:focus-visible {
   outline-offset: -2px;
@@ -437,8 +441,7 @@ button.track-item:hover:not(:disabled) {
 
 @media (max-width: 1200px) {
   .music-inner {
-    --player: clamp(240px, calc(100dvh - 440px), 300px);
-    column-gap: var(--sp-7);
+    --player: clamp(272px, calc(100dvh - 430px), 320px);
   }
 }
 @media (max-width: 900px) {
@@ -451,6 +454,10 @@ button.track-item:hover:not(:disabled) {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto auto auto minmax(0, 1fr);
   }
+  .music-player,
+  .music-panel {
+    padding: var(--sp-4);
+  }
   .music-title {
     margin-bottom: var(--sp-5);
   }
@@ -460,7 +467,7 @@ button.track-item:hover:not(:disabled) {
 }
 @media (max-width: 600px) {
   .music-page {
-    padding-bottom: 0;
+    padding-bottom: var(--page-x);
   }
   .music-title {
     margin-bottom: var(--sp-4);

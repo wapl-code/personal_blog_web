@@ -101,6 +101,8 @@
   --surface-reading: rgba(13, 19, 40, 0.76);
   --reading-filter: blur(28px) saturate(1.2);
   --overlay: rgba(12, 18, 38, 0.6);
+  /* 弹窗和提示条盖在内容上，必须不透明。 */
+  --surface-solid: #18213d;
   --line: rgba(255, 255, 255, 0.18);
   --line-strong: rgba(255, 255, 255, 0.28);
   --highlight: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 18px 44px rgba(6, 10, 26, 0.26);

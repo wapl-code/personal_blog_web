@@ -1,6 +1,6 @@
 <template>
   <section ref="scroller" class="page">
-    <div class="page-inner is-narrow">
+    <div class="page-inner guestbook">
       <PageHeader title="留言板" lead="留下想说的话，也可以在这里和站长交流。">
         <RouterLink to="/settings#messages" class="btn btn-secondary">我的留言</RouterLink>
         <RouterLink v-if="isAdmin" to="/admin/guestbook" class="btn btn-secondary">
@@ -8,7 +8,7 @@
         </RouterLink>
       </PageHeader>
 
-      <form class="entry compose" @submit.prevent="submitMessage">
+      <form class="card entry compose" @submit.prevent="submitMessage">
         <InitialAvatar :name="authorName" :src="authStore.user?.avatar_url || ''" />
         <label class="entry-head" for="guestbook-content">
           <strong>{{ authorName || '当前账号' }}</strong>
@@ -54,7 +54,7 @@
         :busy="loading"
         @retry="reload()"
       />
-      <div v-else-if="loading && !loaded">
+      <div v-else-if="loading && !loaded" class="card messages">
         <p class="visually-hidden" role="status">正在翻看留言……</p>
         <div v-for="n in 4" :key="n" class="entry" aria-hidden="true">
           <i class="skeleton entry-avatar-skeleton"></i>
@@ -74,7 +74,7 @@
 
       <div
         v-else-if="messages.length"
-        class="messages"
+        class="card messages"
         :class="{ 'is-refreshing': loading }"
         :aria-busy="loading"
       >
@@ -283,10 +283,13 @@ async function submitMessage() {
   text-underline-offset: 4px;
 }
 
+.guestbook {
+  max-width: 820px;
+}
 .compose {
-  padding-top: 0;
-  padding-bottom: var(--sp-6);
-  border-top: none;
+  margin-bottom: 20px;
+  padding: var(--sp-5);
+  border: 1px solid var(--line);
 }
 .compose .input {
   display: block;
@@ -318,6 +321,12 @@ async function submitMessage() {
   font-size: var(--fs-sm);
 }
 
+.messages {
+  padding: 0 var(--sp-5);
+}
+.messages > :nth-child(1 of .entry) {
+  border-top: none;
+}
 .messages {
   transition: opacity var(--dur-2) ease;
 }
@@ -361,8 +370,10 @@ async function submitMessage() {
     grid-column: 1 / -1;
   }
   .compose {
-    padding-top: 0;
-    padding-bottom: var(--sp-5);
+    padding: var(--sp-4);
+  }
+  .messages {
+    padding: 0 var(--sp-4);
   }
   .compose-foot {
     flex-wrap: wrap;
