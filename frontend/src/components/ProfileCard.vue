@@ -1,14 +1,5 @@
 <template>
-  <section class="hero" aria-label="站点介绍">
-    <img
-      class="hero-art"
-      src="/home-bg-together.jpg"
-      alt=""
-      width="1215"
-      height="648"
-      decoding="async"
-      fetchpriority="high"
-    />
+  <section class="hero card" aria-label="站点介绍">
     <div class="hero-body">
       <div class="hero-main">
         <InitialAvatar
@@ -117,65 +108,26 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .hero {
-  position: relative;
   display: flex;
-  align-items: flex-end;
-  min-height: 380px;
-  overflow: hidden;
-  border-radius: var(--r-lg);
-  background: var(--surface-1);
-  isolation: isolate;
-}
-.hero-art {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 50% 22%;
-}
-/* 只压暗文字所在的下半部分，天空保持原样。 */
-.hero::before {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  background: linear-gradient(
-    180deg,
-    rgba(10, 13, 19, 0) 30%,
-    rgba(10, 13, 19, 0.62) 68%,
-    rgba(10, 13, 19, 0.9) 100%
-  );
-  content: '';
-}
-.hero::after {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  border-radius: inherit;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.09);
-  content: '';
-  pointer-events: none;
+  padding: var(--sp-6);
 }
 .hero-body {
-  position: relative;
-  z-index: 2;
   display: flex;
   flex: 1;
-  align-items: flex-end;
+  flex-direction: column;
   justify-content: space-between;
   gap: var(--sp-5);
   min-width: 0;
-  padding: var(--sp-6);
 }
 .hero-main {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   gap: var(--sp-5);
   min-width: 0;
 }
 .hero-avatar {
-  --avatar-size: 84px;
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.22);
+  --avatar-size: 104px;
+  border: 3px solid rgba(255, 255, 255, 0.9);
 }
 .hero-text {
   min-width: 0;
@@ -186,9 +138,8 @@ onBeforeUnmount(() => {
   overflow-wrap: anywhere;
 }
 .hero-bio {
-  max-width: 34em;
   margin-top: var(--sp-2);
-  color: rgba(236, 238, 242, 0.86);
+  color: var(--text-2);
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
@@ -202,70 +153,69 @@ onBeforeUnmount(() => {
 }
 .hero-stats a {
   border-radius: 4px;
-  color: rgba(236, 238, 242, 0.74);
+  color: var(--text-2);
   font-size: 14px;
   text-decoration: none;
-  transition: color var(--dur-1) ease;
-}
-.hero-stats strong {
-  color: var(--text-1);
-  font-variant-numeric: tabular-nums;
 }
 .hero-stats a:hover {
-  color: var(--text-1);
+  color: #fff;
+}
+.hero-stats strong {
+  color: #fff;
+  font-size: var(--fs-md);
+  font-variant-numeric: tabular-nums;
 }
 .hero-side {
   display: flex;
-  flex: none;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--sp-4);
+  justify-content: space-between;
+  gap: var(--sp-3);
 }
 .hero-links {
   display: flex;
+  margin-left: -11px;
 }
 .hero-links .icon-btn {
-  color: rgba(236, 238, 242, 0.8);
-}
-@media (max-width: 1100px) {
-  .hero-body {
-    align-items: stretch;
-    flex-direction: column;
-  }
-  .hero-side {
-    justify-content: space-between;
-  }
+  color: var(--text-1);
 }
 @media (max-width: 600px) {
   .hero {
-    min-height: 420px;
-  }
-  .hero-art {
-    object-position: 46% 0;
-  }
-  .hero-body {
-    gap: var(--sp-4);
-    padding: var(--sp-4);
+    padding: var(--sp-5);
   }
   .hero-main {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: var(--sp-3);
+    gap: var(--sp-4);
   }
   .hero-avatar {
-    --avatar-size: 64px;
+    --avatar-size: 76px;
   }
-  .hero-side {
-    align-items: stretch;
-    flex-direction: column-reverse;
-    gap: var(--sp-2);
-  }
-  .hero-links {
-    margin-left: calc(-1 * var(--sp-3));
+  .hero-side .btn {
+    width: 100%;
+    order: -1;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .hero-stats a {
-    transition: none;
-  }
+/* 敞开式：资料直接放在夜空画上，不加卡片。 */
+:global(:root[data-glass='clear'] .hero.card) {
+  min-height: 420px;
+  padding: var(--sp-5) var(--sp-3);
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  text-shadow: 0 1px 14px rgba(6, 10, 26, 0.75), 0 0 3px rgba(6, 10, 26, 0.5);
+}
+:global(:root[data-glass='clear'] .hero.card .btn) {
+  text-shadow: none;
+}
+:global(:root[data-glass='clear'] .hero.card .hero-side) {
+  align-items: flex-start;
+  flex-direction: column-reverse;
+}
+:global(:root[data-glass='clear'] .hero.card .hero-side .btn) {
+  width: auto;
+}
+:global(:root[data-glass='clear'] .hero.card .hero-main) {
+  align-items: flex-start;
 }
 </style>

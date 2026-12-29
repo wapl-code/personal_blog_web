@@ -582,4 +582,103 @@ async function handleLogout() {
     transition: none;
   }
 }
+/* ---------- 小样 B：云朵插画侧栏 ---------- */
+.sidebar-wrap {
+  width: 256px;
+  margin: 16px 0 16px 16px;
+}
+.sidebar {
+  --text-1: #14263f;
+  --text-2: #1d3554;
+  --text-3: #3d5674;
+  --line: rgba(20, 38, 63, 0.12);
+  --surface-1: rgba(255, 255, 255, 0.5);
+  --surface-3: #1e3a5f;
+  height: calc(100vh - 32px);
+  height: calc(100dvh - 32px);
+  padding: 20px 14px 12px;
+  border: none;
+  border-radius: 24px;
+  background: url('/cloud-600.webp') 50% 42% / cover no-repeat;
+  box-shadow: 0 18px 44px rgba(6, 10, 26, 0.3);
+}
+/* 左侧一层薄雾托住文字，右侧的插画保持完整。 */
+.sidebar::before {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.36) 44%, transparent 72%);
+  content: '';
+  pointer-events: none;
+}
+.sidebar > * {
+  position: relative;
+}
+.nav-item {
+  height: 42px;
+  font-size: 15px;
+  text-shadow: 0 0 8px rgba(255, 255, 255, 0.95), 0 0 3px rgba(255, 255, 255, 0.8);
+}
+.nav-item.starts-group {
+  margin-top: 0;
+}
+.nav-item:hover {
+  background: rgba(255, 255, 255, 0.36);
+}
+.nav-item.active {
+  background: rgba(255, 255, 255, 0.72);
+  font-weight: 600;
+}
+.nav-item.active .app-icon {
+  color: #b4541a;
+}
+.now-playing {
+  border-color: rgba(255, 255, 255, 0.6);
+  background: rgba(255, 255, 255, 0.55);
+}
+.sidebar-foot {
+  padding: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.55);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+.sidebar .icon-btn:hover:not(:disabled) {
+  background: rgba(20, 38, 63, 0.08);
+}
+.account-link:hover {
+  background: rgba(20, 38, 63, 0.06);
+}
+.account-link :deep(.initial-avatar) {
+  color: #fff;
+}
+.motion-track {
+  background: rgba(20, 38, 63, 0.3);
+}
+.motion-switch[aria-checked='true'] .motion-track {
+  background: #b4541a;
+}
+.collapsed {
+  width: 76px;
+}
+@media (max-height: 760px) {
+  .nav-item {
+    height: 36px;
+  }
+}
+@media (max-width: 900px) {
+  .sidebar-wrap {
+    width: min(288px, 84vw);
+    margin: 0;
+  }
+  .sidebar {
+    height: 100vh;
+    height: 100dvh;
+    border-radius: 0 24px 24px 0;
+  }
+  .nav-item {
+    height: 44px;
+  }
+}
 </style>

@@ -71,8 +71,6 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: space-between;
   gap: var(--sp-2) var(--sp-5);
-  padding-top: var(--sp-5);
-  border-top: 1px solid var(--line);
   color: var(--text-3);
   font-size: var(--fs-sm);
   font-variant-numeric: tabular-nums;

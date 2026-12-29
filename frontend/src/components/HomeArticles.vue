@@ -15,11 +15,13 @@
         />
         <span v-else class="frame-fallback" aria-hidden="true">{{ initial(lead.title) }}</span>
       </span>
+      <span class="lead-text">
       <h3 class="clamp-2">{{ lead.title }}</h3>
       <p v-if="lead.summary" class="lead-summary clamp-2">{{ lead.summary }}</p>
       <span class="meta">
         <time :datetime="lead.published_at">{{ formatDate(lead.published_at) }}</time>
         <span v-if="lead.reading_minutes">{{ lead.reading_minutes }} 分钟</span>
+      </span>
       </span>
     </RouterLink>
 
@@ -79,18 +81,20 @@ function flyCover(event) {
 
 <style scoped>
 .lead {
-  display: block;
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: var(--sp-5);
+  align-items: center;
   border-radius: var(--r-lg);
   color: inherit;
   text-decoration: none;
 }
 .lead-cover {
   display: block;
-  aspect-ratio: 2 / 1;
-  border-radius: var(--r-lg);
+  aspect-ratio: 16 / 10;
+  border-radius: 14px;
 }
 .lead h3 {
-  margin-top: var(--sp-4);
   font-size: var(--fs-lg);
 }
 .lead-summary {
@@ -110,7 +114,7 @@ function flyCover(event) {
   align-items: center;
   justify-content: space-between;
   gap: var(--sp-4);
-  min-height: 88px;
+  min-height: 80px;
   padding: var(--sp-3) 0;
   border-top: 1px solid var(--line);
   color: inherit;
@@ -133,8 +137,14 @@ function flyCover(event) {
 }
 .row-cover {
   flex: none;
-  width: 96px;
-  height: 64px;
+  width: 84px;
+  height: 56px;
+}
+@media (max-width: 600px) {
+  .lead {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--sp-3);
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .row strong {

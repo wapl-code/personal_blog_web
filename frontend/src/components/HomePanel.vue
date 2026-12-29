@@ -1,18 +1,30 @@
 <template>
   <div class="page">
     <div class="page-inner home">
-      <ProfileCard
-        v-reveal="0"
-        :avatar="site.settings.avatar_url"
-        :display-name="displayName"
-        :bio="site.settings.bio"
-        :social-links="site.settings.social_links"
-        :stats="stats"
-        :action="action"
-      />
+      <div class="home-row is-top" :class="{ single: !canUseMembers }">
+        <ProfileCard
+          v-reveal="0"
+          :avatar="site.settings.avatar_url"
+          :display-name="displayName"
+          :bio="site.settings.bio"
+          :social-links="site.settings.social_links"
+          :stats="stats"
+          :action="action"
+        />
+        <MusicPlayer v-if="canUseMembers" v-reveal="1" class="card home-player" />
+      </div>
 
-      <div class="home-main" :class="{ single: !canReadPosts || !canUseMembers }">
-        <section v-if="canReadPosts" v-reveal="1" aria-labelledby="home-posts-title">
+      <div class="home-row is-main" :class="{ single: !canReadPosts || !canUseMembers }">
+        <HomeGallery
+          v-if="canUseMembers"
+          v-reveal="2"
+          class="home-gallery"
+          :slides="gallerySlides"
+          :loading="slides.loading"
+          :error="slides.error"
+          @retry="slides.load()"
+        />
+        <section v-if="canReadPosts" v-reveal="3" class="card home-block" aria-labelledby="home-posts-title">
           <header class="section-head">
             <h2 id="home-posts-title">最新文章</h2>
             <RouterLink class="text-link" :to="{ name: 'posts' }">
@@ -33,25 +45,12 @@
             heading="h3"
             title="还没有发布文章"
             text="写下第一篇之后，会出现在这里。"
-          >
-            <RouterLink v-if="auth.isAdmin" class="btn btn-secondary" to="/admin/posts">去写文章</RouterLink>
-          </EmptyState>
+          />
           <div v-else role="status">
             <span class="visually-hidden">正在读取文章……</span>
-            <i class="skeleton lead-skeleton"></i>
-            <i v-for="n in 3" :key="n" class="skeleton row-skeleton"></i>
+            <i v-for="n in 4" :key="n" class="skeleton row-skeleton"></i>
           </div>
         </section>
-
-        <aside v-if="canUseMembers" v-reveal="2" class="home-aside" aria-label="音乐与图片">
-          <MusicPlayer class="card home-player" />
-          <HomeGallery
-            :slides="gallerySlides"
-            :loading="slides.loading"
-            :error="slides.error"
-            @retry="slides.load()"
-          />
-        </aside>
       </div>
 
       <template v-if="canReadProjects">
@@ -64,11 +63,12 @@
         <HomeProjects
           v-else-if="projects.data?.items.length"
           v-reveal
+          class="card home-block"
           :projects="projects.data.items"
         />
       </template>
 
-      <HomeStatusBar />
+      <HomeStatusBar class="card home-status" />
     </div>
   </div>
 </template>
@@ -93,8 +93,8 @@ import { useAuthStore } from '../stores/auth.js'
 import { useSiteStore } from '../stores/site.js'
 import { mediaUrl } from '../utils/media.js'
 
-// 一篇头条加四篇列表，更早的内容去文章列表看。
-const ARTICLE_COUNT = 5
+// 一篇头条加三篇列表，更早的内容去文章列表看。
+const ARTICLE_COUNT = 4
 const PROJECT_COUNT = 3
 
 const auth = useAuthStore()
@@ -197,68 +197,73 @@ loadWhenOpen(canUseMembers, slides, photoWall)
 </script>
 
 <style scoped>
+.page {
+  --page-x: 32px;
+  --page-y: 16px;
+  padding-bottom: 16px;
+}
 .home {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-7);
+  gap: 20px;
+  max-width: 1200px;
 }
-.home-main {
+.home-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
-  gap: var(--sp-7);
-  align-items: start;
+  gap: 20px;
 }
-.home-main.single {
+.is-top {
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+}
+.is-main {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+}
+.home-row.single {
   grid-template-columns: minmax(0, 1fr);
 }
-.home-aside {
-  position: sticky;
-  top: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-5);
-  min-width: 0;
-}
-.home-player {
+.home-player,
+.home-block {
   padding: var(--sp-5);
 }
-.lead-skeleton {
-  aspect-ratio: 2 / 1;
-  margin-bottom: var(--sp-5);
-  border-radius: var(--r-lg);
+.home-gallery {
+  height: 100%;
+  min-height: 420px;
+  aspect-ratio: auto;
+}
+.home-status {
+  padding: var(--sp-4) var(--sp-5);
 }
 .row-skeleton {
-  height: 64px;
-  margin-top: var(--sp-4);
+  height: 72px;
+  margin-top: var(--sp-3);
   border-radius: var(--r-md);
 }
-@media (max-width: 1100px) {
-  .home-main {
-    grid-template-columns: minmax(0, 1fr) 280px;
-    gap: var(--sp-6);
+@media (max-width: 1150px) {
+  .is-top,
+  .is-main {
+    grid-template-columns: minmax(0, 1fr);
   }
-  .home-player {
+  .home-gallery {
+    height: auto;
+    min-height: 0;
+    aspect-ratio: 16 / 9;
+  }
+}
+@media (max-width: 600px) {
+  .page {
+    --page-x: 14px;
+    --page-y: 14px;
+  }
+  .home,
+  .home-row {
+    gap: 14px;
+  }
+  .home-player,
+  .home-block {
     padding: var(--sp-4);
   }
 }
-@media (max-width: 1000px) {
-  .home-main {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .home-aside {
-    position: static;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
-  }
-}
-@media (max-width: 700px) {
-  .home,
-  .home-main {
-    gap: var(--sp-6);
-  }
-  .home-aside {
-    grid-template-columns: minmax(0, 1fr);
-  }
+:global(:root[data-glass='clear'] .home-player) {
+  align-self: end;
 }
 </style>

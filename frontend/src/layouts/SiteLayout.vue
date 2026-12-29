@@ -93,21 +93,12 @@ watch(
   height: 100dvh;
   overflow: hidden;
 }
-/* 静态星点，只在画布顶部，越往下越淡。 */
 .site-sky {
   position: absolute;
-  inset: 0 0 auto;
-  height: 420px;
+  inset: 0;
   background:
-    radial-gradient(1px 1px at 12% 22%, rgba(255, 255, 255, 0.5), transparent),
-    radial-gradient(1px 1px at 27% 58%, rgba(255, 255, 255, 0.28), transparent),
-    radial-gradient(1.4px 1.4px at 41% 14%, rgba(255, 255, 255, 0.42), transparent),
-    radial-gradient(1px 1px at 58% 40%, rgba(255, 255, 255, 0.3), transparent),
-    radial-gradient(1px 1px at 66% 9%, rgba(255, 255, 255, 0.5), transparent),
-    radial-gradient(1.4px 1.4px at 79% 30%, rgba(255, 255, 255, 0.34), transparent),
-    radial-gradient(1px 1px at 91% 16%, rgba(255, 255, 255, 0.46), transparent),
-    linear-gradient(180deg, #0f1520, transparent);
-  mask-image: linear-gradient(#000 30%, transparent);
+    linear-gradient(180deg, rgba(10, 16, 36, 0.1), rgba(10, 16, 36, 0.34)),
+    url('/home-bg-together.jpg') center / cover no-repeat;
   pointer-events: none;
 }
 .site-frame {
@@ -138,7 +129,9 @@ watch(
     height: 56px;
     padding: 0 var(--sp-4) 0 var(--sp-2);
     border-bottom: 1px solid var(--line);
-    background: var(--canvas);
+    background: rgba(12, 18, 36, 0.62);
+    -webkit-backdrop-filter: blur(18px);
+    backdrop-filter: blur(18px);
   }
   .mobile-title {
     min-width: 0;

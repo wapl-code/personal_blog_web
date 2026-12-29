@@ -230,6 +230,8 @@ textarea.input {
   border-radius: var(--r-lg);
   background: var(--surface-1);
   box-shadow: var(--highlight);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
 }
 .card.is-link {
   color: inherit;
