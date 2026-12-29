@@ -91,20 +91,22 @@
           <button
             type="button"
             class="btn btn-primary"
-            :disabled="uploading"
+            :disabled="uploads.uploading"
             @click="triggerUpload"
           >
             <AppIcon name="upload" :size="16" />
-            {{ uploading ? '上传中…' : '上传图片' }}
+            {{ uploads.uploading ? '上传中…' : '上传图片' }}
           </button>
         </header>
         <p class="field-hint section-hint">支持 JPG、PNG、WebP、GIF，单张不超过 8MB。</p>
 
         <UploadStatus
           class="upload-status"
-          :message="uploadMessage"
-          :failures="uploadFailures"
-          :uploading="uploading"
+          :message="uploads.message"
+          :failures="uploads.failures"
+          :can-retry="uploads.canRetry"
+          :uploading="uploads.uploading"
+          @retry="retryUpload"
         />
 
         <LoadError
@@ -177,20 +179,20 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import {
   addHomeSlide,
   deleteMedia,
   listAdminHomeSlides,
   listMedia,
   removeHomeSlide,
-  reorderHomeSlides,
-  uploadMedia
+  reorderHomeSlides
 } from '../../api/media.js'
 import ListPager from '../../components/ListPager.vue'
 import LoadError from '../../components/LoadError.vue'
 import AppIcon from '../../components/ui/AppIcon.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
+import { useMediaUpload } from '../../composables/useMediaUpload.js'
 import { formatDate } from '../../utils/date.js'
 import { formatBytes } from '../../utils/format.js'
 import { mediaUrl } from '../../utils/media.js'
@@ -210,9 +212,7 @@ const slidesBusy = ref(false)
 // 单次操作失败时两个列表仍然有效，提示和加载错误分开显示。
 const actionError = ref('')
 const deletingId = ref(null)
-const uploading = ref(false)
-const uploadMessage = ref('')
-const uploadFailures = ref([])
+const uploads = reactive(useMediaUpload())
 const fileInput = ref(null)
 
 const slideMediaIds = computed(
@@ -259,40 +259,20 @@ function triggerUpload() {
   fileInput.value?.click()
 }
 
+async function finishUpload(uploaded) {
+  if (!uploaded.length) return
+  mediaPage.value = 1
+  await loadMedia()
+}
+
 async function handleFiles(event) {
   const files = Array.from(event.target.files || [])
   event.target.value = ''
-  if (!files.length) return
-  uploading.value = true
-  uploadFailures.value = []
-  uploadMessage.value = ''
-  let completed = 0
-  try {
-    for (const file of files) {
-      uploadMessage.value = `正在上传第 ${completed + 1} / ${files.length} 张……`
-      await uploadMedia(file)
-      completed += 1
-    }
-    uploadMessage.value = `已上传 ${completed} 张图片`
-    mediaPage.value = 1
-    await loadMedia()
-  } catch (exception) {
-    uploadMessage.value = completed ? `已上传 ${completed} 张图片` : ''
-    if (exception?.status !== 401) {
-      uploadFailures.value = files.slice(completed).map((file, index) => ({
-        name: file.name,
-        reason: index
-          ? '前面的图片失败后没有继续上传'
-          : exception?.message || '图片上传失败，请稍后再试'
-      }))
-    }
-    if (completed) {
-      mediaPage.value = 1
-      await loadMedia()
-    }
-  } finally {
-    uploading.value = false
-  }
+  await finishUpload(await uploads.upload(files))
+}
+
+async function retryUpload() {
+  await finishUpload(await uploads.retry())
 }
 
 function goToPage(nextPage) {
@@ -345,6 +325,7 @@ async function moveSlide(index, direction) {
     slides.value = (await reorderHomeSlides(ordered.map((slide) => slide.id))).items
   } catch (exception) {
     if (exception?.status !== 401) {
+      if (exception?.code === 'HOME_SLIDES_CHANGED') await loadSlides()
       actionError.value = exception?.message || '轮播图排序失败，请稍后再试'
     }
   } finally {

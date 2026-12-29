@@ -17,6 +17,9 @@
         >
           <AppIcon :name="item.icon" />
           {{ item.label }}
+          <span v-if="item.to === '/admin/guestbook' && pending.guestbook" class="admin-nav-count">
+            {{ pending.guestbook }}<span class="visually-hidden"> 条待审核</span>
+          </span>
         </RouterLink>
       </nav>
 
@@ -48,6 +51,15 @@
         <RouterView />
       </main>
     </div>
+
+    <div class="admin-toast" role="status">
+      <div v-if="adminNotice" class="notice">
+        <span>{{ adminNotice.message }}</span>
+        <button type="button" class="icon-btn" aria-label="关闭提示" @click="dismissNotice">
+          <AppIcon name="close" :size="16" />
+        </button>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -57,11 +69,14 @@ import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '../components/ui/AppIcon.vue'
 import InitialAvatar from '../components/ui/InitialAvatar.vue'
 import { useAuthStore } from '../stores/auth.js'
+import { usePendingStore } from '../stores/pending.js'
+import { adminNotice, dismissNotice } from '../views/admin/notice.js'
 import '../styles/admin.css'
 
 const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
+const pending = usePendingStore()
 const loggingOut = ref(false)
 const nav = ref(null)
 const accountName = computed(() => authStore.user?.display_name || '管理员')
@@ -86,7 +101,10 @@ function isActive(item) {
 function showActiveItem() {
   nav.value?.querySelector('.active')?.scrollIntoView({ block: 'nearest', inline: 'center' })
 }
-onMounted(showActiveItem)
+onMounted(() => {
+  showActiveItem()
+  void pending.refresh()
+})
 watch(() => route.path, showActiveItem, { flush: 'post' })
 
 async function handleLogout() {
@@ -169,6 +187,34 @@ async function handleLogout() {
 }
 .admin-nav-item:focus-visible {
   outline-offset: -2px;
+}
+.admin-nav-count {
+  margin-left: auto;
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: var(--r-full);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: 20px;
+  text-align: center;
+}
+.admin-toast {
+  position: fixed;
+  right: var(--sp-5);
+  bottom: var(--sp-5);
+  z-index: 100;
+  max-width: calc(100vw - 2 * var(--sp-5));
+}
+.admin-toast .notice {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-1) var(--sp-1) var(--sp-1) var(--sp-4);
+  background: var(--surface-solid);
+  box-shadow: var(--shadow-pop);
+  color: var(--text-1);
 }
 .admin-account {
   display: flex;

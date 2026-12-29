@@ -22,11 +22,11 @@
           <button
             type="button"
             class="btn btn-secondary"
-            :disabled="uploading"
+            :disabled="uploads.uploading"
             @click="triggerUpload"
           >
             <AppIcon name="upload" :size="16" />
-            {{ uploading ? '上传中…' : '上传图片' }}
+            {{ uploads.uploading ? '上传中…' : '上传图片' }}
           </button>
           <button type="button" class="icon-btn" aria-label="关闭图库" @click="close">
             <AppIcon name="close" />
@@ -35,9 +35,11 @@
 
         <UploadStatus
           class="picker-status"
-          :message="uploadMessage"
-          :failures="uploadFailures"
-          :uploading="uploading"
+          :message="uploads.message"
+          :failures="uploads.failures"
+          :can-retry="uploads.canRetry"
+          :uploading="uploads.uploading"
+          @retry="retryUpload"
         />
         <LoadError
           v-if="error"
@@ -99,9 +101,10 @@
 </template>
 
 <script setup>
-import { ref, watch } from 'vue'
-import { listMedia, uploadMedia } from '../api/media.js'
+import { reactive, ref, watch } from 'vue'
+import { listMedia } from '../api/media.js'
 import { useDialogFocus } from '../composables/useDialogFocus.js'
+import { useMediaUpload } from '../composables/useMediaUpload.js'
 import { mediaUrl } from '../utils/media.js'
 import UploadStatus from '../views/admin/UploadStatus.vue'
 import LoadError from './LoadError.vue'
@@ -123,9 +126,7 @@ const page = ref(1)
 const loading = ref(false)
 const loadingMore = ref(false)
 const error = ref('')
-const uploading = ref(false)
-const uploadMessage = ref('')
-const uploadFailures = ref([])
+const uploads = reactive(useMediaUpload())
 const fileInput = ref(null)
 const panel = ref(null)
 
@@ -174,8 +175,7 @@ function resetAndLoad() {
   total.value = 0
   page.value = 1
   error.value = ''
-  uploadFailures.value = []
-  uploadMessage.value = ''
+  uploads.reset()
   loadPage(1, false)
 }
 
@@ -195,33 +195,11 @@ function triggerUpload() {
 async function handleFiles(event) {
   const files = Array.from(event.target.files || [])
   event.target.value = ''
-  if (!files.length) return
-  uploading.value = true
-  uploadFailures.value = []
-  uploadMessage.value = ''
-  let completed = 0
-  try {
-    for (const file of files) {
-      uploadMessage.value = `正在上传第 ${completed + 1} / ${files.length} 张……`
-      await uploadMedia(file)
-      completed += 1
-    }
-    uploadMessage.value = `已上传 ${completed} 张图片`
-    await loadPage(1, false)
-  } catch (exception) {
-    uploadMessage.value = completed ? `已上传 ${completed} 张图片` : ''
-    if (exception?.status !== 401) {
-      uploadFailures.value = files.slice(completed).map((file, index) => ({
-        name: file.name,
-        reason: index
-          ? '前面的图片失败后没有继续上传'
-          : exception?.message || '图片上传失败，请稍后再试'
-      }))
-    }
-    if (completed) await loadPage(1, false)
-  } finally {
-    uploading.value = false
-  }
+  if ((await uploads.upload(files)).length) await loadPage(1, false)
+}
+
+async function retryUpload() {
+  if ((await uploads.retry()).length) await loadPage(1, false)
 }
 
 watch(

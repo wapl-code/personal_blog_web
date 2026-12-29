@@ -155,9 +155,11 @@ import ListPager from '../../components/ListPager.vue'
 import LoadError from '../../components/LoadError.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import InitialAvatar from '../../components/ui/InitialAvatar.vue'
+import { usePendingStore } from '../../stores/pending.js'
 import { formatDateTime } from '../../utils/date.js'
 import ActionError from './ActionError.vue'
 
+const pendingStore = usePendingStore()
 const pageSize = 10
 const statusOptions = [
   { label: '全部', value: '' },
@@ -204,6 +206,7 @@ async function loadMessages() {
 }
 
 async function refreshAfterMutation() {
+  void pendingStore.refresh()
   await loadMessages()
   if (page.value > totalPages.value) {
     page.value = totalPages.value
@@ -228,17 +231,24 @@ function goToPage(nextPage) {
   loadMessages()
 }
 
+// 作者在审核期间改了留言时，重新读取列表，让管理员看到新内容再处理。
+async function showFailure(exception, fallback) {
+  if (exception?.code === 'GUESTBOOK_CHANGED') await loadMessages()
+  formError.value = exception?.message || fallback
+}
+
 async function toggleStatus(message) {
   busyId.value = message.id
   formError.value = ''
   try {
     await updateGuestbookMessage(message.id, {
-      status: message.status === 'pending' ? 'approved' : 'pending'
+      status: message.status === 'pending' ? 'approved' : 'pending',
+      expected_updated_at: message.updated_at
     })
     await refreshAfterMutation()
   } catch (exception) {
     if (exception?.status !== 401) {
-      formError.value = exception?.message || '审核状态更新失败，请稍后再试'
+      await showFailure(exception, '审核状态更新失败，请稍后再试')
     }
   } finally {
     busyId.value = null
@@ -272,13 +282,16 @@ async function saveReply(message) {
   busyId.value = message.id
   formError.value = ''
   try {
-    await updateGuestbookMessage(message.id, { reply: normalized })
+    await updateGuestbookMessage(message.id, {
+      reply: normalized,
+      expected_updated_at: message.updated_at
+    })
     replyEditingId.value = null
     replyDraft.value = ''
     await refreshAfterMutation()
   } catch (exception) {
     if (exception?.status !== 401) {
-      formError.value = exception?.message || '回复保存失败，请稍后再试'
+      await showFailure(exception, '回复保存失败，请稍后再试')
     }
   } finally {
     busyId.value = null

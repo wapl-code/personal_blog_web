@@ -83,6 +83,7 @@ import AppIcon from '../../components/ui/AppIcon.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import { formatDate } from '../../utils/date.js'
 import ActionError from './ActionError.vue'
+import { confirmDelete } from './helpers.js'
 
 const pageSize = 10
 const projects = ref([])
@@ -123,7 +124,7 @@ function goToPage(nextPage) {
 }
 
 async function removeProject(project) {
-  if (!window.confirm(`确定删除《${project.title}》吗？`)) return
+  if (!confirmDelete(`《${project.title}》`, project.status === 'published' ? `/projects/${project.slug}` : '')) return
   deletingId.value = project.id
   actionError.value = ''
   try {

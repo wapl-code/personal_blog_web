@@ -1,6 +1,3 @@
-import { ref } from 'vue'
-import { errorMessage } from '../../api/http.js'
-
 const pad = (value) => String(value).padStart(2, '0')
 
 /** 转成 datetime-local 输入框使用的本地时间，精确到秒。 */
@@ -26,6 +23,12 @@ export function changedDateTime(input, original) {
   return date.toISOString()
 }
 
+/** 把“Vue, Python”这样的输入拆成去重后的列表，中英文逗号都可以。 */
+export function parseList(value) {
+  const names = value.split(/[,，]/).map((name) => name.trim())
+  return [...new Set(names.filter(Boolean))]
+}
+
 export function clockTime(value) {
   const date = new Date(value)
   return Number.isNaN(date.getTime())
@@ -42,36 +45,4 @@ export function confirmDelete(name, publicPath = '') {
     )
   }
   return window.confirm(lines.join('\n\n'))
-}
-
-/**
- * 列表中单条内容的操作：记录正在处理的条目，失败时只显示提示，不影响列表。
- * run 返回操作是否成功。
- */
-export function useRowAction() {
-  const busyId = ref(null)
-  const busyAction = ref('')
-  const actionError = ref('')
-
-  async function run(id, name, action, fallback) {
-    if (busyId.value !== null) return false
-    busyId.value = id
-    busyAction.value = name
-    actionError.value = ''
-    try {
-      await action()
-      return true
-    } catch (exception) {
-      actionError.value = errorMessage(exception, fallback)
-      return false
-    } finally {
-      busyId.value = null
-      busyAction.value = ''
-    }
-  }
-
-  const isBusy = (id, name) =>
-    busyId.value === id && (!name || busyAction.value === name)
-
-  return { busyId, actionError, run, isBusy }
 }

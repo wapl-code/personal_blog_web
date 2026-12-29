@@ -223,9 +223,12 @@ async function persist(mediaIds) {
   saving.value = true
   saveError.value = ''
   try {
-    selected.value = (await savePhotoWall(mediaIds)).items
+    const seen = selected.value.map((item) => item.media_id)
+    selected.value = (await savePhotoWall(mediaIds, seen)).items
   } catch (exception) {
     if (exception?.status !== 401) {
+      // 409 表示别处改过：先读取最新的列表，再提示重新操作。
+      if (exception?.status === 409) await loadSelected()
       saveError.value = exception?.message || '照片墙保存失败，请稍后再试'
     }
   } finally {
