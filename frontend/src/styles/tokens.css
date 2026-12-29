@@ -2,24 +2,33 @@
 :root {
   color-scheme: dark;
 
-  --canvas: #0a0d13;
-  --surface-1: #10141c;
-  --surface-2: #161b25;
-  --surface-3: #1f2531;
+  --canvas: #0c1224;
+  /* 全屏夜空画上的材质：玻璃只压暗并模糊背景，不叠白，所以不会发灰发粉；文字一律纸白。 */
+  --surface-1: rgba(255, 255, 255, 0.07);
+  --surface-2: rgba(255, 255, 255, 0.09);
+  --surface-3: rgba(255, 255, 255, 0.16);
+  --glass-filter: blur(16px) brightness(0.6) saturate(1.3);
+  /* 长文阅读用：更实的夜色，背景只留一点色彩。 */
+  --surface-reading: rgba(13, 19, 40, 0.76);
+  --reading-filter: blur(28px) saturate(1.2);
+  /* 弹窗和提示条盖在内容上，必须不透明。 */
+  --surface-solid: #18213d;
+  /* 直接写在画上的文字用它保证清楚。 */
+  --sky-shadow: 0 1px 14px rgba(6, 10, 26, 0.75), 0 0 3px rgba(6, 10, 26, 0.5);
   /* 浮在图片上的控件底色。 */
-  --overlay: rgba(10, 13, 19, 0.72);
+  --overlay: rgba(12, 18, 38, 0.6);
   --scrim: rgba(5, 7, 11, 0.72);
 
-  --line: rgba(255, 255, 255, 0.08);
-  --line-strong: rgba(255, 255, 255, 0.15);
-  --highlight: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --line: rgba(255, 255, 255, 0.18);
+  --line-strong: rgba(255, 255, 255, 0.28);
+  --highlight: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 18px 44px rgba(6, 10, 26, 0.26);
 
-  --text-1: #eceef2;
-  --text-2: #aab1be;
-  --text-3: #8891a1;
+  --text-1: #f5f7fc;
+  --text-2: rgba(238, 242, 252, 0.86);
+  --text-3: rgba(232, 238, 252, 0.74);
   --text-invert: #0f131a;
 
-  --accent: #ecb27a;
+  --accent: #ffc58f;
   --accent-soft: rgba(236, 178, 122, 0.14);
   --danger: #f0938a;
   --danger-soft: rgba(240, 147, 138, 0.12);
@@ -55,7 +64,7 @@
 
   --r-sm: 6px;
   --r-md: 10px;
-  --r-lg: 14px;
+  --r-lg: 20px;
   --r-full: 999px;
 
   --shadow-pop: 0 16px 48px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.3);
@@ -88,29 +97,4 @@
     --page-x: 16px;
     --page-y: 20px;
   }
-}
-
-/* 全屏夜空画上的材质：玻璃只压暗并模糊背景，不叠白，所以不会发灰发粉；文字一律纸白。 */
-:root {
-  --canvas: #0c1224;
-  --surface-1: rgba(255, 255, 255, 0.07);
-  --surface-2: rgba(255, 255, 255, 0.09);
-  --surface-3: rgba(255, 255, 255, 0.16);
-  --glass-filter: blur(16px) brightness(0.6) saturate(1.3);
-  /* 长文阅读用：更实的夜色，背景只留一点色彩。 */
-  --surface-reading: rgba(13, 19, 40, 0.76);
-  --reading-filter: blur(28px) saturate(1.2);
-  --overlay: rgba(12, 18, 38, 0.6);
-  /* 弹窗和提示条盖在内容上，必须不透明。 */
-  --surface-solid: #18213d;
-  --line: rgba(255, 255, 255, 0.18);
-  --line-strong: rgba(255, 255, 255, 0.28);
-  --highlight: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 18px 44px rgba(6, 10, 26, 0.26);
-  --text-1: #f5f7fc;
-  --text-2: rgba(238, 242, 252, 0.86);
-  --text-3: rgba(232, 238, 252, 0.74);
-  --accent: #ffc58f;
-  --r-lg: 20px;
-  /* 直接写在画上的文字用它保证清楚。 */
-  --sky-shadow: 0 1px 14px rgba(6, 10, 26, 0.75), 0 0 3px rgba(6, 10, 26, 0.5);
 }
