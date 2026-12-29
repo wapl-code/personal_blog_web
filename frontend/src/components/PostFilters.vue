@@ -160,7 +160,7 @@ onBeforeUnmount(() => clearTimeout(timer))
   color: var(--text-1);
 }
 .post-tags .chip[aria-pressed='true'] {
-  background: var(--surface-3);
+  background: rgba(255, 255, 255, 0.1);
   color: var(--accent);
 }
 .post-filters {
