@@ -15,28 +15,33 @@
         @pointerdown="startSwipe"
         @pointerup="endSwipe"
       >
-        <!-- 用当前照片的小图做环境光，换图时交叉淡入。 -->
-        <div class="viewer-ambient" aria-hidden="true">
-          <Transition name="ambient">
-            <img :key="photo.id" :src="mediaUrl(photo.url, 160)" alt="" />
-          </Transition>
+        <div class="viewer-bar" @click.self="close">
+          <span class="viewer-count" aria-live="polite">{{ index + 1 }} / {{ photos.length }}</span>
+          <a
+            class="icon-btn is-overlay"
+            :href="photo.url"
+            target="_blank"
+            rel="noopener"
+            aria-label="查看原图"
+            title="查看原图"
+          >
+            <AppIcon name="external" :size="20" />
+          </a>
+          <button
+            type="button"
+            class="icon-btn is-overlay"
+            aria-label="关闭大图"
+            title="关闭"
+            @click="close"
+          >
+            <AppIcon name="close" :size="20" />
+          </button>
         </div>
-
-        <button
-          type="button"
-          class="viewer-round viewer-close"
-          aria-label="关闭大图"
-          @click="close"
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M6 6l12 12M18 6L6 18" />
-          </svg>
-        </button>
 
         <figure class="viewer-figure" @click.self="close">
           <div v-if="state === 'error'" class="viewer-state" role="alert">
             <span>这张照片加载失败。</span>
-            <button type="button" class="viewer-button" @click="retry">重试</button>
+            <button type="button" class="btn btn-secondary" @click="retry">重试</button>
           </div>
           <template v-else>
             <p v-if="state === 'loading'" class="viewer-state is-loading" role="status">
@@ -58,35 +63,23 @@
           </template>
         </figure>
 
-        <div class="viewer-bar">
+        <div v-if="photos.length > 1" class="viewer-steps" @click.self="close">
           <button
-            v-if="photos.length > 1"
             type="button"
-            class="viewer-round viewer-prev"
+            class="icon-btn is-overlay viewer-prev"
             aria-label="上一张"
             @click="step(-1)"
           >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M14.5 5.5L8 12l6.5 6.5" />
-            </svg>
+            <AppIcon name="chevron-left" :size="22" />
           </button>
-          <span class="viewer-count" aria-live="polite">
-            {{ index + 1 }} / {{ photos.length }}
-          </span>
           <button
-            v-if="photos.length > 1"
             type="button"
-            class="viewer-round viewer-next"
+            class="icon-btn is-overlay viewer-next"
             aria-label="下一张"
             @click="step(1)"
           >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M9.5 5.5L16 12l-6.5 6.5" />
-            </svg>
+            <AppIcon name="chevron-right" :size="22" />
           </button>
-          <a class="viewer-button" :href="photo.url" target="_blank" rel="noopener">
-            查看原图
-          </a>
         </div>
       </div>
     </Transition>
@@ -97,6 +90,7 @@
 import { computed, ref, watch } from 'vue'
 import { useDialogFocus } from '../../composables/useDialogFocus.js'
 import { mediaUrl } from '../../utils/media.js'
+import AppIcon from '../ui/AppIcon.vue'
 
 const SWIPE_DISTANCE = 48
 
@@ -189,105 +183,89 @@ function endSwipe(event) {
 
 <style scoped>
 .viewer {
+  --control: 44px;
   position: fixed;
   inset: 0;
   z-index: 100;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 18px;
-  box-sizing: border-box;
-  padding: 40px 104px 24px;
   overflow: hidden;
-  background: #04070f;
-  color: #fff;
+  outline: none;
+  background: #05070b;
+  color: var(--text-1);
   /* 左右滑动用来换图，双指缩放仍交给浏览器。 */
   touch-action: pinch-zoom;
 }
-.viewer:focus {
-  outline: none;
+.viewer-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-1);
+  padding: var(--sp-3) var(--sp-4);
 }
-.viewer-ambient {
-  position: absolute;
-  inset: 0;
-  opacity: 0.5;
-  pointer-events: none;
+/* 底色接近纯黑，浮层按钮改用实色才看得清。 */
+.viewer .icon-btn {
+  background: var(--surface-2);
 }
-.viewer-ambient img {
-  position: absolute;
-  inset: -12%;
-  width: 124%;
-  height: 124%;
-  object-fit: cover;
-  filter: blur(64px) saturate(1.4) brightness(0.62);
+.viewer .icon-btn:hover {
+  background: var(--surface-3);
 }
-.ambient-enter-active,
-.ambient-leave-active {
-  transition: opacity 0.6s ease;
-}
-.ambient-enter-from,
-.ambient-leave-to {
-  opacity: 0;
+.viewer-count {
+  margin-right: auto;
+  color: var(--text-2);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
 }
 .viewer-figure {
-  position: relative;
   display: flex;
   flex: 1;
   align-items: center;
   justify-content: center;
-  width: 100%;
   min-height: 0;
   margin: 0;
+  /* 下方留出和顶栏一样的高度，照片正好居中。 */
+  padding: 0 80px 68px;
 }
 .viewer-image {
-  display: block;
   max-width: 100%;
   max-height: 100%;
-  border-radius: 16px;
-  box-shadow:
-    0 30px 90px rgba(0, 0, 0, 0.55),
-    0 0 0 1px rgba(255, 255, 255, 0.12);
+  border-radius: var(--r-sm);
   object-fit: contain;
   user-select: none;
-  animation: photo-from-origin 0.5s var(--ease-out) both;
+  animation: photo-from-origin var(--dur-3) var(--ease) both;
 }
 .viewer-image.from-next {
-  --shift: 56px;
+  --shift: 32px;
   animation-name: photo-slide;
 }
 .viewer-image.from-prev {
-  --shift: -56px;
+  --shift: -32px;
   animation-name: photo-slide;
 }
 @keyframes photo-from-origin {
   from {
     opacity: 0;
-    transform: translate(var(--from-x, 0), var(--from-y, 0)) scale(0.16);
-  }
-  40% {
-    opacity: 1;
+    transform: translate(var(--from-x, 0), var(--from-y, 0)) scale(0.2);
   }
 }
 @keyframes photo-slide {
   from {
     opacity: 0;
-    transform: translateX(var(--shift)) scale(0.97);
+    transform: translateX(var(--shift));
   }
 }
 .viewer-state {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 14px;
-  margin: 0;
-  color: rgba(255, 255, 255, 0.86);
+  gap: var(--sp-4);
+  color: var(--text-2);
   font-size: 14px;
 }
 /* 延迟出现，加载很快时不闪。 */
 .viewer-state.is-loading {
   position: absolute;
-  animation: state-in 0.3s ease 0.25s both;
+  animation: state-in var(--dur-3) ease 250ms both;
 }
 @keyframes state-in {
   from {
@@ -295,10 +273,10 @@ function endSwipe(event) {
   }
 }
 .viewer-spinner {
-  width: 30px;
-  height: 30px;
-  border: 2px solid rgba(255, 255, 255, 0.22);
-  border-top-color: #7dd3fc;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--line-strong);
+  border-top-color: var(--text-1);
   border-radius: 50%;
   animation: viewer-spin 0.8s linear infinite;
 }
@@ -307,127 +285,51 @@ function endSwipe(event) {
     transform: rotate(360deg);
   }
 }
-.viewer-bar {
-  position: relative;
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-}
-.viewer-count {
-  min-width: 64px;
-  color: rgba(255, 255, 255, 0.86);
-  font-family: var(--font-mono);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-  text-align: center;
-  white-space: nowrap;
-}
-.viewer-round {
-  display: grid;
-  width: 48px;
-  height: 48px;
-  flex: none;
-  padding: 0;
-  place-items: center;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.1);
-  color: #fff;
-  cursor: pointer;
-  transition:
-    background 0.2s ease,
-    scale 0.3s var(--ease-spring),
-    rotate 0.4s var(--ease-out);
-}
-.viewer-round:hover {
-  background: rgba(255, 255, 255, 0.22);
-  scale: 1.08;
-}
-.viewer-round:active {
-  scale: 0.94;
-}
-.viewer-round svg {
-  width: 22px;
-  height: 22px;
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.8;
-}
-.viewer-close {
+/* 宽屏时前后按钮在照片两侧，窄屏时在底部，拇指够得到。 */
+.viewer-prev,
+.viewer-next {
   position: absolute;
-  top: 26px;
-  right: 30px;
-  z-index: 1;
+  top: 50%;
+  margin-top: -22px;
 }
-.viewer-close:hover {
-  rotate: 90deg;
+.viewer-prev {
+  left: var(--sp-4);
 }
-/* 宽屏时前后按钮放在照片两侧。 */
-@media (min-width: 769px) {
-  .viewer-prev,
-  .viewer-next {
-    position: fixed;
-    top: 50%;
-    margin-top: -24px;
-  }
-  .viewer-prev {
-    left: 30px;
-  }
-  .viewer-next {
-    right: 30px;
-  }
+.viewer-next {
+  right: var(--sp-4);
 }
-.viewer-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-  min-height: 44px;
-  padding: 0 18px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.1);
-  color: #fff;
-  font-size: 13px;
-  text-decoration: none;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background 0.2s ease;
-}
-.viewer-button:hover {
-  background: rgba(255, 255, 255, 0.22);
-}
-.viewer-round:focus-visible,
-.viewer-button:focus-visible {
-  outline: 2px solid #7dd3fc;
-  outline-offset: 2px;
-}
-.viewer-enter-active {
-  transition: opacity 0.3s ease;
+.viewer-enter-active,
+.viewer-leave-active {
+  transition: opacity var(--dur-2) ease;
 }
 .viewer-leave-active {
-  transition: opacity 0.26s ease;
   pointer-events: none;
-}
-.viewer-leave-active .viewer-image {
-  scale: 0.92;
-  transition: scale 0.26s ease;
 }
 .viewer-enter-from,
 .viewer-leave-to {
   opacity: 0;
 }
 @media (max-width: 768px) {
-  .viewer {
-    padding: 72px 12px 18px;
+  .viewer-bar {
+    padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-4);
   }
-  .viewer-close {
-    top: 14px;
-    right: 14px;
+  .viewer-figure {
+    padding: 0 0 var(--sp-2);
+  }
+  .viewer-image {
+    border-radius: 0;
+  }
+  .viewer-steps {
+    display: flex;
+    flex: none;
+    justify-content: center;
+    gap: var(--sp-6);
+    padding: var(--sp-2) 0 calc(var(--sp-4) + env(safe-area-inset-bottom));
+  }
+  .viewer-prev,
+  .viewer-next {
+    position: static;
+    margin-top: 0;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -435,22 +337,12 @@ function endSwipe(event) {
   .viewer-state.is-loading {
     animation: none;
   }
+  .viewer-spinner {
+    animation-duration: 2.4s;
+  }
   .viewer-enter-active,
-  .viewer-leave-active,
-  .ambient-enter-active,
-  .ambient-leave-active,
-  .viewer-leave-active .viewer-image,
-  .viewer-round,
-  .viewer-button {
+  .viewer-leave-active {
     transition: none;
-  }
-  .viewer-leave-active .viewer-image,
-  .viewer-round:hover,
-  .viewer-round:active {
-    scale: 1;
-  }
-  .viewer-close:hover {
-    rotate: none;
   }
 }
 </style>

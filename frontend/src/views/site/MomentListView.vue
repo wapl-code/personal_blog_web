@@ -1,11 +1,7 @@
 <template>
-  <section ref="scroller" class="moments-page">
-    <div class="moments-inner">
-      <header class="moments-head">
-        <p class="moments-kicker">WAPL · MOMENTS</p>
-        <h1>动态</h1>
-        <p class="moments-lead">一些日常记录和随手拍。</p>
-      </header>
+  <section ref="scroller" class="page">
+    <div class="page-inner moments-inner">
+      <PageHeader title="动态" lead="一些日常记录和随手拍。" />
 
       <LoadError
         v-if="error"
@@ -13,82 +9,76 @@
         :busy="loading"
         @retry="reload()"
       />
-      <div v-else-if="loading && !loaded" class="timeline">
-        <p class="moments-loading" role="status">正在翻看动态……</p>
+      <div v-else-if="loading && !loaded">
+        <p class="visually-hidden" role="status">正在翻看动态……</p>
         <div v-for="n in 3" :key="n" class="moment-day" aria-hidden="true">
-          <div class="moment-item">
-            <div class="moment-card moment-skeleton shimmer"></div>
+          <div class="day-label">
+            <i class="skeleton" style="width: 40px; height: 32px"></i>
+            <i class="skeleton" style="width: 80px; height: 13px"></i>
+          </div>
+          <div class="moment">
+            <i class="skeleton" style="width: 40px; height: 13px"></i>
+            <i class="skeleton moment-text" style="width: 62%; height: 18px"></i>
+            <i v-if="n !== 2" class="skeleton moment-images moment-images-skeleton"></i>
           </div>
         </div>
       </div>
-      <div
+      <EmptyState
         v-else-if="loaded && !moments.length"
-        v-tilt="12"
-        class="moments-empty liquid-glass"
+        title="还没有动态"
+        text="第一条动态发布后会出现在这里。"
       >
-        <strong>还没有动态</strong>
-        <span>发布第一条动态后，这里会出现时间线。</span>
-        <RouterLink
-          v-if="isAdmin"
-          to="/admin/moments"
-          class="moments-empty-link"
-        >
+        <RouterLink v-if="isAdmin" to="/admin/moments" class="btn btn-secondary">
           去后台发布动态
         </RouterLink>
-      </div>
+      </EmptyState>
 
       <div
         v-else-if="moments.length"
-        class="timeline"
+        class="diary"
         :class="{ 'is-refreshing': loading }"
         :aria-busy="loading"
       >
         <section v-for="day in days" :key="day.key" class="moment-day">
           <h2 class="day-label">
             <span class="day-number">{{ day.day }}</span>
-            <span class="day-month">{{ day.month }}</span>
-            <span v-if="day.note" class="day-note">{{ day.note }}</span>
+            <span class="day-rest">
+              <span>{{ day.month }}</span>
+              <span v-if="day.note">{{ day.note }}</span>
+            </span>
           </h2>
 
           <div class="day-moments">
-            <div v-for="moment in day.moments" :key="moment.id" class="moment-item">
-              <article v-reveal v-tilt="7" class="moment-card liquid-glass">
-                <header class="moment-card-head">
-                  <time :datetime="moment.published_at">
-                    {{ timeOf(moment.published_at) }}
-                  </time>
-                  <span v-if="moment.images.length" class="moment-image-count">
-                    {{ moment.images.length }} 张图片
-                  </span>
-                </header>
-
-                <p v-if="moment.content" class="moment-content">
-                  {{ moment.content }}
-                </p>
-
-                <div
-                  v-if="moment.images.length"
-                  class="moment-images"
-                  :class="`moment-images--${Math.min(moment.images.length, 5)}`"
+            <article v-for="moment in day.moments" :key="moment.id" v-reveal class="moment">
+              <time class="meta" :datetime="moment.published_at">
+                {{ timeOf(moment.published_at) }}
+              </time>
+              <p v-if="moment.content" class="moment-text">{{ moment.content }}</p>
+              <div
+                v-if="moment.images.length"
+                class="moment-images"
+                :class="mosaicClass(moment.images.length)"
+              >
+                <a
+                  v-for="(image, index) in moment.images"
+                  :key="image.id"
+                  class="moment-image"
+                  :href="image.url"
+                  :aria-label="`查看第 ${index + 1} 张图片`"
+                  @click="openImage($event, moment, index)"
                 >
-                  <a
-                    v-for="(image, index) in moment.images"
-                    :key="image.id"
-                    class="moment-image"
-                    :href="image.url"
-                    :aria-label="`查看第 ${index + 1} 张图片`"
-                    @click="openImage($event, moment, index)"
-                  >
-                    <img
-                      :src="mediaUrl(image.url, moment.images.length < 4 ? 1000 : 600)"
-                      alt=""
-                      loading="lazy"
-                      decoding="async"
-                    />
-                  </a>
-                </div>
-              </article>
-            </div>
+                  <AppIcon v-if="brokenImages.has(image.id)" name="photo" :size="24" />
+                  <img
+                    v-else
+                    :src="mediaUrl(image.url, moment.images.length < 4 ? 1000 : 600)"
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                    @error="brokenImages.add(image.id)"
+                  />
+                </a>
+              </div>
+            </article>
           </div>
         </section>
       </div>
@@ -110,11 +100,14 @@
 </template>
 
 <script setup>
-import { computed, ref, shallowReactive, watch } from 'vue'
+import { computed, reactive, ref, shallowReactive, watch } from 'vue'
 import { listMoments } from '../../api/moments.js'
 import PhotoViewer from '../../components/community/PhotoViewer.vue'
 import ListPager from '../../components/ListPager.vue'
 import LoadError from '../../components/LoadError.vue'
+import AppIcon from '../../components/ui/AppIcon.vue'
+import EmptyState from '../../components/ui/EmptyState.vue'
+import PageHeader from '../../components/ui/PageHeader.vue'
 import { usePagedList } from '../../composables/usePagedList.js'
 import { useScrollMemory } from '../../composables/useScrollMemory.js'
 import { useAuthStore } from '../../stores/auth.js'
@@ -141,6 +134,7 @@ const {
 })
 const { restore } = useScrollMemory(scroller)
 const viewer = shallowReactive({ index: -1, photos: [], origin: null })
+const brokenImages = reactive(new Set())
 
 // 同一天的动态归到一个日期下面，顺序保持接口返回的样子。
 const days = computed(() => {
@@ -175,6 +169,12 @@ function timeOf(value) {
   return formatDateTime(value).split(' ')[1] || ''
 }
 
+/** 每行三张；除不尽时开头几张放大补满，最后一行总是满的。 */
+function mosaicClass(count) {
+  if (count === 3) return 'is-trio'
+  return count === 4 ? 'lead-4' : `lead-${count % 3}`
+}
+
 /** 普通点击在页面内看大图；按住 Ctrl、Shift 等仍按链接在新标签页打开。 */
 function openImage(event, moment, index) {
   if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
@@ -190,359 +190,141 @@ watch(loading, (value) => {
 </script>
 
 <style scoped>
-.moments-page {
-  height: 100%;
-  overflow-y: auto;
-  padding: 36px 48px;
-}
 .moments-inner {
-  display: flex;
-  flex-direction: column;
-  gap: 26px;
-  width: 100%;
-  max-width: 1040px;
-  margin: 0 auto;
+  max-width: 800px;
 }
-.moments-head {
-  color: #fff;
+.diary {
+  transition: opacity var(--dur-2) ease;
 }
-.moments-kicker {
-  margin: 0 0 10px;
-  color: rgba(255, 255, 255, 0.68);
-  font-size: 11px;
-  letter-spacing: 3px;
-}
-.moments-head h1 {
-  margin: 0 0 10px;
-  font-size: 34px;
-}
-.moments-lead {
-  margin: 0;
-  color: rgba(255, 255, 255, 0.82);
-  font-size: 14px;
-  line-height: 1.7;
-}
-.moments-loading {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-.moments-empty {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding: 24px 26px;
-  border-radius: 20px;
-  color: var(--glass-text);
-  font-size: 14px;
-  line-height: 1.7;
-}
-.moments-empty strong {
-  color: #12263f;
-  font-size: 20px;
-}
-.moments-empty-link {
-  align-self: flex-start;
-  margin-top: 8px;
-  color: var(--glass-link);
-  font-size: 13px;
-  text-decoration: none;
-}
-.moments-empty-link:hover {
-  text-decoration: underline;
-}
-
-/* 时间线：左侧日期，中间一条发光的线，右侧卡片。 */
-.timeline {
-  --date-width: 118px;
-  --line-gap: 38px;
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 28px;
-}
-.timeline::before,
-.timeline::after {
-  position: absolute;
-  top: 14px;
-  bottom: 0;
-  left: calc(var(--date-width) + var(--line-gap) / 2 - 1px);
-  width: 2px;
-  border-radius: 2px;
-  content: '';
-}
-.timeline::before {
-  background: linear-gradient(rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0.1));
-}
-/* 亮的一段随滚动向下延伸；不支持滚动动画的浏览器直接显示整条。 */
-.timeline::after {
-  background: linear-gradient(#7dd3fc, #a78bfa 55%, #f0abfc);
-  box-shadow: 0 0 14px rgba(125, 211, 252, 0.8);
-  transform-origin: top;
-}
-@supports (animation-timeline: scroll()) {
-  .timeline::after {
-    animation: line-grow linear both;
-    animation-timeline: scroll(nearest);
-  }
-}
-@keyframes line-grow {
-  from {
-    transform: scaleY(0.08);
-  }
+.diary.is-refreshing {
+  opacity: 0.55;
 }
 .moment-day {
-  position: relative;
-  z-index: 1;
   display: grid;
-  grid-template-columns: var(--date-width) minmax(0, 1fr);
-  column-gap: var(--line-gap);
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: var(--sp-7);
+  padding: var(--sp-6) 0;
+  border-top: 1px solid var(--line);
 }
 /* 滚动时日期停在顶部，直到这一天的内容结束。 */
 .day-label {
   position: sticky;
-  top: 0;
-  align-self: start;
+  top: var(--sp-5);
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
-  margin: 0;
-  color: #fff;
-  letter-spacing: 0;
-  text-shadow: 0 2px 14px rgba(4, 12, 28, 0.6);
+  align-self: start;
+  gap: var(--sp-2);
 }
 .day-number {
-  font-size: 42px;
+  font-size: var(--fs-2xl);
   font-variant-numeric: tabular-nums;
-  line-height: 1.05;
+  line-height: 1;
 }
-.day-month {
-  color: rgba(255, 255, 255, 0.86);
-  font-size: 12px;
-  font-weight: 500;
-}
-.day-note {
-  margin-top: 8px;
-  padding: 2px 10px;
-  border: 1px solid rgba(255, 255, 255, 0.36);
-  border-radius: 999px;
-  background: rgba(10, 22, 46, 0.42);
-  font-size: 11px;
-  font-weight: 500;
-  line-height: 1.6;
-  text-shadow: none;
-}
-.day-moments,
-.moment-day > .moment-item {
-  grid-column: 2;
-  min-width: 0;
-}
-.day-moments {
+.day-rest {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+  font-weight: 400;
+  line-height: var(--lh-ui);
 }
-.moment-item {
-  position: relative;
+.moment + .moment {
+  margin-top: var(--sp-5);
+  padding-top: var(--sp-5);
+  border-top: 1px solid var(--line);
 }
-/* 线上的节点。 */
-.moment-item::before {
-  position: absolute;
-  top: 21px;
-  left: calc(var(--line-gap) / -2 - 7px);
-  width: 14px;
-  height: 14px;
-  box-sizing: border-box;
-  border: 3px solid #fff;
-  border-radius: 50%;
-  background: #38bdf8;
-  box-shadow:
-    0 0 0 5px rgba(125, 211, 252, 0.22),
-    0 0 20px rgba(125, 211, 252, 0.95);
-  content: '';
-  transition: scale 0.4s var(--ease-spring);
-}
-.moment-item:hover::before {
-  scale: 1.35;
-}
-.moment-card {
-  padding: 20px 24px 24px;
-  border-radius: 24px;
-  color: var(--glass-text);
-}
-.timeline.is-refreshing .moment-card {
-  opacity: 0.6;
-}
-.moment-skeleton {
-  height: 210px;
-  box-sizing: border-box;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  background: rgba(255, 255, 255, 0.16);
-}
-.moment-card-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 10px;
-  color: var(--glass-muted);
-  font-size: 12px;
-}
-.moment-card-head time {
-  font-size: 13px;
-  letter-spacing: 1px;
-}
-.moment-content {
-  margin: 0;
-  color: var(--glass-text);
-  font-size: 15px;
-  line-height: 1.8;
+.moment-text {
+  margin-top: var(--sp-1);
+  font-size: var(--fs-md);
+  line-height: var(--lh-body);
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
-.moment-content + .moment-images {
-  margin-top: 16px;
-}
+/* 图片拼成一整块，只有外框是圆角。 */
 .moment-images {
   display: grid;
-  gap: 8px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--sp-1);
+  margin-top: var(--sp-4);
+  overflow: hidden;
+  border-radius: var(--r-lg);
 }
-.moment-images--1 .moment-image {
-  aspect-ratio: 2 / 1;
-}
-.moment-images--2,
-.moment-images--4 {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-.moment-images--4 .moment-image {
-  aspect-ratio: 16 / 9;
-}
-/* 三张：左边一张大图，右边两张小图。 */
-.moment-images--3 {
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-  grid-template-rows: repeat(2, minmax(0, 1fr));
-  aspect-ratio: 2 / 1;
-}
-.moment-images--3 .moment-image {
-  aspect-ratio: auto;
-}
-.moment-images--3 .moment-image:first-child {
-  grid-row: span 2;
-}
-.moment-images--5 {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+.moment-images-skeleton {
+  aspect-ratio: 3 / 2;
 }
 .moment-image {
-  position: relative;
-  display: block;
+  display: grid;
+  grid-column: span 2;
+  min-width: 0;
   min-height: 0;
-  aspect-ratio: 4 / 3;
+  aspect-ratio: 1;
   overflow: hidden;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.4);
+  place-items: center;
+  background: var(--surface-2);
+  color: var(--text-3);
   cursor: zoom-in;
 }
+.moment-image:focus-visible {
+  outline-offset: -2px;
+}
 .moment-image img {
-  display: block;
   width: 100%;
   height: 100%;
+  min-height: 0;
   object-fit: cover;
-  transition: transform 0.8s var(--ease-out);
-}
-.moment-image::after {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: linear-gradient(rgba(125, 211, 252, 0.1), rgba(76, 29, 149, 0.28));
-  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.7);
-  content: '';
-  opacity: 0;
-  transition: opacity 0.35s ease;
-}
-.moment-image:focus-visible {
-  outline: 3px solid #1d4ed8;
-  outline-offset: 2px;
+  transition: transform var(--dur-3) var(--ease);
 }
 .moment-image:hover img {
-  transform: scale(1.06);
+  transform: scale(1.03);
 }
-.moment-image:hover::after {
-  opacity: 1;
+.lead-1 > :first-child {
+  grid-column: 1 / -1;
+  aspect-ratio: 2 / 1;
 }
-@media (max-width: 900px) {
-  .moments-page {
-    padding: 20px;
-  }
-  .moments-empty-link {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-  }
+.lead-1 > :only-child {
+  aspect-ratio: 3 / 2;
 }
-@media (max-width: 760px) {
-  .timeline {
-    gap: 24px;
-  }
-  .timeline::before,
-  .timeline::after {
-    left: 5px;
-  }
+.lead-2 > :nth-child(-n + 2),
+.lead-4 > .moment-image {
+  grid-column: span 3;
+  aspect-ratio: 4 / 3;
+}
+/* 三张：左边一张大图，右边两张小图，都是方形。 */
+.is-trio {
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  aspect-ratio: 3 / 2;
+}
+.is-trio > .moment-image {
+  aspect-ratio: auto;
+}
+.is-trio > :first-child {
+  grid-row: span 2;
+  grid-column: span 4;
+}
+@media (max-width: 700px) {
   .moment-day {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-    padding-left: 24px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--sp-4);
+    padding: var(--sp-5) 0;
   }
   .day-label {
     position: static;
     flex-direction: row;
     align-items: baseline;
-    gap: 8px;
+    gap: var(--sp-3);
   }
   .day-number {
-    font-size: 30px;
+    font-size: var(--fs-xl);
   }
-  .day-note {
-    margin-top: 0;
-  }
-  .moment-item::before {
-    left: -25px;
-  }
-  .moment-card {
-    padding: 16px 16px 18px;
-    border-radius: 20px;
-  }
-  .moment-images {
-    gap: 6px;
-  }
-  .moment-image {
-    border-radius: 11px;
-  }
-  .moment-images--1 .moment-image {
-    aspect-ratio: 16 / 10;
-  }
-  .moment-images--4 .moment-image {
-    aspect-ratio: 4 / 3;
-  }
-  .moment-images--5 .moment-image {
-    aspect-ratio: 1;
+  .day-rest {
+    flex-direction: row;
+    gap: var(--sp-2);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .timeline::after {
-    animation: none;
-  }
-  .moment-item::before,
-  .moment-image img,
-  .moment-image::after {
+  .diary,
+  .moment-image img {
     transition: none;
-  }
-  .moment-item:hover::before {
-    scale: 1;
   }
   .moment-image:hover img {
     transform: none;

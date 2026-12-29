@@ -1,24 +1,22 @@
 <template>
-  <section class="message-page">
-    <div v-reveal v-tilt="10" class="message-card liquid-glass">
-      <img
-        class="message-mark"
-        src="/dafeiyu-160.webp"
-        alt=""
-        width="72"
-        height="72"
-        decoding="async"
-      />
-      <p v-if="route.meta.code" class="message-code" aria-hidden="true">
-        {{ route.meta.code }}
-      </p>
-      <h1>{{ route.meta.title }}</h1>
-      <p class="message-text">{{ route.meta.description }}</p>
-      <div class="message-actions">
-        <RouterLink to="/" class="message-button primary">回到首页</RouterLink>
-        <button v-if="canGoBack" type="button" class="message-button" @click="router.back()">
-          返回上一页
-        </button>
+  <section class="page message-page">
+    <div v-reveal class="message" :class="{ 'has-badge': badge }">
+      <img v-if="badge" class="message-badge" :src="badge" alt="" width="140" height="140" />
+      <div v-else class="frame message-picture">
+        <img src="/cloud-600.webp" alt="" width="600" height="1050" decoding="async" />
+      </div>
+      <div>
+        <p v-if="label || route.meta.code" class="message-label">
+          {{ label || route.meta.code }}
+        </p>
+        <h1>{{ title || route.meta.title }}</h1>
+        <p class="message-description">{{ description || route.meta.description }}</p>
+        <div class="message-actions">
+          <RouterLink to="/" class="btn btn-primary">回到首页</RouterLink>
+          <button v-if="canGoBack" type="button" class="btn btn-ghost" @click="router.back()">
+            返回上一页
+          </button>
+        </div>
       </div>
     </div>
   </section>
@@ -26,6 +24,15 @@
 
 <script setup>
 import { useRoute, useRouter } from 'vue-router'
+
+// 默认显示路由 meta 里的文案，其他页面也可以传入自己的。
+defineProps({
+  label: { type: String, default: '' },
+  title: { type: String, default: '' },
+  description: { type: String, default: '' },
+  // 用小图代替默认插画，按原尺寸显示。
+  badge: { type: String, default: '' }
+})
 
 const route = useRoute()
 const router = useRouter()
@@ -36,112 +43,61 @@ const canGoBack = Boolean(window.history.state?.back)
 <style scoped>
 .message-page {
   display: grid;
-  box-sizing: border-box;
-  height: 100%;
-  padding: 36px 48px;
-  overflow-y: auto;
-  place-items: center;
+  padding-bottom: var(--page-y);
 }
-.message-card {
-  display: flex;
-  flex-direction: column;
+.message {
+  display: grid;
+  grid-template-columns: minmax(0, 320px) minmax(0, 380px);
+  gap: var(--sp-8);
   align-items: center;
-  box-sizing: border-box;
-  width: min(100%, 520px);
-  padding: 44px 40px 40px;
-  border-radius: 28px;
-  color: #12263f;
-  text-align: center;
+  margin: auto;
 }
-.message-mark {
-  border-radius: 20px;
-  box-shadow: 0 10px 26px rgba(18, 38, 63, 0.2);
-  animation: mark-float 5s ease-in-out infinite;
+.message-picture {
+  aspect-ratio: 4 / 5;
+  border-radius: var(--r-lg);
 }
-@keyframes mark-float {
-  50% {
-    transform: translateY(-8px) rotate(-3deg);
-  }
+.message.has-badge {
+  grid-template-columns: auto minmax(0, 380px);
+  gap: var(--sp-7);
 }
-.message-code {
-  margin: 20px 0 0;
-  background: linear-gradient(100deg, #0369a1, #6d28d9 60%, #be185d);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  font-family: var(--font-mono);
-  font-size: 64px;
-  font-weight: 600;
-  letter-spacing: 4px;
-  line-height: 1.1;
-  text-indent: 4px;
+.message-badge {
+  border-radius: var(--r-lg);
 }
-.message-card h1 {
-  margin: 6px 0 10px;
-  font-size: 30px;
-  line-height: 1.3;
+.message-label {
+  margin-bottom: var(--sp-2);
+  color: var(--text-3);
+  font-size: var(--fs-md);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
 }
-.message-text {
-  max-width: 24em;
-  margin: 0;
-  color: var(--glass-muted);
-  font-size: 15px;
-  line-height: 1.8;
+.message h1 {
+  font-size: var(--fs-2xl);
+}
+.message-description {
+  margin-top: var(--sp-3);
+  color: var(--text-2);
+  text-wrap: balance;
 }
 .message-actions {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
-  gap: 12px;
-  margin-top: 26px;
-}
-.message-button {
-  box-sizing: border-box;
-  min-height: 44px;
-  padding: 9px 22px;
-  border: 1px solid rgba(30, 58, 95, 0.25);
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.7);
-  color: #1e3a5f;
-  font-size: 14px;
-  line-height: 24px;
-  text-decoration: none;
-  cursor: pointer;
-  transition: background 0.18s ease, transform 0.35s var(--ease-spring);
-}
-.message-button:hover {
-  background: #fff;
-  transform: translateY(-2px);
-}
-.message-button.primary {
-  border-color: transparent;
-  background: #1e3a5f;
-  color: #fff;
-}
-.message-button.primary:hover {
-  background: #28507f;
-}
-.message-button:focus-visible {
-  outline: 2px solid #0369a1;
-  outline-offset: 3px;
+  gap: var(--sp-2);
+  margin-top: var(--sp-5);
 }
 @media (max-width: 900px) {
-  .message-page {
-    padding: 20px;
-  }
-  .message-card {
-    padding: 32px 22px 28px;
-  }
-  .message-card h1 {
-    font-size: 25px;
+  .message {
+    gap: var(--sp-6);
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .message-mark {
-    animation: none;
+@media (max-width: 700px) {
+  .message,
+  .message.has-badge {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--sp-5);
+    width: min(100%, 420px);
   }
-  .message-button {
-    transition: none;
+  .message-picture {
+    aspect-ratio: 4 / 3;
   }
 }
 </style>

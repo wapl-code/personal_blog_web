@@ -3,16 +3,24 @@
     <section ref="scroller" class="reading-page" tabindex="-1">
       <div class="reading-inner" :class="{ 'has-toc': toc.length || loading }">
         <RouterLink v-slot="{ href, navigate }" :to="{ name: 'projects' }" custom>
-          <a class="reading-back" :href="href" @click="backToList($event, navigate)">
-            <span aria-hidden="true">←</span>返回项目列表
+          <a
+            class="text-link is-back reading-back"
+            :href="href"
+            @click="backToList($event, navigate)"
+          >
+            <AppIcon name="arrow-left" :size="16" />
+            全部项目
           </a>
         </RouterLink>
 
-        <div v-if="notFound" class="reading-state liquid-glass">
-          <h1>项目不存在</h1>
-          <p>它可能还没有发布，或者地址写错了。</p>
-          <RouterLink :to="{ name: 'projects' }">回到项目列表</RouterLink>
-        </div>
+        <EmptyState
+          v-if="notFound"
+          heading="h1"
+          title="项目不存在"
+          text="它可能还没有发布，或者地址写错了。"
+        >
+          <RouterLink class="btn btn-secondary" :to="{ name: 'projects' }">回到项目列表</RouterLink>
+        </EmptyState>
         <LoadError v-else-if="error" :message="error" @retry="loadProject" />
 
         <div v-else class="reading-layout" :aria-busy="loading">
@@ -25,29 +33,36 @@
           />
           <div
             v-else-if="loading"
-            class="reading-toc reading-toc-placeholder shimmer"
+            class="skeleton reading-toc reading-toc-placeholder"
             aria-hidden="true"
           ></div>
 
-          <article class="reading-main reading-card">
+          <article class="reading-main">
             <p v-if="loading" class="visually-hidden" role="status">正在读取项目……</p>
             <template v-if="shown">
               <header>
-                <p class="reading-kicker">WAPL · PROJECT</p>
                 <h1 class="reading-title">{{ shown.title }}</h1>
                 <p v-if="shown.summary" class="reading-lead">{{ shown.summary }}</p>
-                <div v-if="demoUrl || repoUrl" class="project-links">
+                <div v-if="demoUrl || repoUrl" class="project-actions">
                   <a
                     v-if="demoUrl"
-                    class="primary"
+                    class="btn btn-primary"
                     :href="demoUrl"
                     target="_blank"
                     rel="noopener noreferrer"
                   >
-                    在线访问 <span aria-hidden="true">↗</span>
+                    在线访问
+                    <AppIcon name="external" :size="16" />
                   </a>
-                  <a v-if="repoUrl" :href="repoUrl" target="_blank" rel="noopener noreferrer">
-                    代码仓库 <span aria-hidden="true">↗</span>
+                  <a
+                    v-if="repoUrl"
+                    class="btn btn-secondary"
+                    :href="repoUrl"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <AppIcon name="code" :size="16" />
+                    代码仓库
                   </a>
                 </div>
               </header>
@@ -74,12 +89,10 @@
                   <dt>时间</dt>
                   <dd>{{ shown.period }}</dd>
                 </div>
-                <div v-if="shown.tech_stack?.length" class="project-facts-tech">
+                <div v-if="shown.tech_stack?.length">
                   <dt>技术栈</dt>
-                  <dd>
-                    <span v-for="tech in shown.tech_stack" :key="tech" class="reading-chip">
-                      {{ tech }}
-                    </span>
+                  <dd class="project-tech">
+                    <span v-for="tech in shown.tech_stack" :key="tech" class="tag">{{ tech }}</span>
                   </dd>
                 </div>
               </dl>
@@ -112,6 +125,8 @@ import ArticleSkeleton from '../../components/ArticleSkeleton.vue'
 import LoadError from '../../components/LoadError.vue'
 import ReadingProgress from '../../components/ReadingProgress.vue'
 import TableOfContents from '../../components/TableOfContents.vue'
+import AppIcon from '../../components/ui/AppIcon.vue'
+import EmptyState from '../../components/ui/EmptyState.vue'
 import { useScrollMemory } from '../../composables/useScrollMemory.js'
 import { useSiteStore } from '../../stores/site.js'
 import { safeHref } from '../../utils/links.js'
@@ -219,86 +234,50 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.project-links {
+.project-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 22px;
-}
-.project-links a {
-  padding: 9px 20px;
-  border: 1px solid #c3d3e8;
-  border-radius: 999px;
-  background: #fff;
-  color: #1d4ed8;
-  font-size: 14px;
-  text-decoration: none;
-  transition:
-    border-color var(--dur-base) ease,
-    box-shadow var(--dur-base) ease,
-    translate 0.4s var(--ease-spring);
-}
-.project-links a.primary {
-  border-color: transparent;
-  background: linear-gradient(100deg, #2563eb, #6d5ae6);
-  color: #fff;
-}
-.project-links a:hover {
-  border-color: #93b4e8;
-  box-shadow: 0 10px 24px rgba(37, 99, 235, 0.26);
-  translate: 0 -2px;
-}
-.project-links a:focus-visible {
-  outline: 2px solid #2563eb;
-  outline-offset: 3px;
-}
-.project-links span {
-  display: inline-block;
-  transition: translate 0.4s var(--ease-spring);
-}
-.project-links a:hover span {
-  translate: 2px -2px;
+  gap: var(--sp-2);
+  margin-top: var(--sp-5);
 }
 .project-facts {
   display: flex;
   flex-wrap: wrap;
-  gap: 18px 40px;
-  margin: 28px 0 0;
-  padding: 18px 22px;
-  border-radius: 18px;
-  background: linear-gradient(100deg, rgba(56, 189, 248, 0.1), rgba(129, 140, 248, 0.12));
+  gap: var(--sp-4) var(--sp-7);
+  margin: var(--sp-5) 0 0;
+  padding-bottom: var(--sp-5);
+  border-bottom: 1px solid var(--line);
   font-size: 14px;
+  line-height: var(--lh-ui);
 }
 .project-facts dt {
-  margin-bottom: 5px;
-  color: #53677e;
-  font-size: 12px;
+  margin-bottom: var(--sp-1);
+  color: var(--text-3);
+  font-size: var(--fs-sm);
 }
 .project-facts dd {
   margin: 0;
   overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
 }
-.project-facts-tech dd {
+.project-tech {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
 }
-.project-facts .reading-chip {
-  background: rgba(255, 255, 255, 0.85);
-}
 .project-empty {
-  margin: 30px 0 0;
-  color: #53677e;
-  font-size: 14px;
+  margin-top: var(--sp-5);
+  color: var(--text-3);
 }
-@media (prefers-reduced-motion: reduce) {
-  .project-links a,
-  .project-links span {
-    transition: none;
+@media (max-width: 900px) {
+  .reading-back {
+    min-height: 44px;
+    margin-bottom: var(--sp-2);
   }
-  .project-links a:hover,
-  .project-links a:hover span {
-    translate: none;
+}
+@media (max-width: 600px) {
+  .project-facts {
+    column-gap: var(--sp-6);
   }
 }
 </style>
