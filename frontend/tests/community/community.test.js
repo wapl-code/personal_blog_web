@@ -8,12 +8,18 @@ vi.mock('../../src/api/guestbook.js', () => ({
   listGuestbookMessages: vi.fn(async () => ({ items: [], total: 0 }))
 }))
 vi.mock('../../src/api/moments.js', () => ({ listMoments: vi.fn() }))
+vi.mock('../../src/api/photoWall.js', () => ({ listPhotoWall: vi.fn() }))
+vi.mock('../../src/api/account.js', () => ({ changeAccountPassword: vi.fn() }))
 
+import { changeAccountPassword } from '../../src/api/account.js'
 import { createGuestbookMessage } from '../../src/api/guestbook.js'
 import { listMoments } from '../../src/api/moments.js'
+import { listPhotoWall } from '../../src/api/photoWall.js'
+import PasswordSection from '../../src/components/account/PasswordSection.vue'
 import PhotoViewer from '../../src/components/community/PhotoViewer.vue'
 import GuestbookView from '../../src/views/site/GuestbookView.vue'
 import MomentListView from '../../src/views/site/MomentListView.vue'
+import PhotoWallEntryView from '../../src/views/site/PhotoWallEntryView.vue'
 
 let wrapper = null
 
@@ -25,7 +31,7 @@ async function mountPage(component) {
   await router.push('/')
   wrapper = mount(component, {
     attachTo: document.body,
-    global: { plugins: [router], directives: { tilt: {}, reveal: {} } }
+    global: { plugins: [router], directives: { reveal: {} } }
   })
   await flushPromises()
   return wrapper
@@ -122,5 +128,51 @@ describe('MomentListView', () => {
     await page.get('.moment-image').trigger('click')
     await flushPromises()
     expect(document.querySelector('.viewer-count').textContent.trim()).toBe('1 / 1')
+  })
+})
+
+describe('PhotoWallEntryView', () => {
+  // 每种形状占几格；一块是 8 格，总数能整除 8 才能拼成完整的矩形。
+  const CELLS = { wide: 8, big: 4, tall: 2, small: 1 }
+
+  it.each([1, 2, 3, 6, 11, 18])('%i 张照片拼成完整的矩形', async (count) => {
+    listPhotoWall.mockResolvedValue({
+      items: Array.from({ length: count }, (_, id) => ({ media_id: id, url: `/api/media/${id}` }))
+    })
+    const page = await mountPage(PhotoWallEntryView)
+    const tiles = page.findAll('button.tile')
+    expect(tiles).toHaveLength(count)
+    const cells = tiles.map((tile) => CELLS[tile.classes().find((name) => name in CELLS)])
+    expect(cells.reduce((sum, value) => sum + value, 0) % 8).toBe(0)
+  })
+
+  it('没有照片时不显示照片球入口', async () => {
+    listPhotoWall.mockResolvedValue({ items: [] })
+    const page = await mountPage(PhotoWallEntryView)
+    expect(page.text()).toContain('照片墙还没有照片')
+    expect(page.find('a[href="/photos/wall"]').exists()).toBe(false)
+  })
+})
+
+describe('PasswordSection', () => {
+  it('校验不通过时标红对应的输入框，成功后清空', async () => {
+    const page = await mountPage(PasswordSection)
+    const submit = async () => {
+      await page.get('form').trigger('submit')
+      await flushPromises()
+    }
+    await page.get('#current-password').setValue('old-password')
+    await page.get('#new-password').setValue('new-password')
+    await page.get('#confirm-password').setValue('different')
+    await submit()
+    expect(changeAccountPassword).not.toHaveBeenCalled()
+    expect(page.get('#confirm-password').attributes('aria-invalid')).toBe('true')
+    expect(page.get('[role="alert"]').text()).toContain('不一致')
+
+    await page.get('#confirm-password').setValue('new-password')
+    await submit()
+    expect(changeAccountPassword).toHaveBeenCalledOnce()
+    expect(page.get('#current-password').element.value).toBe('')
+    expect(page.find('[role="alert"]').exists()).toBe(false)
   })
 })

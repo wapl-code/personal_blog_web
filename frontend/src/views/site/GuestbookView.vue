@@ -2,7 +2,7 @@
   <section ref="scroller" class="page">
     <div class="page-inner is-narrow">
       <PageHeader title="留言板" lead="留下想说的话，也可以在这里和站长交流。">
-        <RouterLink to="/settings" class="btn btn-secondary">我的留言</RouterLink>
+        <RouterLink to="/settings#messages" class="btn btn-secondary">我的留言</RouterLink>
         <RouterLink v-if="isAdmin" to="/admin/guestbook" class="btn btn-secondary">
           审核留言
         </RouterLink>
@@ -98,7 +98,7 @@
             <p v-if="message.status === 'pending'" class="entry-pending">
               <span class="badge is-accent">待审核</span>
               <span>现在只有你能看到</span>
-              <RouterLink to="/settings" class="text-link">修改或删除</RouterLink>
+              <RouterLink to="/settings#messages" class="text-link">修改或删除</RouterLink>
             </p>
 
             <div v-if="message.admin_reply" class="reply">

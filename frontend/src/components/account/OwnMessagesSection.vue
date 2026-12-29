@@ -1,121 +1,117 @@
 <template>
-  <section class="acct-card liquid-glass" :aria-busy="loading">
-    <div class="acct-heading">
-      <div>
-        <h2>我的留言</h2>
-        <p class="acct-hint">待审核和已通过的留言都在这里。</p>
+  <section class="acct-section" aria-labelledby="acct-messages-title" :aria-busy="loading">
+    <header class="acct-head">
+      <h2 id="acct-messages-title">我的留言</h2>
+      <p v-if="loaded && total">共 {{ total }} 条，包含待审核的。</p>
+      <RouterLink to="/guestbook" class="text-link guestbook-link">
+        去留言板
+        <AppIcon name="arrow-right" :size="16" />
+      </RouterLink>
+    </header>
+
+    <div class="messages">
+      <p v-if="actionError" class="acct-message is-error" role="alert">{{ actionError }}</p>
+      <div role="status">
+        <p v-if="notice" class="acct-message is-success">{{ notice }}</p>
       </div>
-      <div class="heading-actions">
-        <span v-if="loaded" class="message-total">{{ total }} 条</span>
-        <RouterLink to="/guestbook" class="acct-link">去留言板</RouterLink>
+
+      <LoadError v-if="error" :message="error" :busy="loading" @retry="reload()" />
+      <div v-else-if="loading && !loaded" role="status">
+        <span class="visually-hidden">正在加载你的留言…</span>
+        <span v-for="n in 2" :key="n" class="own-message">
+          <span class="skeleton line is-meta"></span>
+          <span class="skeleton line"></span>
+          <span class="skeleton line is-short"></span>
+        </span>
       </div>
-    </div>
+      <p v-else-if="loaded && !messages.length" class="messages-empty">
+        还没有留言。写下第一条后，可以在这里查看和修改。
+      </p>
 
-    <p v-if="actionError" class="acct-notice is-error" role="alert">{{ actionError }}</p>
-    <div role="status">
-      <p v-if="notice" class="acct-notice is-success">{{ notice }}</p>
-    </div>
+      <div v-else :class="{ 'is-refreshing': loading }">
+        <article v-for="message in messages" :key="message.id" class="own-message">
+          <header class="own-message-head">
+            <span
+              class="badge"
+              :class="message.status === 'pending' ? 'is-accent' : 'is-success'"
+            >
+              {{ message.status === 'pending' ? '待审核' : '已通过' }}
+            </span>
+            <time :datetime="message.created_at">{{ formatDateTime(message.created_at) }}</time>
+          </header>
 
-    <LoadError v-if="error" :message="error" :busy="loading" @retry="reload()" />
-    <div v-else-if="loading && !loaded" class="message-list">
-      <p class="visually-hidden" role="status">正在加载你的留言……</p>
-      <div v-for="n in 2" :key="n" class="message-skeleton shimmer" aria-hidden="true"></div>
-    </div>
-    <div v-else-if="loaded && !messages.length" class="messages-empty">
-      <strong>还没有留言</strong>
-      <span>在留言板留下第一条留言后，可以在这里查看和修改。</span>
-    </div>
+          <p v-if="editingId !== message.id" class="own-message-content">{{ message.content }}</p>
 
-    <div v-else class="message-list" :class="{ 'is-refreshing': loading }">
-      <article
-        v-for="message in messages"
-        :key="message.id"
-        class="own-message"
-        :class="{ 'is-editing': editingId === message.id }"
-      >
-        <header class="own-message-head">
-          <span class="status-badge" :class="message.status">
-            {{ message.status === 'pending' ? '待审核' : '已通过' }}
-          </span>
-          <time :datetime="message.created_at">
-            {{ formatDateTime(message.created_at) }}
-          </time>
-        </header>
-
-        <p class="own-message-content">{{ message.content }}</p>
-
-        <div v-if="message.admin_reply" class="own-message-reply">
-          <div class="own-reply-head">
-            <span>站长回复</span>
-            <time v-if="message.replied_at" :datetime="message.replied_at">
-              {{ formatDateTime(message.replied_at) }}
-            </time>
+          <div v-if="message.admin_reply" class="own-message-reply">
+            <div class="own-message-head">
+              <span>站长回复</span>
+              <time v-if="message.replied_at" :datetime="message.replied_at">
+                {{ formatDateTime(message.replied_at) }}
+              </time>
+            </div>
+            <p class="own-message-content">{{ message.admin_reply }}</p>
           </div>
-          <p>{{ message.admin_reply }}</p>
-        </div>
 
-        <div v-if="editingId === message.id" class="own-message-editor">
-          <textarea
-            v-model="editContent"
-            class="acct-input"
-            rows="3"
-            maxlength="2000"
-            aria-label="修改留言内容"
-            :disabled="busy"
-          ></textarea>
-          <p class="acct-hint">
-            修改后会重新进入待审核状态，已有站长回复会被清除。
-          </p>
-          <div class="own-message-actions">
+          <div v-if="editingId === message.id" class="field own-message-editor">
+            <textarea
+              v-model="editContent"
+              class="input"
+              rows="3"
+              maxlength="2000"
+              aria-label="修改留言内容"
+              :disabled="busy"
+            ></textarea>
+            <p class="field-hint">修改后会重新进入待审核状态，已有站长回复会被清除。</p>
+            <div class="acct-actions">
+              <ActionButton
+                label="保存修改"
+                busy-label="保存中…"
+                done-label="已保存"
+                :busy="busy"
+                @click="saveEdit(message)"
+              />
+              <button
+                type="button"
+                class="btn btn-ghost"
+                :disabled="busy"
+                @click="editingId = null"
+              >
+                取消
+              </button>
+            </div>
+          </div>
+
+          <div v-else class="own-message-actions">
             <button
               type="button"
-              class="acct-secondary"
+              class="btn btn-ghost btn-sm"
               :disabled="busy"
-              @click="editingId = null"
+              @click="startEdit(message)"
             >
-              取消
+              编辑
             </button>
-            <ActionButton
-              label="保存修改"
-              busy-label="保存中……"
-              done-label="已保存"
-              :busy="busy"
-              @click="saveEdit(message)"
-            />
+            <button
+              type="button"
+              class="btn btn-ghost btn-sm"
+              :disabled="busy"
+              @click="removeMessage(message)"
+            >
+              删除
+            </button>
           </div>
-        </div>
+        </article>
+      </div>
 
-        <div v-else class="own-message-actions">
-          <button
-            type="button"
-            class="acct-text-button"
-            :disabled="busy"
-            @click="startEdit(message)"
-          >
-            编辑
-          </button>
-          <button
-            type="button"
-            class="acct-text-button is-danger"
-            :disabled="busy"
-            @click="removeMessage(message)"
-          >
-            删除
-          </button>
-        </div>
-      </article>
+      <ListPager
+        v-if="loaded && !error"
+        class="messages-pager"
+        :page="page"
+        :total-pages="totalPages"
+        :disabled="loading"
+        label="我的留言分页"
+        @change="changePage"
+      />
     </div>
-
-    <ListPager
-      v-if="loaded && !error"
-      class="messages-pager"
-      tone="admin"
-      :page="page"
-      :total-pages="totalPages"
-      :disabled="loading"
-      label="我的留言分页"
-      @change="changePage"
-    />
   </section>
 </template>
 
@@ -132,6 +128,7 @@ import { formatDateTime } from '../../utils/date.js'
 import ListPager from '../ListPager.vue'
 import LoadError from '../LoadError.vue'
 import ActionButton from '../ui/ActionButton.vue'
+import AppIcon from '../ui/AppIcon.vue'
 
 const {
   items: messages,
@@ -213,139 +210,82 @@ async function removeMessage(message) {
 
 <style src="./account.css"></style>
 <style scoped>
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
+.guestbook-link {
+  margin-top: var(--sp-3);
 }
-.heading-actions {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 14px;
+.messages {
+  min-width: 0;
 }
-.message-total {
-  color: var(--glass-muted);
-  font-size: 13px;
+.messages > .acct-message,
+.messages > [role='status'] > .acct-message {
+  margin-bottom: var(--sp-4);
 }
 .messages-empty {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  color: var(--glass-muted);
-  font-size: 14px;
-  line-height: 1.8;
+  color: var(--text-2);
 }
-.messages-empty strong {
-  color: #12263f;
-  font-size: 16px;
-}
-.message-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.acct-notice + .message-list,
-[role='status']:not(:empty) + .message-list {
-  margin-top: 14px;
-}
-.message-list.is-refreshing {
+.is-refreshing {
   opacity: 0.6;
 }
-.message-skeleton {
-  height: 108px;
-  border-radius: 18px;
-  background: rgba(255, 255, 255, 0.34);
-}
 .own-message {
-  padding: 16px 18px 12px;
-  border: 1px solid rgba(255, 255, 255, 0.7);
-  border-radius: 18px;
-  background: rgba(255, 255, 255, 0.36);
-  transition: background 0.3s ease;
+  display: block;
+  padding: var(--sp-5) 0 var(--sp-4);
+  border-top: 1px solid var(--line);
 }
-.own-message:hover,
-.own-message.is-editing {
-  background: rgba(255, 255, 255, 0.56);
+.own-message:first-of-type {
+  padding-top: 0;
+  border-top: none;
 }
 .own-message-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: var(--sp-1) var(--sp-3);
+  color: var(--text-2);
+  font-size: var(--fs-xs);
 }
-.own-message-head time,
-.own-reply-head time {
-  color: var(--glass-muted);
-  font-size: 11px;
-}
-.status-badge {
-  padding: 3px 11px;
-  border-radius: 999px;
-  font-size: 11px;
-}
-.status-badge.pending {
-  background: #fef3c7;
-  color: #854d0e;
-}
-.status-badge.approved {
-  background: #d1fae5;
-  color: #065f46;
+.own-message-head time {
+  color: var(--text-3);
 }
 .own-message-content {
-  margin: 12px 0 0;
-  color: var(--glass-text);
-  font-size: 14px;
-  line-height: 1.75;
+  margin-top: var(--sp-2);
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
 .own-message-reply {
-  margin-top: 12px;
-  padding: 12px 16px;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.6);
+  margin-top: var(--sp-4);
+  padding-left: var(--sp-4);
+  border-left: 2px solid var(--line-strong);
 }
-.own-reply-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  color: var(--glass-accent);
-  font-size: 12px;
-  font-weight: 600;
-}
-.own-reply-head time {
-  font-weight: 400;
-}
-.own-message-reply p {
-  margin: 6px 0 0;
-  color: var(--glass-text);
-  font-size: 13px;
-  line-height: 1.7;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
+.own-message-reply .own-message-content {
+  margin-top: var(--sp-1);
+  color: var(--text-2);
 }
 .own-message-editor {
-  margin-top: 14px;
+  margin-top: var(--sp-4);
 }
+/* 文字与上面的正文左对齐。 */
 .own-message-actions {
   display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 8px;
+  margin: var(--sp-2) 0 0 calc(-1 * var(--sp-3));
 }
 .messages-pager {
-  margin-top: 14px;
-  color: var(--glass-text);
+  margin-top: var(--sp-4);
 }
-@media (prefers-reduced-motion: reduce) {
-  .own-message {
-    transition: none;
+.line {
+  height: 14px;
+  margin-top: var(--sp-3);
+}
+.line.is-meta {
+  width: 120px;
+  margin-top: 0;
+}
+.line.is-short {
+  width: 60%;
+}
+@media (max-width: 900px) {
+  .guestbook-link {
+    min-height: 44px;
+    margin-top: 0;
   }
 }
 </style>

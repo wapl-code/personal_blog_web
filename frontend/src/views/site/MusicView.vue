@@ -1,138 +1,99 @@
 <template>
-  <section class="music-page">
-    <div class="music-inner">
-      <header v-reveal class="music-head">
-        <p class="eyebrow">WAPL · MUSIC</p>
-        <h1>音乐</h1>
-        <p class="subtitle">歌单来自外部音乐接口，歌词会跟随播放进度高亮。</p>
-      </header>
+  <section class="page music-page">
+    <div class="page-inner music-inner">
+      <PageHeader class="music-title" title="音乐" />
 
-      <div v-reveal="1" class="player-slot">
-        <MusicPlayer />
+      <div v-reveal class="music-player">
+        <MusicPlayer variant="full" />
       </div>
 
-      <div
-        class="view-tabs"
-        :class="{ second: activeTab === 'playlist' }"
-        role="tablist"
-        aria-label="音乐内容"
-      >
+      <div class="segmented music-tabs" role="tablist" aria-label="音乐内容">
         <button
           id="lyrics-tab"
           type="button"
-          class="view-tab"
-          :class="{ active: activeTab === 'lyrics' }"
           role="tab"
           :aria-selected="activeTab === 'lyrics'"
           aria-controls="music-lyrics"
           @click="activeTab = 'lyrics'"
         >
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M9 18V5l12-2v13" />
-            <circle cx="6" cy="18" r="3" />
-            <circle cx="18" cy="16" r="3" />
-          </svg>
-          <span>歌词</span>
+          歌词
         </button>
         <button
           id="playlist-tab"
           type="button"
-          class="view-tab"
-          :class="{ active: activeTab === 'playlist' }"
           role="tab"
           :aria-selected="activeTab === 'playlist'"
           aria-controls="music-playlist"
           @click="activeTab = 'playlist'"
         >
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M8 6h13M8 12h13M8 18h13" />
-            <circle cx="3.5" cy="6" r="1" fill="currentColor" stroke="none" />
-            <circle cx="3.5" cy="12" r="1" fill="currentColor" stroke="none" />
-            <circle cx="3.5" cy="18" r="1" fill="currentColor" stroke="none" />
-          </svg>
-          <span>播放列表</span>
+          播放列表
         </button>
       </div>
 
       <section
         v-if="activeTab === 'lyrics'"
         id="music-lyrics"
-        class="lyrics-view"
+        class="music-panel lyrics-view"
         role="tabpanel"
         aria-labelledby="lyrics-tab"
       >
-        <p v-if="music.currentTrack" class="lyrics-caption">
-          {{ music.currentTrack.title }} · {{ music.currentTrack.artist }}
-        </p>
-        <p v-if="loading && !music.currentTrack" class="lyrics-state">
-          正在加载音乐…
-        </p>
-        <p v-else-if="!music.currentTrack" class="lyrics-state">
+        <div
+          v-if="music.lyricState === 'loading' || (loading && !music.currentTrack)"
+          class="lyrics-skeleton"
+          role="status"
+        >
+          <span class="visually-hidden">
+            {{ music.currentTrack ? '正在读取歌词…' : '正在加载音乐…' }}
+          </span>
+          <span
+            v-for="width in [62, 48, 74, 40, 56]"
+            :key="width"
+            class="skeleton"
+            :style="{ width: `${width}%` }"
+          ></span>
+        </div>
+        <p v-else-if="!music.currentTrack" class="panel-state">
           {{ music.error || '播放歌曲后这里会显示歌词' }}
         </p>
-        <p
-          v-else-if="music.lyricState === 'loading'"
-          class="lyrics-state"
-        >
-          正在读取歌词…
-        </p>
-        <p
-          v-else-if="music.lyricState === 'error'"
-          class="lyrics-state error"
-          role="alert"
-        >
+        <p v-else-if="music.lyricState === 'error'" class="panel-state is-error" role="alert">
           {{ music.lyricError || '歌词加载失败' }}
         </p>
-        <p v-else-if="!music.lyricLines.length" class="lyrics-state">
-          这首歌暂时没有歌词
-        </p>
-        <div v-else class="lyrics-stage">
-          <div ref="lyricsContainer" class="lyrics-list">
-            <p
-              v-for="(line, index) in music.lyricLines"
-              :key="`${index}-${line.time}`"
-              :ref="(element) => setLyricElement(element, index)"
-              class="lyric-line"
-              :class="{ active: index === music.currentLyricIndex }"
-              :style="{ '--distance': lyricDistance(index) }"
-              :title="music.duration ? '点击跳到这一句' : undefined"
-              @click="seekToLine(line)"
-            >
-              {{ line.text }}
-            </p>
-          </div>
+        <p v-else-if="!music.lyricLines.length" class="panel-state">这首歌暂时没有歌词</p>
+        <div v-else ref="lyricsContainer" class="lyrics-list">
+          <p
+            v-for="(line, index) in music.lyricLines"
+            :key="`${index}-${line.time}`"
+            :ref="(element) => setLyricElement(element, index)"
+            class="lyric-line"
+            :class="{ active: index === music.currentLyricIndex }"
+            :style="{ '--distance': lyricDistance(index) }"
+            :title="music.duration ? '点击跳到这一句' : undefined"
+            @click="seekToLine(line)"
+          >
+            {{ line.text }}
+          </p>
         </div>
       </section>
 
       <section
         v-else
         id="music-playlist"
-        v-tilt="6"
-        class="playlist-card liquid-glass"
+        class="music-panel"
         role="tabpanel"
         aria-labelledby="playlist-tab"
-        aria-label="歌单"
       >
-        <p v-if="loading && !music.tracks.length" class="state">
-          正在读取歌单…
-        </p>
-        <p v-else-if="!music.tracks.length" class="state">
+        <div v-if="loading && !music.tracks.length" class="track-list" role="status">
+          <span class="visually-hidden">正在读取歌单…</span>
+          <span v-for="n in 6" :key="n" class="track-item">
+            <span class="track-index"></span>
+            <span class="skeleton track-cover"></span>
+            <span class="track-meta">
+              <span class="skeleton track-line"></span>
+              <span class="skeleton track-line is-short"></span>
+            </span>
+          </span>
+        </div>
+        <p v-else-if="!music.tracks.length" class="panel-state">
           {{ music.error || '歌单里暂时没有歌曲' }}
         </p>
         <div v-else ref="trackList" class="track-list">
@@ -141,14 +102,9 @@
             :key="track.id"
             type="button"
             class="track-item"
-            :class="{
-              active: track.id === music.currentTrackId,
-              unavailable: !track.audio_url
-            }"
+            :class="{ active: track.id === music.currentTrackId }"
             :disabled="!track.audio_url"
-            :aria-current="
-              track.id === music.currentTrackId ? 'true' : undefined
-            "
+            :aria-current="track.id === music.currentTrackId ? 'true' : undefined"
             @click="music.playTrack(track.id)"
           >
             <span class="track-index">
@@ -160,26 +116,25 @@
               >
                 <i></i><i></i><i></i>
               </span>
-              <template v-else>{{ formatTrackIndex(index) }}</template>
+              <template v-else>{{ index + 1 }}</template>
             </span>
-            <span class="track-cover">
+            <span class="frame track-cover">
               <img
                 v-if="track.cover_url && !brokenCovers.has(track.id)"
                 :src="track.cover_url"
                 alt=""
                 loading="lazy"
+                decoding="async"
                 referrerpolicy="no-referrer"
                 @error="markCoverBroken(track.id)"
               />
+              <AppIcon v-else name="music" />
             </span>
             <span class="track-meta">
-              <strong>{{ track.title }}</strong>
+              <strong :title="track.title">{{ track.title }}</strong>
               <span>{{ track.artist }}</span>
             </span>
-            <span
-              v-if="!music.isTrackAvailable(track)"
-              class="track-flag"
-            >
+            <span v-if="!music.isTrackAvailable(track)" class="track-flag">
               {{ track.audio_url ? '播放失败，点击重试' : '无音源' }}
             </span>
           </button>
@@ -192,6 +147,8 @@
 <script setup>
 import { computed, nextTick, reactive, ref, watch } from 'vue'
 import MusicPlayer from '../../components/MusicPlayer.vue'
+import AppIcon from '../../components/ui/AppIcon.vue'
+import PageHeader from '../../components/ui/PageHeader.vue'
 import { prefersReducedMotion } from '../../utils/motion.js'
 import { useMusicStore } from '../../stores/music.js'
 
@@ -203,16 +160,12 @@ const trackList = ref(null)
 const lyricElements = []
 // 超过这个距离的歌词不再继续变淡。
 const MAX_DISTANCE = 5
-// 当前句停在歌词区域偏上的位置，首屏就能看到；与样式里的上内边距一致。
+// 当前句停在歌词区域偏上的位置，下面留给还没唱到的内容。
 const FOCUS_RATIO = 0.3
 
 const loading = computed(
   () => music.isLoading || (!music.initialized && !music.error)
 )
-
-function formatTrackIndex(index) {
-  return String(index + 1).padStart(2, '0')
-}
 
 function markCoverBroken(trackId) {
   brokenCovers.add(trackId)
@@ -278,342 +231,199 @@ watch(
 
 <style scoped>
 .music-page {
-  height: 100%;
-  overflow-x: hidden;
-  overflow-y: auto;
-  padding: 36px 48px 40px;
-  color: #fff;
+  padding-bottom: var(--sp-5);
 }
+/* 整页占满一屏：播放器停在左侧，只有右侧的歌词和歌单滚动。矮屏时封面跟着缩小。 */
 .music-inner {
-  width: 100%;
-  max-width: 1080px;
-  margin: 0 auto;
-}
-.music-head {
-  margin-bottom: 20px;
-}
-.eyebrow {
-  margin: 0 0 6px;
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.18em;
-  opacity: 0.78;
-}
-h1 {
-  margin: 0;
-  font-size: 34px;
-  line-height: 1.2;
-}
-.subtitle {
-  margin: 8px 0 0;
-  font-size: 14px;
-  opacity: 0.82;
-}
-.player-slot {
-  min-height: 260px;
-  height: 260px;
-  flex-shrink: 0;
-}
-.view-tabs {
-  position: sticky;
-  top: 12px;
-  z-index: 10;
+  --player: clamp(240px, calc(100dvh - 440px), 340px);
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
-  margin: 18px 0;
-  padding: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.55);
-  border-radius: 20px;
-  background: rgba(255, 255, 255, 0.34);
-  box-shadow: 0 10px 28px rgba(18, 38, 63, 0.18);
-  -webkit-backdrop-filter: var(--liquid-filter);
-  backdrop-filter: var(--liquid-filter);
+  grid-template-areas:
+    'title tabs'
+    'player panel';
+  grid-template-columns: var(--player) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  column-gap: var(--sp-8);
+  height: 100%;
+  min-height: 600px;
 }
-/* 选中标签的白底是一整块滑块，在两个标签之间滑动。 */
-.view-tabs::before {
-  position: absolute;
-  top: 6px;
-  bottom: 6px;
-  left: 6px;
-  width: calc(50% - 9px);
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.92);
-  box-shadow: 0 6px 18px rgba(18, 38, 63, 0.16);
-  content: '';
-  transition: transform 0.5s var(--ease-out);
+.music-title {
+  grid-area: title;
 }
-.view-tabs.second::before {
-  transform: translateX(calc(100% + 6px));
+.music-player {
+  grid-area: player;
 }
-.view-tab {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 11px 14px;
-  border: none;
-  border-radius: 14px;
-  background: transparent;
-  color: var(--glass-muted);
-  font: inherit;
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background 0.2s ease, color 0.3s ease;
+.music-tabs {
+  grid-area: tabs;
+  align-self: start;
+  justify-self: start;
+  margin-top: 3px;
 }
-.view-tab:hover:not(.active) {
-  background: rgba(255, 255, 255, 0.25);
-  color: #22344c;
+.music-panel {
+  grid-area: panel;
+  min-width: 0;
+  min-height: 0;
 }
-.view-tab.active {
-  color: var(--glass-accent);
+.panel-state {
+  color: var(--text-2);
 }
-.view-tab:focus-visible,
-.track-item:focus-visible {
-  outline: 2px solid #4f46e5;
-  outline-offset: -3px;
+.panel-state.is-error {
+  color: var(--danger);
 }
-.view-tab svg {
-  width: 18px;
-  height: 18px;
-  flex: none;
-}
+
 .lyrics-view {
-  position: relative;
-  isolation: isolate;
-  width: 100%;
-  max-width: 960px;
-  margin: 12px auto 0;
-  padding: 0 8px 24px;
-  color: #f8fafc;
-  perspective: 1200px;
-  perspective-origin: 50% 50%;
+  container-type: size;
 }
-.lyrics-view,
-.playlist-card {
-  animation: panel-in 0.6s var(--ease-out);
+.lyrics-skeleton {
+  display: grid;
+  gap: var(--sp-5);
 }
-@keyframes panel-in {
-  from {
-    opacity: 0;
-    translate: 0 22px;
-  }
-}
-.lyrics-view::before {
-  position: absolute;
-  inset: 60px -40px 1px;
-  z-index: -1;
-  background: radial-gradient(
-    ellipse at 50% 50%,
-    rgba(2, 6, 23, 0.52) 0%,
-    rgba(2, 6, 23, 0.28) 48%,
-    rgba(2, 6, 23, 0) 78%
-  );
-  filter: blur(18px);
-  content: '';
-  pointer-events: none;
-}
-.lyrics-caption {
-  margin: 0 0 16px;
-  color: rgba(226, 232, 240, 0.78);
-  font-size: 13px;
-  line-height: 1.5;
-  text-shadow: 0 2px 12px rgba(2, 6, 23, 0.7);
-}
-.lyrics-state {
-  margin: 0;
-  padding: 18px 0;
-  color: rgba(226, 232, 240, 0.82);
-  font-size: 15px;
-  line-height: 1.8;
-  text-shadow: 0 2px 12px rgba(2, 6, 23, 0.7);
-}
-.lyrics-state.error {
-  color: #fecaca;
+.lyrics-skeleton .skeleton {
+  height: 28px;
 }
 .lyrics-list {
-  --lyrics-height: clamp(420px, 56vh, 620px);
   position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  height: var(--lyrics-height);
-  box-sizing: border-box;
-  padding: calc(var(--lyrics-height) * 0.3) 0 calc(var(--lyrics-height) * 0.6);
-  overflow-y: auto;
-  overflow-x: hidden;
+  height: 100%;
+  /* 底部留白让最后一句也能停在焦点位置。 */
+  padding: var(--sp-2) 0 65cqh;
+  overflow: hidden auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
-  -webkit-mask-image: linear-gradient(transparent, #000 22%, #000 68%, transparent);
-  mask-image: linear-gradient(transparent, #000 22%, #000 68%, transparent);
-}
-.lyrics-stage {
-  width: 100%;
-  transform: rotateY(26deg) rotateX(3deg);
-  transform-origin: center center;
-  will-change: transform;
+  mask-image: linear-gradient(transparent, #000 var(--sp-5), #000 68%, transparent);
 }
 .lyrics-list::-webkit-scrollbar {
   display: none;
 }
-/* 离当前句越远越淡、越模糊，形成景深；当前句用缩放放大，不改变排版，滚动位置更准。 */
+/* 离当前句越远越淡；字号始终一致，换句时不会重新排版。 */
 .lyric-line {
   width: fit-content;
-  max-width: 66%;
-  margin: 0;
-  padding: 10px 0;
-  color: #f1f5f9;
+  max-width: 100%;
+  padding: var(--sp-3) 0;
+  color: var(--text-2);
   cursor: pointer;
-  filter: blur(calc(max(0, var(--distance) - 1) * 0.55px));
-  font-size: 24px;
-  font-weight: 500;
-  line-height: 1.65;
+  font-size: var(--fs-xl);
+  font-weight: 600;
+  line-height: 1.45;
+  opacity: calc(0.8 - var(--distance) * 0.07);
   overflow-wrap: anywhere;
-  text-shadow:
-    0 2px 5px rgba(2, 6, 23, 0.95),
-    0 0 24px rgba(2, 6, 23, 0.65);
-  opacity: calc(0.86 - var(--distance) * 0.11);
-  transform-origin: left center;
-  transition:
-    transform 0.6s var(--ease-out),
-    opacity 0.5s ease,
-    filter 0.5s ease;
+  transition: color var(--dur-3) ease, opacity var(--dur-3) ease;
 }
-/* 手动浏览歌词时全部清晰显示。 */
+/* 手动浏览歌词时不再变淡。 */
 .lyrics-list:hover .lyric-line:not(.active) {
-  filter: none;
-  opacity: 0.78;
+  opacity: 0.8;
 }
 .lyrics-list .lyric-line:not(.active):hover {
+  color: var(--text-1);
   opacity: 1;
 }
 .lyric-line.active {
-  color: #fff;
-  filter: none;
-  font-weight: 600;
+  color: var(--accent);
   opacity: 1;
-  transform: scale(1.48);
-  text-shadow:
-    0 4px 14px rgba(2, 6, 23, 0.92),
-    0 0 36px rgba(125, 211, 252, 0.38);
 }
-.playlist-card {
-  display: flex;
-  flex-direction: column;
-  max-height: 620px;
-  padding: 16px 18px;
-  overflow: hidden;
-  border-radius: 28px;
-  color: #22344c;
-}
-.state {
-  margin: 0;
-  padding: 12px 2px;
-  color: var(--glass-muted);
-  font-size: 14px;
-  line-height: 1.7;
-}
+
 .track-list {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-height: 0;
+  position: relative;
+  height: 100%;
   overflow-y: auto;
-  padding-right: 4px;
-  scrollbar-color: rgba(30, 58, 95, 0.35) transparent;
-  scrollbar-width: thin;
+  overscroll-behavior: contain;
 }
 .track-item {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: var(--sp-4);
   width: 100%;
-  padding: 9px 12px;
-  border: 1px solid transparent;
-  border-radius: 14px;
+  min-height: 64px;
+  padding: var(--sp-2) var(--sp-3) var(--sp-2) 0;
+  border: none;
+  border-bottom: 1px solid var(--line);
   background: transparent;
-  color: #22344c;
+  color: var(--text-1);
   text-align: left;
-  cursor: pointer;
-  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+  transition: background var(--dur-1) ease;
 }
-.track-item:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.5);
+button.track-item:hover:not(:disabled) {
+  background: var(--surface-1);
 }
-.track-item .track-cover {
-  transition: transform 0.4s var(--ease-spring), box-shadow 0.3s ease;
+.track-item:focus-visible {
+  outline-offset: -2px;
 }
-.track-item:hover:not(:disabled) .track-cover {
-  box-shadow: 0 8px 18px rgba(18, 38, 63, 0.24);
-  transform: scale(1.1);
-}
-.track-item.active {
-  border-color: rgba(129, 140, 248, 0.26);
-  background: linear-gradient(
-    90deg,
-    rgba(255, 255, 255, 0.72),
-    rgba(255, 255, 255, 0.4)
-  );
-  color: var(--glass-accent);
-}
-.track-item.unavailable {
-  opacity: 0.7;
-  cursor: not-allowed;
+.track-item:disabled :is(.track-cover, strong) {
+  opacity: 0.5;
 }
 .track-index {
   display: grid;
-  width: 26px;
-  flex-shrink: 0;
+  flex: none;
+  width: 32px;
   place-items: center;
-  color: var(--glass-muted);
-  font-family: var(--font-mono);
-  font-size: 12px;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
   font-variant-numeric: tabular-nums;
 }
-.track-item.active .track-index {
-  color: var(--glass-accent);
+.track-cover {
+  display: grid;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: var(--r-sm);
+  color: var(--text-3);
+}
+.track-meta {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.track-meta > :not(.skeleton) {
+  overflow: hidden;
+  line-height: var(--lh-ui);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.track-meta strong {
+  font-weight: 500;
+}
+.track-meta span {
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+.track-line {
+  width: 40%;
+  height: 14px;
+}
+.track-line.is-short {
+  width: 22%;
+  height: 12px;
+  margin-top: var(--sp-2);
+}
+.track-item.active :is(strong, .track-index) {
+  color: var(--accent);
+}
+.track-flag {
+  flex: none;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
 }
 .track-wave {
-  display: inline-flex;
+  display: flex;
   align-items: flex-end;
-  justify-content: center;
   gap: 2px;
-  width: 16px;
-  height: 16px;
+  height: 14px;
 }
 .track-wave i {
   width: 2px;
   height: 100%;
-  border-radius: 2px;
   background: currentColor;
   transform-origin: bottom;
   animation: wave 0.9s ease-in-out infinite;
 }
 .track-wave i:nth-child(2) {
-  animation-delay: 0.15s;
+  animation-delay: -0.6s;
 }
 .track-wave i:nth-child(3) {
-  animation-delay: 0.3s;
+  animation-delay: -0.3s;
 }
 .track-wave.paused i {
   animation-play-state: paused;
-  opacity: 0.7;
-}
-@media (prefers-reduced-motion: reduce) {
-  .track-wave i {
-    animation: none;
-  }
-  .lyric-line,
-  .view-tabs::before,
-  .track-item .track-cover {
-    transition: none;
-  }
-  .lyrics-view,
-  .playlist-card {
-    animation: none;
-  }
 }
 @keyframes wave {
   0%,
@@ -624,101 +434,59 @@ h1 {
     transform: scaleY(1);
   }
 }
-.track-cover {
-  position: relative;
-  display: grid;
-  width: 42px;
-  height: 42px;
-  flex-shrink: 0;
-  place-items: center;
-  overflow: hidden;
-  border-radius: 10px;
-  background: linear-gradient(
-    135deg,
-    rgba(191, 219, 254, 0.85),
-    rgba(251, 207, 232, 0.8)
-  );
-  color: #6366f1;
-  font-size: 18px;
-}
-.track-cover::before {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  content: '♪';
-  color: #6366f1;
-  font-size: 18px;
-}
-.track-cover img {
-  position: relative;
-  z-index: 1;
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.track-meta {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-.track-meta strong,
-.track-meta span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.track-meta strong {
-  font-size: 14px;
-}
-.track-meta span {
-  color: var(--glass-muted);
-  font-size: 12px;
-}
-.track-item.active .track-meta strong,
-.track-item.active .track-meta span {
-  color: var(--glass-accent);
-}
-.track-flag {
-  flex-shrink: 0;
-  color: var(--glass-danger);
-  font-size: 11px;
+
+@media (max-width: 1200px) {
+  .music-inner {
+    --player: clamp(240px, calc(100dvh - 440px), 300px);
+    column-gap: var(--sp-7);
+  }
 }
 @media (max-width: 900px) {
-  .music-page {
-    padding: 26px 22px 32px;
+  .music-inner {
+    grid-template-areas:
+      'title'
+      'player'
+      'tabs'
+      'panel';
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto minmax(0, 1fr);
   }
-  .view-tabs {
-    top: 8px;
+  .music-title {
+    margin-bottom: var(--sp-5);
+  }
+  .music-tabs {
+    margin: var(--sp-5) 0 var(--sp-3);
   }
 }
-@media (max-width: 700px) {
+@media (max-width: 600px) {
   .music-page {
-    padding: 22px 16px 28px;
+    padding-bottom: 0;
   }
-  .lyrics-view {
-    padding: 6px 2px 40px;
-  }
-  .lyrics-stage {
-    transform: rotateY(14deg) rotateX(2deg);
+  .music-title {
+    margin-bottom: var(--sp-4);
   }
   .lyric-line {
-    max-width: 74%;
-    font-size: 21px;
-  }
-  .lyric-line.active {
-    transform: scale(1.32);
+    padding: var(--sp-2) 0;
+    font-size: var(--fs-lg);
   }
   .track-item {
-    gap: 10px;
-    padding: 8px;
+    gap: var(--sp-3);
+    padding-right: 0;
   }
-  .track-cover {
-    width: 38px;
-    height: 38px;
+  .track-index {
+    width: 24px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .track-wave i {
+    animation: none;
+  }
+  .track-wave i:nth-child(odd) {
+    transform: scaleY(0.6);
+  }
+  .lyric-line,
+  .track-item {
+    transition: none;
   }
 }
 </style>

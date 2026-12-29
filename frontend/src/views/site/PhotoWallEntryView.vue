@@ -1,93 +1,58 @@
 <template>
-  <section class="photos-entry">
-    <div class="photos-entry-inner">
-      <header class="photos-entry-header">
-        <p class="photos-kicker">WAPL · PHOTO WALL</p>
-        <h1>照片墙</h1>
-        <p class="photos-lead">把一些喜欢的瞬间放在这里，转动照片球，慢慢看。</p>
-      </header>
+  <section class="page">
+    <div class="page-inner">
+      <PageHeader title="照片墙" :lead="photos.length ? `共 ${photos.length} 张照片` : ''">
+        <RouterLink v-if="photos.length" to="/photos/wall" class="btn btn-primary">
+          进入照片球
+          <AppIcon name="arrow-right" :size="16" />
+        </RouterLink>
+      </PageHeader>
 
       <LoadError v-if="error" :message="error" @retry="loadPhotos" />
-      <div v-else-if="loading" class="photos-skeleton shimmer">
-        <p class="photos-loading" role="status">正在打开照片墙……</p>
+      <div v-else-if="loading" class="collage" role="status">
+        <span class="visually-hidden">正在打开照片墙…</span>
+        <span
+          v-for="tile in SKELETON_TILES"
+          :key="tile.index"
+          class="tile skeleton"
+          :class="tile.shape"
+        ></span>
       </div>
-      <div
-        v-else-if="loaded && !photos.length"
-        v-tilt="12"
-        class="photos-empty liquid-glass"
-      >
-        <strong>照片墙还没有照片</strong>
-        <span>在后台挑选照片之后，这里就可以进入了。</span>
-        <RouterLink
-          v-if="isAdmin"
-          to="/admin/photo-wall"
-          class="photos-admin-link"
-        >
+      <EmptyState v-else-if="loaded && !photos.length" title="照片墙还没有照片">
+        <RouterLink v-if="isAdmin" to="/admin/photo-wall" class="btn btn-secondary">
           去后台挑选照片
         </RouterLink>
-      </div>
+      </EmptyState>
 
       <template v-else-if="photos.length">
-        <article v-reveal v-tilt="8" class="photos-entry-card liquid-glass">
-          <!-- 与右侧按钮去同一个地方，读屏和键盘只需要按钮。 -->
-          <RouterLink
-            to="/photos/wall"
-            class="photos-fan"
-            tabindex="-1"
-            aria-hidden="true"
+        <div class="collage" role="group" aria-label="照片预览">
+          <button
+            v-for="tile in tiles"
+            :key="photos[tile.index].id"
+            v-reveal="tile.index"
+            type="button"
+            class="tile zoom-parent"
+            :class="tile.shape"
+            :aria-label="`查看${photos[tile.index].alt}`"
+            @click="openPhoto($event, tile.index)"
           >
-            <span
-              v-for="photo in fan"
-              :key="photo.id"
-              class="fan-photo"
-              :style="{ '--offset': photo.offset, '--depth': Math.abs(photo.offset) }"
-            >
-              <img :src="mediaUrl(photo.url, 600)" alt="" decoding="async" />
+            <span class="frame is-zoom">
+              <img
+                v-if="!broken.has(photos[tile.index].id)"
+                :src="mediaUrl(photos[tile.index].url, TILE_WIDTH[tile.shape[0]])"
+                alt=""
+                :loading="tile.index < 5 ? 'eager' : 'lazy'"
+                decoding="async"
+                @error="broken.add(photos[tile.index].id)"
+              />
+              <span v-else class="tile-broken"><AppIcon name="photo" :size="24" /></span>
             </span>
-          </RouterLink>
-
-          <div class="photos-entry-copy">
-            <p class="photos-entry-kicker">OPEN GALLERY</p>
-            <h2>{{ photos.length }} 张照片，等你转动</h2>
-            <p>
-              拖动照片球旋转，点击照片查看大图。进入照片墙后会打开单独的全屏页面。
-            </p>
-            <RouterLink to="/photos/wall" class="photos-enter-button">
-              进入照片墙
-              <span aria-hidden="true">→</span>
-            </RouterLink>
-          </div>
-        </article>
-
-        <div v-if="film.length" v-reveal="2" class="film" role="group" aria-label="照片预览">
-          <div v-for="(row, rowIndex) in film" :key="rowIndex" class="film-row">
-            <div
-              class="film-track"
-              :class="{ 'is-reverse': rowIndex % 2 }"
-              :style="{ animationDuration: `${row.length * 7}s` }"
-            >
-              <!-- 同样的照片排两遍，滚到一半时接回开头。 -->
-              <div v-for="copy in 2" :key="copy" class="film-half" :aria-hidden="copy === 2">
-                <button
-                  v-for="photo in row"
-                  :key="photo.id"
-                  type="button"
-                  class="film-photo"
-                  :tabindex="copy === 2 ? -1 : 0"
-                  :aria-label="`查看${photo.alt}`"
-                  @click="openPhoto($event, photo)"
-                >
-                  <img
-                    :src="mediaUrl(photo.url, 400)"
-                    alt=""
-                    loading="lazy"
-                    decoding="async"
-                  />
-                </button>
-              </div>
-            </div>
-          </div>
+          </button>
         </div>
+        <RouterLink v-if="photos.length > tiles.length" to="/photos/wall" class="text-link more">
+          还有 {{ photos.length - tiles.length }} 张，在照片球里看
+          <AppIcon name="arrow-right" :size="16" />
+        </RouterLink>
       </template>
     </div>
 
@@ -96,43 +61,57 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref, shallowRef } from 'vue'
+import { computed, onMounted, reactive, ref, shallowRef } from 'vue'
 import { errorMessage } from '../../api/http.js'
 import { listPhotoWall } from '../../api/photoWall.js'
 import PhotoViewer from '../../components/community/PhotoViewer.vue'
 import LoadError from '../../components/LoadError.vue'
+import AppIcon from '../../components/ui/AppIcon.vue'
+import EmptyState from '../../components/ui/EmptyState.vue'
+import PageHeader from '../../components/ui/PageHeader.vue'
 import { useAuthStore } from '../../stores/auth.js'
 import { mediaUrl } from '../../utils/media.js'
 
-const FAN_SIZE = 5
-// 照片太少时循环滚动会露出重复，只显示扇形预览。
-const FILM_MIN = 8
-const FILM_TWO_ROWS = 16
+const MAX_TILES = 18
+const TILE_WIDTH = { wide: 1600, big: 1200, tall: 600, small: 600 }
+// 每一块占满 4 列 2 行（窄屏 2 列 4 行），任意张数拼出来都是完整的矩形。
+const BLOCKS = {
+  1: ['wide'],
+  2: ['big', 'big'],
+  3: ['big', 'tall', 'tall'],
+  4: ['big', 'tall', 'small', 'small'],
+  5: ['big', 'small', 'small', 'small', 'small']
+}
+// 大图依次靠左、靠右、居中。
+const SIDES = ['at-left', 'at-right', 'at-center']
+const SKELETON_TILES = collageTiles(9)
 
 const authStore = useAuthStore()
 const photos = shallowRef([])
 const loading = ref(true)
 const loaded = ref(false)
 const error = ref('')
+const broken = reactive(new Set())
 const viewerIndex = ref(-1)
 const viewerOrigin = shallowRef(null)
 
 const isAdmin = computed(() => authStore.isAdmin)
-// 第一张放在最中间，其余依次向两边展开。
-const fan = computed(() => {
-  const picked = photos.value.slice(0, FAN_SIZE)
-  return picked.map((photo, index) => {
-    const step = Math.ceil(index / 2)
-    return { ...photo, offset: index % 2 ? -step : step }
-  })
-})
-const film = computed(() => {
-  const all = photos.value
-  if (all.length < FILM_MIN) return []
-  if (all.length < FILM_TWO_ROWS) return [all]
-  const middle = Math.ceil(all.length / 2)
-  return [all.slice(0, middle), all.slice(middle)]
-})
+const tiles = computed(() => collageTiles(Math.min(photos.value.length, MAX_TILES)))
+
+/** 5 张一块和 4 张一块交替；不让最后一块只剩一张。 */
+function collageTiles(count) {
+  const result = []
+  for (let block = 0; result.length < count; block += 1) {
+    const left = count - result.length
+    const want = block % 2 ? 4 : 5
+    const size = left <= 5 ? left : left - want === 1 ? want - 1 : want
+    for (const shape of BLOCKS[size]) {
+      const side = shape === 'big' && size > 2 ? SIDES[block % SIDES.length] : ''
+      result.push({ index: result.length, shape: [shape, side] })
+    }
+  }
+  return result
+}
 
 async function loadPhotos() {
   loading.value = true
@@ -151,307 +130,76 @@ async function loadPhotos() {
   }
 }
 
-function openPhoto(event, photo) {
+function openPhoto(event, index) {
   viewerOrigin.value = event.currentTarget.getBoundingClientRect()
-  viewerIndex.value = photos.value.indexOf(photo)
+  viewerIndex.value = index
 }
 
 onMounted(loadPhotos)
 </script>
 
 <style scoped>
-.photos-entry {
-  height: 100%;
-  overflow-x: hidden;
-  overflow-y: auto;
-  padding: 36px 48px;
+.page-inner {
+  container-type: inline-size;
 }
-.photos-entry-inner {
-  display: flex;
-  flex-direction: column;
-  gap: 26px;
-  width: 100%;
-  max-width: 1180px;
-  margin: 0 auto;
-}
-.photos-entry-header {
-  color: #fff;
-}
-.photos-kicker {
-  margin: 0 0 10px;
-  color: rgba(255, 255, 255, 0.68);
-  font-size: 11px;
-  letter-spacing: 3px;
-}
-.photos-entry-header h1 {
-  margin: 0 0 10px;
-  font-size: 34px;
-}
-.photos-lead {
-  margin: 0;
-  color: rgba(255, 255, 255, 0.82);
-  font-size: 14px;
-  line-height: 1.7;
-}
-.photos-skeleton {
-  height: 400px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  border-radius: 30px;
-  background: rgba(255, 255, 255, 0.16);
-}
-.photos-loading {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-.photos-empty {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding: 24px 26px;
-  border-radius: 20px;
-  color: var(--glass-text);
-  font-size: 14px;
-  line-height: 1.7;
-}
-.photos-empty strong {
-  color: #12263f;
-  font-size: 20px;
-}
-.photos-entry-card {
+.collage {
   display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-  gap: clamp(20px, 3vw, 44px);
-  align-items: center;
-  padding: clamp(20px, 2.6vw, 34px);
-  border-radius: 30px;
-  color: #12263f;
+  grid-auto-flow: dense;
+  grid-auto-rows: 17cqw;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--sp-2);
 }
-
-/* 一叠照片，鼠标移上来时像扇子一样展开。 */
-.photos-fan {
-  position: relative;
-  display: block;
-  height: clamp(280px, 27vw, 350px);
-  container-type: size;
-}
-.fan-photo {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  z-index: calc(5 - var(--depth));
-  height: 78cqh;
-  aspect-ratio: 3 / 4;
-  box-sizing: border-box;
-  overflow: hidden;
-  border: 6px solid #fff;
-  border-radius: 16px;
-  background: #dbe4f0;
-  box-shadow: 0 18px 40px rgba(4, 12, 28, 0.32);
-  transform: translate(-50%, -50%) translateX(calc(var(--offset) * 9cqw))
-    translateY(calc(var(--depth) * 2.4cqh)) rotate(calc(var(--offset) * 5deg))
-    scale(calc(1 - var(--depth) * 0.06));
-  transition:
-    transform 0.8s var(--ease-out),
-    box-shadow 0.4s ease;
-}
-.photos-entry-card:hover .fan-photo,
-.photos-entry-card:focus-within .fan-photo {
-  transform: translate(-50%, -50%) translateX(calc(var(--offset) * 15cqw))
-    translateY(calc(var(--depth) * var(--depth) * 2.6cqh)) rotate(calc(var(--offset) * 9deg))
-    scale(calc(1 - var(--depth) * 0.06));
-}
-.fan-photo img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  border-radius: 10px;
-  object-fit: cover;
-}
-.photos-entry-kicker {
-  margin: 0 0 10px;
-  color: var(--glass-accent);
-  font-size: 11px;
-  letter-spacing: 3px;
-}
-.photos-entry-copy h2 {
-  margin: 0 0 12px;
-  font-size: 26px;
-  line-height: 1.3;
-}
-.photos-entry-copy > p:not(.photos-entry-kicker) {
-  max-width: 430px;
-  margin: 0;
-  color: var(--glass-text);
-  font-size: 15px;
-  line-height: 1.8;
-}
-.photos-enter-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 48px;
-  margin-top: 24px;
-  padding: 0 26px;
-  border-radius: 999px;
-  background: linear-gradient(120deg, #1d4ed8, #6d28d9);
-  box-shadow:
-    0 14px 30px rgba(67, 56, 202, 0.36),
-    inset 0 1px 0 rgba(255, 255, 255, 0.35);
-  color: #fff;
-  font-size: 15px;
-  font-weight: 600;
-  text-decoration: none;
-  transition:
-    translate 0.3s var(--ease-out),
-    box-shadow 0.3s ease;
-}
-.photos-enter-button span {
-  transition: translate 0.4s var(--ease-spring);
-}
-.photos-enter-button:hover {
-  box-shadow:
-    0 18px 38px rgba(67, 56, 202, 0.5),
-    inset 0 1px 0 rgba(255, 255, 255, 0.35);
-  translate: 0 -2px;
-}
-.photos-enter-button:hover span {
-  translate: 6px 0;
-}
-.photos-enter-button:focus-visible,
-.photos-admin-link:focus-visible {
-  outline: 2px solid #1d4ed8;
-  outline-offset: 3px;
-}
-.photos-admin-link {
-  align-self: flex-start;
-  margin-top: 8px;
-  color: var(--glass-link);
-  font-size: 13px;
-  text-decoration: none;
-}
-.photos-admin-link:hover {
-  text-decoration: underline;
-}
-
-/* 胶片：两行照片缓慢地向相反方向滑动，鼠标移上来或聚焦时停下。 */
-.film {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  overflow: hidden;
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
-  mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
-}
-.film-row {
-  padding: 6px 0;
-}
-.film-track {
-  display: flex;
-  width: max-content;
-  animation: film-slide 100s linear infinite;
-}
-.film-track.is-reverse {
-  animation-direction: reverse;
-}
-.film:hover .film-track,
-.film:focus-within .film-track {
-  animation-play-state: paused;
-}
-@keyframes film-slide {
-  to {
-    transform: translateX(-50%);
-  }
-}
-.film-half {
-  display: flex;
-  gap: 12px;
-  padding-right: 12px;
-}
-.film-photo {
-  position: relative;
-  width: 168px;
-  height: 112px;
-  flex: none;
+.tile {
   padding: 0;
-  overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.5);
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.16);
-  box-shadow: 0 10px 24px rgba(4, 12, 28, 0.28);
+  border: none;
+  border-radius: var(--r-md);
+  background: none;
   cursor: zoom-in;
-  transition:
-    scale 0.4s var(--ease-out),
-    border-color 0.3s ease;
 }
-.film-photo img {
+.tile.skeleton {
+  background: var(--surface-2);
+}
+.tile .frame {
   display: block;
-  width: 100%;
   height: 100%;
-  object-fit: cover;
 }
-.film-photo:hover {
-  z-index: 1;
-  border-color: #fff;
-  scale: 1.07;
+.big {
+  grid-row: span 2;
+  grid-column: span 2;
 }
-.film-photo:focus-visible {
-  outline: 3px solid #7dd3fc;
-  outline-offset: -3px;
+.big.at-right {
+  grid-column: 3 / span 2;
 }
-@media (max-width: 900px) {
-  .photos-entry {
-    padding: 24px 20px;
-  }
-  .photos-entry-card {
-    grid-template-columns: minmax(0, 1fr);
-    padding: 22px 20px 26px;
-  }
-  .photos-fan {
-    height: 250px;
-  }
-  .photos-entry-copy h2 {
-    font-size: 22px;
-  }
-  .photos-admin-link {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-  }
-  .film-photo {
-    width: 132px;
-    height: 92px;
-  }
+.big.at-center {
+  grid-column: 2 / span 2;
 }
-/* 触屏没有悬停，直接展开一些。 */
-@media (hover: none) {
-  .fan-photo {
-    transform: translate(-50%, -50%) translateX(calc(var(--offset) * 14cqw))
-      translateY(calc(var(--depth) * var(--depth) * 2.2cqh)) rotate(calc(var(--offset) * 7deg))
-      scale(calc(1 - var(--depth) * 0.06));
-  }
+.wide {
+  grid-row: span 2;
+  grid-column: span 4;
 }
-@media (prefers-reduced-motion: reduce) {
-  .fan-photo,
-  .film-photo,
-  .photos-enter-button,
-  .photos-enter-button span {
-    transition: none;
+.tall {
+  grid-row: span 2;
+}
+.tile-broken {
+  display: grid;
+  height: 100%;
+  place-items: center;
+  color: var(--text-3);
+}
+.more {
+  min-height: 44px;
+  margin-top: var(--sp-4);
+}
+@media (max-width: 600px) {
+  .collage {
+    grid-auto-rows: 36cqw;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .film-row {
-    padding-bottom: 10px;
-    overflow-x: auto;
-    scrollbar-color: rgba(255, 255, 255, 0.45) transparent;
-    scrollbar-width: thin;
-  }
-  .film-track {
-    animation: none;
-  }
-  .film-half[aria-hidden='true'] {
-    display: none;
+  .big,
+  .big.at-right,
+  .big.at-center,
+  .wide {
+    grid-column: span 2;
   }
 }
 </style>

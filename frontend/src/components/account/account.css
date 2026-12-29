@@ -1,193 +1,43 @@
-/* 账号设置页各区块共用的样式，类名统一以 acct- 开头。 */
-.acct-card {
-  padding: 26px;
-  border-radius: 26px;
-  color: var(--glass-text);
+/* 设置页各区块共用：左侧标题，右侧内容，区块之间用细线分隔。 */
+.acct-section {
+  display: grid;
+  grid-template-columns: 184px minmax(0, 1fr);
+  gap: var(--sp-5) var(--sp-7);
+  padding: var(--sp-6) 0 var(--sp-7);
+  border-top: 1px solid var(--line);
 }
-.acct-heading {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 20px;
+.acct-head h2 {
+  font-size: var(--fs-md);
 }
-.acct-heading h2 {
-  margin: 0;
-  color: #12263f;
-  font-size: 20px;
-  line-height: 1.4;
-}
-.acct-hint {
-  margin: 4px 0 0;
-  color: var(--glass-muted);
-  font-size: 12px;
-  line-height: 1.65;
-}
-.acct-label {
-  display: block;
-  margin-bottom: 7px;
-  color: var(--glass-text);
-  font-size: 13px;
-}
-.acct-input {
-  width: 100%;
-  min-height: 44px;
-  box-sizing: border-box;
-  padding: 10px 14px;
-  border: 1px solid rgba(255, 255, 255, 0.85);
-  border-radius: 13px;
-  outline: none;
-  background: rgba(255, 255, 255, 0.56);
-  color: #12263f;
-  font: inherit;
-  font-size: 14px;
-  transition:
-    background 0.3s ease,
-    border-color 0.3s ease,
-    box-shadow 0.3s ease;
-}
-textarea.acct-input {
-  display: block;
+.acct-head p {
+  margin-top: var(--sp-2);
+  color: var(--text-3);
+  font-size: var(--fs-sm);
   line-height: 1.7;
-  resize: vertical;
 }
-.acct-input:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.7);
+.acct-form {
+  display: grid;
+  gap: var(--sp-5);
 }
-.acct-input:focus {
-  border-color: #60a5fa;
-  background: rgba(255, 255, 255, 0.86);
-  box-shadow:
-    0 0 0 4px rgba(96, 165, 250, 0.26),
-    0 8px 26px rgba(67, 56, 202, 0.16);
-}
-.acct-input:disabled {
-  opacity: 0.7;
-}
-.acct-secondary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-  min-height: 40px;
-  padding: 0 18px;
-  border: 1px solid rgba(255, 255, 255, 0.85);
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.6);
-  color: #12263f;
-  font-size: 13px;
-  cursor: pointer;
-  transition:
-    background 0.25s ease,
-    translate 0.3s var(--ease-out);
-}
-.acct-secondary:hover:not(:disabled) {
-  background: #fff;
-  translate: 0 -1px;
-}
-.acct-text-button {
-  min-height: 36px;
-  padding: 0 10px;
-  border: none;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--glass-link);
-  font-size: 13px;
-  cursor: pointer;
-  transition: background 0.2s ease;
-}
-.acct-text-button:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.6);
-}
-.acct-text-button.is-danger {
-  color: var(--glass-danger);
-}
-.acct-secondary:disabled,
-.acct-text-button:disabled {
-  opacity: 0.55;
-  cursor: wait;
-}
-.acct-secondary:focus-visible,
-.acct-text-button:focus-visible,
-.acct-link:focus-visible {
-  outline: 2px solid var(--glass-link);
-  outline-offset: 2px;
-}
-.acct-link {
-  color: var(--glass-link);
-  font-size: 13px;
-  text-decoration: none;
-}
-.acct-link:hover {
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-.acct-notice {
+.acct-actions {
   display: flex;
-  align-items: baseline;
-  gap: 8px;
-  margin: 12px 0 0;
-  padding: 9px 14px;
-  border-radius: 12px;
-  font-size: 13px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+}
+.acct-message {
+  font-size: var(--fs-sm);
   line-height: 1.6;
-  animation: acct-notice-in 0.45s var(--ease-out) both;
 }
-.acct-notice::before {
-  flex: none;
-  font-weight: 600;
+.acct-message.is-error {
+  color: var(--danger);
 }
-.acct-notice.is-error {
-  background: rgba(254, 226, 226, 0.86);
-  color: #991b1b;
-}
-.acct-notice.is-error::before {
-  content: '!';
-}
-.acct-notice.is-success {
-  background: rgba(209, 250, 229, 0.86);
-  color: #065f46;
-}
-.acct-notice.is-success::before {
-  content: '✓';
-}
-@keyframes acct-notice-in {
-  from {
-    opacity: 0;
-    transform: translateY(-6px);
-  }
-}
-@media (max-width: 900px) {
-  .acct-secondary,
-  .acct-text-button {
-    min-height: 44px;
-  }
-  /* 小于 16px 时 iOS 会在聚焦输入框后放大整个页面。 */
-  .acct-input {
-    font-size: 16px;
-  }
-  .acct-link {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-  }
+.acct-message.is-success {
+  color: var(--success);
 }
 @media (max-width: 700px) {
-  .acct-card {
-    padding: 20px 18px;
-    border-radius: 22px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .acct-notice {
-    animation: none;
-  }
-  .acct-input,
-  .acct-secondary,
-  .acct-text-button {
-    transition: none;
-  }
-  .acct-secondary:hover:not(:disabled) {
-    translate: none;
+  .acct-section {
+    grid-template-columns: minmax(0, 1fr);
+    padding: var(--sp-5) 0 var(--sp-6);
   }
 }

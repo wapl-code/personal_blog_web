@@ -1,43 +1,44 @@
 <template>
-  <section v-tilt="5" class="acct-card liquid-glass">
-    <div class="acct-heading">
-      <div>
-        <h2>个人资料</h2>
-        <p class="acct-hint">这些信息会用在侧栏和留言板。</p>
-      </div>
-      <span class="role-tag" :class="{ 'is-admin': isAdmin }">
-        {{ isAdmin ? '管理员' : '成员' }}
-      </span>
-    </div>
+  <section class="acct-section" aria-labelledby="acct-profile-title">
+    <header class="acct-head">
+      <h2 id="acct-profile-title">资料</h2>
+      <p>显示在侧栏和留言板。</p>
+    </header>
 
-    <div class="avatar-editor">
-      <div class="avatar-ring" :class="{ 'is-busy': uploading }">
+    <div class="acct-form">
+      <div class="avatar-row">
         <InitialAvatar
           class="avatar-preview"
+          :class="{ 'is-busy': uploading }"
           :name="user?.display_name || user?.email || ''"
           :src="user?.avatar_url || ''"
           :alt="`${user?.display_name || '当前账号'}的头像`"
         />
-      </div>
-      <div class="avatar-copy">
-        <div class="avatar-buttons">
-          <button
-            type="button"
-            class="acct-secondary"
-            :disabled="uploading"
-            @click="fileInput?.click()"
-          >
-            {{ uploading ? '处理中……' : user?.avatar_url ? '更换头像' : '上传头像' }}
-          </button>
-          <button
-            v-if="user?.avatar_url"
-            type="button"
-            class="acct-text-button"
-            :disabled="uploading"
-            @click="removeAvatar"
-          >
-            移除头像
-          </button>
+        <div class="avatar-side">
+          <div class="acct-actions">
+            <button
+              type="button"
+              class="btn btn-secondary"
+              :disabled="uploading"
+              @click="fileInput?.click()"
+            >
+              {{ uploading ? '处理中…' : user?.avatar_url ? '更换头像' : '上传头像' }}
+            </button>
+            <button
+              v-if="user?.avatar_url"
+              type="button"
+              class="btn btn-ghost"
+              :disabled="uploading"
+              @click="removeAvatar"
+            >
+              移除
+            </button>
+          </div>
+          <p class="field-hint">JPG、PNG、WebP 或 GIF，不超过 8 MB。</p>
+          <p v-if="avatarError" class="acct-message is-error" role="alert">{{ avatarError }}</p>
+          <div role="status">
+            <p v-if="avatarSuccess" class="acct-message is-success">{{ avatarSuccess }}</p>
+          </div>
         </div>
         <input
           ref="fileInput"
@@ -47,59 +48,55 @@
           aria-label="选择头像图片"
           @change="handleFile"
         />
-        <p class="acct-hint">支持 JPG、PNG、WebP、GIF，大小不超过 8 MB。</p>
       </div>
-    </div>
-    <p v-if="avatarError" class="acct-notice is-error" role="alert">{{ avatarError }}</p>
-    <div role="status">
-      <p v-if="avatarSuccess" class="acct-notice is-success">{{ avatarSuccess }}</p>
-    </div>
 
-    <form class="profile-form" @submit.prevent="saveProfile">
-      <label class="acct-label" for="account-display-name">显示名称</label>
-      <div class="inline-form">
-        <input
-          id="account-display-name"
-          v-model="displayName"
-          class="acct-input"
-          type="text"
-          maxlength="50"
-          autocomplete="nickname"
-          aria-describedby="account-display-name-hint"
-          :disabled="saving"
-        />
-        <ActionButton
-          type="submit"
-          label="保存昵称"
-          busy-label="保存中……"
-          done-label="已保存"
-          :busy="saving"
-          :success="profileSuccess"
-        />
-      </div>
-      <p id="account-display-name-hint" class="acct-hint">
-        显示在侧栏、留言板等位置，最多 50 个字符。
-      </p>
-      <p v-if="profileError" class="acct-notice is-error" role="alert">{{ profileError }}</p>
-      <div role="status">
-        <p v-if="profileSuccess" class="acct-notice is-success">{{ profileSuccess }}</p>
-      </div>
-    </form>
+      <form class="acct-form" @submit.prevent="saveProfile">
+        <div class="field">
+          <label class="field-label" for="account-display-name">显示名称</label>
+          <input
+            id="account-display-name"
+            v-model="displayName"
+            class="input"
+            type="text"
+            maxlength="50"
+            autocomplete="nickname"
+            aria-describedby="account-display-name-hint"
+            :aria-invalid="Boolean(profileError)"
+            :disabled="saving"
+          />
+          <p id="account-display-name-hint" class="field-hint">最多 50 个字符。</p>
+        </div>
+        <div class="acct-actions">
+          <ActionButton
+            type="submit"
+            label="保存名称"
+            busy-label="保存中…"
+            done-label="已保存"
+            :busy="saving"
+            :success="profileSuccess"
+          />
+          <p v-if="profileError" class="acct-message is-error" role="alert">{{ profileError }}</p>
+          <div role="status">
+            <p v-if="profileSuccess" class="acct-message is-success">{{ profileSuccess }}</p>
+          </div>
+        </div>
+      </form>
 
-    <dl class="account-meta">
-      <div>
-        <dt>邮箱</dt>
-        <dd>{{ user?.email }}</dd>
-      </div>
-      <div>
-        <dt>角色</dt>
-        <dd>{{ isAdmin ? '管理员' : '成员' }}</dd>
-      </div>
-      <div v-if="joinedAt">
-        <dt>加入时间</dt>
-        <dd>{{ joinedAt }}</dd>
-      </div>
-    </dl>
+      <dl class="account-meta">
+        <div>
+          <dt>邮箱</dt>
+          <dd>{{ user?.email }}</dd>
+        </div>
+        <div>
+          <dt>角色</dt>
+          <dd>{{ isAdmin ? '管理员' : '成员' }}</dd>
+        </div>
+        <div v-if="joinedAt">
+          <dt>加入时间</dt>
+          <dd>{{ joinedAt }}</dd>
+        </div>
+      </dl>
+    </div>
   </section>
 </template>
 
@@ -193,9 +190,9 @@ async function saveProfile() {
     const updated = await updateAccountProfile(normalized)
     authStore.setUser(updated)
     displayName.value = updated.display_name
-    profileSuccess.value = '昵称已保存。'
+    profileSuccess.value = '名称已保存。'
   } catch (exception) {
-    profileError.value = errorMessage(exception, '昵称保存失败，请稍后再试')
+    profileError.value = errorMessage(exception, '名称保存失败，请稍后再试')
   } finally {
     saving.value = false
   }
@@ -204,134 +201,59 @@ async function saveProfile() {
 
 <style src="./account.css"></style>
 <style scoped>
-.role-tag {
-  flex-shrink: 0;
-  padding: 4px 12px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.7);
-  color: var(--glass-link);
-  font-size: 12px;
-}
-.role-tag.is-admin {
-  background: linear-gradient(120deg, #4338ca, #9333ea);
-  color: #fff;
-}
-.avatar-editor {
+.avatar-row {
   display: flex;
-  align-items: center;
-  gap: 22px;
-}
-/* 头像外圈的极光环，上传时转动。 */
-.avatar-ring {
-  position: relative;
-  display: grid;
-  width: 108px;
-  height: 108px;
-  flex: none;
-  place-items: center;
-}
-.avatar-ring::before {
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: conic-gradient(#38bdf8, #818cf8, #e879f9, #fbbf24, #38bdf8);
-  box-shadow: 0 12px 30px rgba(67, 56, 202, 0.3);
-  content: '';
-  transition: rotate 1.2s var(--ease-out);
-}
-.avatar-ring:hover::before {
-  rotate: 140deg;
-}
-.avatar-ring.is-busy::before {
-  animation: ring-spin 1s linear infinite;
-}
-@keyframes ring-spin {
-  to {
-    rotate: 360deg;
-  }
+  align-items: flex-start;
+  gap: var(--sp-5);
 }
 .avatar-preview {
-  --avatar-size: 98px;
-  position: relative;
-  border-width: 3px;
-  box-shadow: none;
+  --avatar-size: 80px;
+  transition: opacity var(--dur-1) ease;
 }
-.avatar-copy {
+.avatar-preview.is-busy {
+  opacity: 0.5;
+}
+.avatar-side {
+  display: grid;
+  gap: var(--sp-2);
   min-width: 0;
-}
-.avatar-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 8px;
 }
 .hidden-input {
   display: none;
 }
-.profile-form {
-  margin-top: 24px;
-}
-.inline-form {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.inline-form .acct-input {
-  flex: 1;
-  min-width: 0;
-}
 .account-meta {
-  display: grid;
-  grid-template-columns: 1.5fr 1fr 1fr;
-  gap: 12px;
-  margin: 22px 0 0;
-  padding: 14px 18px;
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.34);
+  margin: 0;
+}
+.account-meta > div {
+  display: flex;
+  gap: var(--sp-4);
+  padding: var(--sp-3) 0;
+  border-top: 1px solid var(--line);
+  font-size: var(--fs-sm);
+}
+.account-meta > div:last-child {
+  padding-bottom: 0;
 }
 .account-meta dt {
-  color: var(--glass-muted);
-  font-size: 12px;
+  flex: none;
+  width: 72px;
+  color: var(--text-3);
 }
 .account-meta dd {
-  margin: 3px 0 0;
+  min-width: 0;
+  margin: 0;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
-  color: #12263f;
-  font-size: 13px;
-  font-weight: 500;
 }
 @media (max-width: 700px) {
-  .avatar-editor {
-    gap: 16px;
-  }
-  .avatar-ring {
-    width: 84px;
-    height: 84px;
-  }
-  .avatar-preview {
-    --avatar-size: 76px;
-  }
-  .inline-form {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .inline-form .acct-input {
-    flex: none;
-  }
-  .account-meta {
-    grid-template-columns: 1fr;
+  .avatar-row {
+    gap: var(--sp-4);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .avatar-ring::before {
+  .avatar-preview {
     transition: none;
-  }
-  .avatar-ring:hover::before {
-    rotate: none;
-  }
-  .avatar-ring.is-busy::before {
-    animation-duration: 3s;
   }
 }
 </style>

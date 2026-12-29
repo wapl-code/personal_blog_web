@@ -25,20 +25,24 @@
         @click="handleItemClick(item, $event)"
       >
         <img
+          v-if="!broken.has(item.id)"
           :src="item.url"
           alt=""
           draggable="false"
           loading="lazy"
           decoding="async"
+          @error="broken.add(item.id)"
         />
+        <AppIcon v-else name="photo" :size="24" />
       </button>
     </div>
   </div>
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { motionReduced } from '../utils/motion.js'
+import AppIcon from './ui/AppIcon.vue'
 
 const props = defineProps({
   images: { type: Array, default: () => [] },
@@ -53,6 +57,7 @@ const ball = ref(null)
 const radius = ref(280)
 const backfaceIds = ref(new Set())
 const isDragging = ref(false)
+const broken = reactive(new Set())
 
 const KEY_STEP = 12
 // 自动旋转的速度（度/帧），以及刚进入页面时的速度：先快后慢地停到自动旋转。
@@ -114,6 +119,12 @@ function updateRadius() {
   const element = viewport.value
   if (!element) return
   radius.value = Math.min(element.clientWidth, element.clientHeight) / 2.4
+}
+
+/** 开始时让中间那张照片朝前：照片很少、又不自动旋转时，画面不会是空的。 */
+function faceMiddle() {
+  const item = positionedItems.value[Math.floor(props.images.length / 2)]
+  if (item) angleY = (-Math.atan2(item.x, item.z) * 180) / Math.PI
 }
 
 function setItemElement(id, element) {
@@ -311,6 +322,7 @@ watch([positionedItems, motionReduced, () => props.paused], schedule, {
 
 onMounted(() => {
   updateRadius()
+  faceMiddle()
   resizeObserver = new ResizeObserver(updateRadius)
   if (viewport.value) resizeObserver.observe(viewport.value)
   schedule()
@@ -326,11 +338,11 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .photo-ball-viewport {
+  --size: clamp(56px, 11vmin, 128px);
   position: relative;
-  width: min(84vmin, 900px);
-  height: min(84vmin, 900px);
+  width: min(90vmin, 1000px);
+  height: min(90vmin, 1000px);
   max-width: 100vw;
-  max-height: 100vh;
   perspective: 1000px;
   cursor: grab;
   touch-action: none;
@@ -354,71 +366,46 @@ onBeforeUnmount(() => {
   position: absolute;
   top: 50%;
   left: 50%;
-  width: calc(clamp(56px, 10.4vmin, 116px) * var(--count-scale, 1));
-  height: calc(clamp(56px, 10.4vmin, 116px) * var(--count-scale, 1));
-  margin: 0;
+  width: calc(var(--size) * var(--count-scale, 1));
+  height: calc(var(--size) * var(--count-scale, 1));
   padding: 0;
   border: none;
-  border-radius: 16px;
-  background: transparent;
-  color: inherit;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  color: var(--text-3);
   cursor: pointer;
   transform-origin: 0 0;
   will-change: transform, opacity;
 }
 .ball-item img {
-  display: block;
   width: 100%;
   height: 100%;
+  border-radius: inherit;
   object-fit: cover;
-  box-sizing: border-box;
-  border: 2px solid rgba(255, 255, 255, 0.5);
-  border-radius: 16px;
-  box-shadow: 0 10px 28px rgba(3, 8, 24, 0.45);
-  pointer-events: auto;
-  transition:
-    transform 0.45s var(--ease-out),
-    border-color 0.25s ease,
-    box-shadow 0.35s ease;
-}
-.ball-item:hover {
-  z-index: 10;
+  transition: transform var(--dur-2) var(--ease);
 }
 .ball-item:hover img {
-  transform: scale(1.24);
-  border-color: #fff;
-  box-shadow:
-    0 18px 44px rgba(3, 8, 24, 0.5),
-    0 0 36px rgba(125, 211, 252, 0.75);
+  transform: scale(1.1);
+}
+.ball-item .app-icon {
+  margin: auto;
 }
 .ball-item.is-back {
   pointer-events: none;
 }
-.ball-item.is-back img {
-  pointer-events: none;
-}
 .ball-item:focus-visible {
-  outline: 2px solid #7dd3fc;
-  outline-offset: 4px;
+  outline-offset: 3px;
+}
+@media (max-width: 768px) {
+  .photo-ball-viewport {
+    --size: clamp(52px, 15.5vmin, 96px);
+    width: min(100vmin, 640px);
+    height: min(100vmin, 640px);
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .ball-item img {
     transition: none;
-  }
-}
-@media (max-width: 768px) {
-  .photo-ball-viewport {
-    width: min(100vmin, 640px);
-    height: min(100vmin, 640px);
-  }
-  .ball-item {
-    width: calc(clamp(48px, 14vmin, 84px) * var(--count-scale, 1));
-    height: calc(clamp(48px, 14vmin, 84px) * var(--count-scale, 1));
-    border-radius: 11px;
-  }
-  .ball-item img {
-    border-width: 1.5px;
-    border-radius: 11px;
   }
 }
 </style>
