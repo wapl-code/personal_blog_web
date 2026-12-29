@@ -93,6 +93,7 @@ class EmailCode(Base):
             "purpose",
             "created_at",
         ),
+        Index("ix_email_codes_created_at", "created_at"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -116,6 +117,7 @@ class AuthRateLimit(Base):
     __tablename__ = "auth_rate_limits"
     __table_args__ = (
         CheckConstraint("count >= 0", name="ck_auth_rate_limits_count"),
+        Index("ix_auth_rate_limits_window_started_at", "window_started_at"),
     )
 
     key_hash: Mapped[str] = mapped_column(String(64), primary_key=True)

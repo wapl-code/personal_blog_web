@@ -1,11 +1,9 @@
-from typing import Annotated
-
 from fastapi import APIRouter, Depends, Query, Response, status
-from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_admin, verify_request_source
+from app.api.params import DbId, PageParam, PageSizeParam
 from app.core.errors import api_error
-from app.db.session import get_session
+from app.db.session import SessionDep
 from app.schemas.guestbook import (
     GuestbookAdminListResponse,
     GuestbookAdminMessage,
@@ -13,6 +11,7 @@ from app.schemas.guestbook import (
     GuestbookStatus,
 )
 from app.services.guestbook import (
+    GuestbookChanged,
     GuestbookUpdateEmpty,
     delete_message,
     get_message,
@@ -30,10 +29,10 @@ router = APIRouter(
 
 @router.get("", response_model=GuestbookAdminListResponse)
 def get_admin_guestbook(
-    session: Annotated[Session, Depends(get_session)],
+    session: SessionDep,
     status_filter: GuestbookStatus | None = Query(None, alias="status"),
-    page: int = Query(1, ge=1),
-    page_size: int = Query(10, ge=1, le=50),
+    page: PageParam = 1,
+    page_size: PageSizeParam = 10,
 ) -> GuestbookAdminListResponse:
     items, total = list_admin_messages(
         session, page, page_size, status_filter
@@ -48,11 +47,11 @@ def get_admin_guestbook(
 
 @router.put("/{message_id}", response_model=GuestbookAdminMessage)
 def update_admin_guestbook(
-    message_id: int,
+    message_id: DbId,
     payload: GuestbookAdminUpdate,
-    session: Annotated[Session, Depends(get_session)],
+    session: SessionDep,
 ) -> GuestbookAdminMessage:
-    message = get_message(session, message_id)
+    message = get_message(session, message_id, for_update=True)
     if message is None:
         raise api_error(404, "GUESTBOOK_NOT_FOUND", "留言不存在")
     try:
@@ -61,15 +60,19 @@ def update_admin_guestbook(
         raise api_error(
             400, "GUESTBOOK_UPDATE_EMPTY", "请提供要更新的审核状态或回复"
         ) from exc
+    except GuestbookChanged as exc:
+        raise api_error(
+            409, "GUESTBOOK_CHANGED", "留言内容已被作者修改，请查看后再处理"
+        ) from exc
     return to_admin_message(updated)
 
 
 @router.delete("/{message_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_admin_guestbook(
-    message_id: int,
-    session: Annotated[Session, Depends(get_session)],
+    message_id: DbId,
+    session: SessionDep,
 ) -> Response:
-    message = get_message(session, message_id)
+    message = get_message(session, message_id, for_update=True)
     if message is None:
         raise api_error(404, "GUESTBOOK_NOT_FOUND", "留言不存在")
     delete_message(session, message)

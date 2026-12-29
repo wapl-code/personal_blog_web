@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import DateTime, String, Text
+from sqlalchemy import DateTime, String, Text, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -29,3 +29,8 @@ class Site(Base):
         JSONB, nullable=True
     )
     about_markdown: Mapped[str | None] = mapped_column(Text, nullable=True)
+    login_intro: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    # 未登录访客可以阅读的栏目；空列表表示全站需要登录。
+    public_sections: Mapped[list[str]] = mapped_column(
+        JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb")
+    )

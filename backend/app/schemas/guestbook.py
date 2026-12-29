@@ -1,37 +1,29 @@
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field
+
+from app.schemas.common import StrippedText, UtcDatetime
 
 GuestbookStatus = Literal["pending", "approved"]
 
 
 class GuestbookCreate(BaseModel):
-    content: str = Field(max_length=2000)
-
-    @field_validator("content")
-    @classmethod
-    def strip_content(cls, value: str) -> str:
-        return value.strip()
+    content: Annotated[StrippedText, Field(max_length=2000)]
 
 
 class GuestbookAdminUpdate(BaseModel):
     status: GuestbookStatus | None = None
-    reply: str | None = Field(default=None, max_length=2000)
-
-    @field_validator("reply")
-    @classmethod
-    def normalize_reply(cls, value: str | None) -> str | None:
-        if value is None:
-            return None
-        value = value.strip()
-        return value or None
+    reply: Annotated[StrippedText, Field(max_length=2000)] | None = None
+    # 审核时看到的 updated_at；留言在此之后被修改就拒绝操作。
+    expected_updated_at: UtcDatetime | None = None
 
 
 class GuestbookMessageSummary(BaseModel):
     id: int
     author_name: str
     author_avatar_url: str | None
+    author_is_admin: bool
     content: str
     admin_reply: str | None
     replied_at: datetime | None

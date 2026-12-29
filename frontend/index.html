@@ -1,41 +1,20 @@
 <!doctype html>
 <html lang="zh-CN">
   <head>
-    
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>wapl 的小站</title>
-    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
-    <link
-      rel="stylesheet"
-      crossorigin="anonymous"
-      href="https://cdn.jsdelivr.net/npm/@fontsource/inter@5.0.0/latin-400.css"
-    />
-    <link
-      rel="stylesheet"
-      crossorigin="anonymous"
-      href="https://cdn.jsdelivr.net/npm/@fontsource/inter@5.0.0/latin-500.css"
-    />
-    <link
-      rel="stylesheet"
-      crossorigin="anonymous"
-      href="https://cdn.jsdelivr.net/npm/@fontsource/inter@5.0.0/latin-600.css"
-    />
-    <link
-      rel="stylesheet"
-      crossorigin="anonymous"
-      href="https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5.0.0/latin-400.css"
-    />
-    <link
-      rel="stylesheet"
-      crossorigin="anonymous"
-      href="https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5.0.0/latin-500.css"
-    />
-    <link
-      rel="stylesheet"
-      crossorigin="anonymous"
-      href="https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5.0.0/latin-600.css"
-    />
+    <meta name="description" content="wapl 的个人小站：文章、项目和日常记录。" />
+    <meta name="theme-color" content="#04070f" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="wapl 的小站" />
+    <meta property="og:title" content="wapl 的小站" />
+    <meta property="og:description" content="wapl 的个人小站：文章、项目和日常记录。" />
+    <meta property="og:image" content="/og-image.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/favicon.png" />
     <style>
       * { box-sizing: border-box; }
       html, body { margin: 0; padding: 0; min-height: 100vh; }
@@ -70,10 +49,57 @@
         .bg-earth img { object-position: center 30%; }
       }
       #app { position: relative; z-index: 1; min-height: 100vh; }
+      /* 启动页：脚本加载前先由 HTML 显示，之后交给 BootScreen.vue，两者共用样式。 */
+      .boot {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 18px;
+        padding: 24px;
+        background: radial-gradient(circle at 50% 38%, #14294d, #04070f 68%);
+        color: rgba(255, 255, 255, 0.86);
+        font-family: 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+        font-size: 14px;
+        text-align: center;
+        animation: boot-in 0.4s ease 0.35s backwards;
+      }
+      .boot p { margin: 0; }
+      .boot-mark {
+        width: 64px;
+        height: 64px;
+        border-radius: 50%;
+        background: #fff;
+        box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.3);
+        animation: boot-bob 2.4s ease-in-out infinite;
+      }
+      .boot-slow {
+        color: rgba(255, 255, 255, 0.66);
+        font-size: 13px;
+        animation: boot-in 0.4s ease 12s backwards;
+      }
+      @keyframes boot-in { from { opacity: 0; } }
+      @keyframes boot-bob { 50% { transform: translateY(-6px); } }
+      @media (prefers-reduced-motion: reduce) {
+        .boot-mark { animation: none; }
+      }
     </style>
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app">
+      <div class="boot" role="status">
+        <img class="boot-mark" src="/dafeiyu-160.webp" alt="" width="64" height="64" />
+        <p>正在打开小站……</p>
+        <p class="boot-slow">加载有点慢，可以刷新页面再试一次。</p>
+      </div>
+    </div>
+    <noscript>
+      <div class="boot" style="z-index: 2">
+        <p>浏览本站需要开启 JavaScript。</p>
+      </div>
+    </noscript>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

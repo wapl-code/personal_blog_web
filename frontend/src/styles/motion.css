@@ -1,0 +1,99 @@
+/* 全站共用的动效：曲线、入场、骨架屏、页面转场。组件里直接用这些变量，保证节奏一致。 */
+:root {
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  /* 轻微回弹，只用于小元素（按钮、滑块、标签）。 */
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --dur-fast: 0.18s;
+  --dur-base: 0.32s;
+  --dur-slow: 0.7s;
+}
+
+/* 高光强度由 v-tilt 控制；注册成数字后才能平滑过渡。 */
+@property --glare-o {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+/* v-reveal：进入视口前隐藏，进入后播放一次，播放完由指令移除属性。
+   用独立的 translate / scale，不占用 v-tilt 的 transform。 */
+[data-reveal='wait'] {
+  opacity: 0;
+}
+[data-reveal='in'] {
+  animation: reveal-in var(--dur-slow) var(--ease-out) var(--reveal-delay, 0ms) both;
+}
+@keyframes reveal-in {
+  from {
+    opacity: 0;
+    translate: 0 28px;
+    scale: 0.975;
+  }
+}
+
+/* 骨架屏扫光：加在占位块上。 */
+.shimmer {
+  position: relative;
+  overflow: hidden;
+}
+.shimmer::before {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(
+    100deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.34) 50%,
+    transparent 80%
+  );
+  content: '';
+  pointer-events: none;
+  transform: translateX(-100%);
+  animation: shimmer 1.7s var(--ease-in-out) infinite;
+}
+@keyframes shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* 页面转场：整页淡入淡出，封面图从列表飞到详情页。 */
+::view-transition {
+  /* 转场期间不拦截点击。 */
+  pointer-events: none;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.26s;
+  animation-timing-function: ease;
+}
+::view-transition-group(page-cover) {
+  animation-duration: 0.52s;
+  animation-timing-function: var(--ease-out);
+}
+::view-transition-image-pair(page-cover) {
+  overflow: hidden;
+  border-radius: 20px;
+}
+::view-transition-old(page-cover),
+::view-transition-new(page-cover) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-reveal] {
+    opacity: 1;
+    animation: none;
+  }
+  .shimmer::before {
+    animation: none;
+  }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}

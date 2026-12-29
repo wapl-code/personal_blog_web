@@ -37,3 +37,12 @@ yarn-error.log*
 # 数据库/临时文件
 *.sqlite
 *.db
+
+# 发布包与数据导出（可能包含真实用户数据，禁止提交）
+/release/
+*.dump
+*.sql
+*.tar.gz
+
+# IDE
+.idea/

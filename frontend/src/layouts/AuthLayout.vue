@@ -7,6 +7,7 @@
         <source media="(max-width: 820px)" srcset="/earth-wide.jpg" />
         <img src="/earth.jpg" alt="" decoding="async" fetchpriority="high" />
       </picture>
+      <ShootingStars />
     </div>
     <div class="auth-page">
       <div class="auth-panel">
@@ -36,8 +37,10 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import ShootingStars from '../components/ShootingStars.vue'
+import { useSiteStore } from '../stores/site.js'
 
 const route = useRoute()
 const routeSay = computed(() => route.meta.say || '来了？先报个名字。')
@@ -75,6 +78,11 @@ function onFishClick() {
   say.value = quips[index]
 }
 
+// 标题和介绍加载完再替换默认文字，不阻塞登录表单。
+onMounted(() => {
+  void useSiteStore().ensurePublicLoaded()
+})
+
 onBeforeUnmount(() => {
   clearTimeout(spinTimer)
 })
@@ -88,5 +96,19 @@ onBeforeUnmount(() => {
 }
 .auth-page {
   z-index: 1;
+}
+/* 地球缓慢靠近一次后停住。 */
+.bg-earth img {
+  animation: earth-near 14s var(--ease-out) both;
+}
+@keyframes earth-near {
+  from {
+    scale: 1.07;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bg-earth img {
+    animation: none;
+  }
 }
 </style>

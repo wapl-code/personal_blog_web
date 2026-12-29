@@ -1,7 +1,8 @@
 import hashlib
+import math
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import case
+from sqlalchemy import case, func, or_, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -19,11 +20,14 @@ def consume_rate_limit(
     identifier: str,
     limit: int,
     window_seconds: int,
-) -> bool:
-    """占用一次固定窗口计数；返回本次请求是否仍在限制内。"""
+) -> int:
+    """占用一次固定窗口计数；允许时返回 0，超出限制时返回还需等待的秒数。"""
     now = datetime.now(UTC)
-    cutoff = now - timedelta(seconds=window_seconds)
-    window_expired = AuthRateLimit.window_started_at <= cutoff
+    window = timedelta(seconds=window_seconds)
+    # 计数被全部退回后，下一次重新开始计时。
+    window_expired = or_(
+        AuthRateLimit.window_started_at <= now - window, AuthRateLimit.count == 0
+    )
 
     statement = (
         insert(AuthRateLimit)
@@ -45,7 +49,18 @@ def consume_rate_limit(
                 ),
             },
         )
-        .returning(AuthRateLimit.count)
+        .returning(AuthRateLimit.count, AuthRateLimit.window_started_at)
     )
-    count = session.scalar(statement)
-    return count is not None and count <= limit
+    count, started_at = session.execute(statement).one()
+    if count <= limit:
+        return 0
+    return max(1, math.ceil((started_at + window - now).total_seconds()))
+
+
+def release_rate_limit(session: Session, *, action: str, identifier: str) -> None:
+    """退回一次计数，用于操作没有真正完成的情况；由调用方提交。"""
+    session.execute(
+        update(AuthRateLimit)
+        .where(AuthRateLimit.key_hash == _key_hash(action, identifier))
+        .values(count=func.greatest(AuthRateLimit.count - 1, 0))
+    )

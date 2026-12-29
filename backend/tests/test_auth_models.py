@@ -2,19 +2,12 @@
 
 import os
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
-from uuid import uuid4
 
 import pytest
-from alembic import command
-from alembic.config import Config
 from sqlalchemy import inspect
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
-from sqlalchemy.schema import CreateSchema, DropSchema
 
-from app.core.config import Settings
-from app.db.session import create_db_engine
 from app.models import AuthSession, EmailCode, User
 
 pytestmark = pytest.mark.skipif(
@@ -23,25 +16,8 @@ pytestmark = pytest.mark.skipif(
 
 
 @pytest.fixture
-def migrated_engine(monkeypatch):
-    base_engine = create_db_engine(Settings())
-    schema = f"test_{uuid4().hex}"
-    config = Config(Path(__file__).resolve().parents[1] / "alembic.ini")
-    with base_engine.begin() as connection:
-        connection.execute(CreateSchema(schema))
-    engine = None
-    try:
-        url = base_engine.url.update_query_dict({"options": f"-csearch_path={schema}"})
-        monkeypatch.setenv("DATABASE_URL", url.render_as_string(hide_password=False))
-        command.upgrade(config, "head")
-        engine = create_db_engine(Settings())
-        yield engine, schema
-    finally:
-        if engine is not None:
-            engine.dispose()
-        with base_engine.begin() as connection:
-            connection.execute(DropSchema(schema, cascade=True))
-        base_engine.dispose()
+def migrated_engine(db_engine, migrated_schema):
+    return db_engine, migrated_schema
 
 
 def test_auth_table_constraints_and_indexes(migrated_engine):

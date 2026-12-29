@@ -267,7 +267,7 @@ function openContentPicker() {
 
 function handleContentSelected(media) {
   const baseName = (media.original_name || '图片').replace(/\.[^.]+$/, '')
-  const alt = baseName.replace(/[\[\]\\]/g, '').trim() || '图片'
+  const alt = baseName.replace(/[[\]\\]/g, '').trim() || '图片'
   const snippet = `![${alt}](${media.url})`
   const length = descriptionMd.value.length
   const start = Math.min(contentInsertStart, length)

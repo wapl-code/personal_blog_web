@@ -2,6 +2,8 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field
 
+from app.schemas.common import DbInt
+
 
 class MediaSummary(BaseModel):
     id: int
@@ -20,11 +22,11 @@ class MediaListResponse(BaseModel):
 
 
 class HomeSlideCreate(BaseModel):
-    media_id: int = Field(gt=0)
+    media_id: DbInt
 
 
 class HomeSlideOrderUpdate(BaseModel):
-    slide_ids: list[int] = Field(default_factory=list)
+    slide_ids: list[DbInt] = Field(default_factory=list)
 
 
 class HomeSlideSummary(BaseModel):

@@ -39,7 +39,9 @@ const PhotoWallView = () => import('../views/site/PhotoWallView.vue')
 const SiteMessageView = () => import('../views/site/SiteMessageView.vue')
 const SecretLinkView = () => import('../views/site/SecretLinkView.vue')
 
-const routes = [
+// requiresAuth 的页面默认需要登录。带 section 的页面在对应栏目公开后，
+// 未登录也能阅读；'any' 表示只要公开了任意栏目即可。
+export const routes = [
   {
     path: '/login',
     component: AuthLayout,
@@ -191,31 +193,31 @@ const routes = [
         path: '',
         name: 'home',
         component: HomePanel,
-        meta: { title: '首页' }
+        meta: { title: '首页', section: 'any' }
       },
       {
         path: 'posts',
         name: 'posts',
         component: PostListView,
-        meta: { title: '文章' }
+        meta: { title: '文章', section: 'posts' }
       },
       {
         path: 'posts/:slug',
         name: 'post-detail',
         component: PostDetailView,
-        meta: { title: '文章' }
+        meta: { title: '文章', section: 'posts' }
       },
       {
         path: 'projects',
         name: 'projects',
         component: ProjectListView,
-        meta: { title: '项目' }
+        meta: { title: '项目', section: 'projects' }
       },
       {
         path: 'projects/:slug',
         name: 'project-detail',
         component: ProjectDetailView,
-        meta: { title: '项目' }
+        meta: { title: '项目', section: 'projects' }
       },
       {
         path: 'moments',
@@ -242,7 +244,7 @@ const routes = [
         path: 'about',
         name: 'about',
         component: AboutView,
-        meta: { title: '关于' }
+        meta: { title: '关于', section: 'about' }
       },
       {
         path: 'guestbook',
@@ -260,7 +262,7 @@ const routes = [
         path: 'links/:platform',
         name: 'secret-link',
         component: SecretLinkView,
-        meta: { title: '暂时不透露' }
+        meta: { title: '暂时不透露', section: 'any' }
       },
       {
         path: 'forbidden',
@@ -268,8 +270,8 @@ const routes = [
         component: SiteMessageView,
         meta: {
           title: '无权限',
-          description: '这个页面需要管理员身份才能访问。',
-          backHome: true
+          code: '403',
+          description: '这个页面需要管理员身份才能访问。'
         }
       },
       {
@@ -278,39 +280,55 @@ const routes = [
         component: SiteMessageView,
         meta: {
           title: '页面不存在',
-          description: '这里什么也没有，也许地址写错了。',
-          backHome: true
+          section: 'any',
+          code: '404',
+          description: '这个地址没有内容，可能是链接写错了，也可能已经被移走。'
         }
       }
     ]
   }
 ]
 
+/** 登录与权限判断，以及页面标题。 */
+export function installGuards(router) {
+  router.beforeEach(async (to) => {
+    const authStore = useAuthStore()
+    const siteStore = useSiteStore()
+    await authStore.ensureInitialized()
+    // 连不上服务器时停在启动页，确认登录状态后再继续，不当作未登录。
+    if (!authStore.initialized) await authStore.whenInitialized()
+
+    if (to.meta.guestOnly && authStore.isAuthenticated) {
+      return { name: 'home' }
+    }
+    if (to.meta.requiresAuth && !authStore.isAuthenticated) {
+      if (to.meta.section) {
+        await siteStore.ensurePublicLoaded()
+        if (siteStore.canRead(to.meta.section)) return true
+      }
+      return { name: 'login', query: { redirect: to.fullPath } }
+    }
+    if (to.meta.requiresAdmin && !authStore.isAdmin) {
+      return { name: 'forbidden' }
+    }
+    return true
+  })
+
+  router.afterEach((to, _from, failure) => {
+    if (failure) return
+    const siteStore = useSiteStore()
+    // 上次读取失败时，换页会顺便再试一次。
+    if (to.meta.requiresAuth) void siteStore.ensureLoaded()
+    const base = siteStore.siteTitle
+    document.title = to.meta.title ? `${to.meta.title} · ${base}` : base
+  })
+}
+
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes
 })
 
-router.beforeEach(async (to) => {
-  const authStore = useAuthStore()
-  await authStore.ensureInitialized()
-
-  if (to.meta.guestOnly && authStore.isAuthenticated) {
-    return { name: 'home' }
-  }
-  if (to.meta.requiresAuth && !authStore.isAuthenticated) {
-    return { name: 'login', query: { redirect: to.fullPath } }
-  }
-  if (to.meta.requiresAdmin && !authStore.isAdmin) {
-    return { name: 'forbidden' }
-  }
-  return true
-})
-
-router.afterEach((to) => {
-  const siteStore = useSiteStore()
-  const base = siteStore.settings.title || 'wapl 的小站'
-  document.title = to.meta.title ? `${to.meta.title} · ${base}` : base
-})
+installGuards(router)
 
 export default router

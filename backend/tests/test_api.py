@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user
+from app.api.deps import get_current_user, get_optional_user
 from app.db.session import get_session
 from app.main import app
 from app.models import Site, User
@@ -25,16 +25,14 @@ def api(monkeypatch):
 @pytest.fixture
 def auth_api(api, monkeypatch):
     client, session = api
-    monkeypatch.setitem(
-        app.dependency_overrides,
-        get_current_user,
-        lambda: User(
-            id=1,
-            email="tester@example.com",
-            display_name="Tester",
-            role="user",
-        ),
+    user = User(
+        id=1,
+        email="tester@example.com",
+        display_name="Tester",
+        role="user",
     )
+    for dependency in (get_current_user, get_optional_user):
+        monkeypatch.setitem(app.dependency_overrides, dependency, lambda: user)
     return client, session
 
 
@@ -78,6 +76,8 @@ def test_site_returns_settings_for_authenticated_users(auth_api):
 
 def test_site_requires_login(api):
     client, session = api
+    # 没有公开任何栏目。
+    session.scalar.return_value = []
     response = client.get("/api/site")
     assert response.status_code == 401
     assert response.json()["detail"]["code"] == "AUTH_REQUIRED"
@@ -102,7 +102,9 @@ def test_database_errors_are_not_exposed(auth_api, path):
 
 def test_unhandled_database_errors_return_safe_error(api):
     client, session = api
-    session.scalar.side_effect = SQLAlchemyError("private database details")
+    error = SQLAlchemyError("private database details")
+    session.scalar.side_effect = error
+    session.execute.side_effect = error
     response = client.post(
         "/api/auth/login/password",
         json={"email": "user@example.com", "password": "password"},

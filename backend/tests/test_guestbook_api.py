@@ -1,22 +1,17 @@
 """在临时 PostgreSQL schema 中验证留言板接口。"""
 
 import os
-from datetime import UTC, datetime
-from pathlib import Path
-from uuid import uuid4
+import time
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
-from alembic import command
-from alembic.config import Config
-from fastapi.testclient import TestClient
+from sqlalchemy import text, update
 from sqlalchemy.orm import Session
-from sqlalchemy.schema import CreateSchema, DropSchema
 
-from app.core.config import Settings
-from app.core.security import hash_password
-from app.db.session import create_db_engine
-from app.main import app
+from app.api import guestbook
 from app.models import User
+from app.schemas.guestbook import GuestbookAdminUpdate
+from app.services.guestbook import get_message, update_message, update_own_message
 
 pytestmark = pytest.mark.skipif(
     os.getenv("RUN_DB_TESTS") != "1", reason="需要本地 PostgreSQL"
@@ -27,53 +22,8 @@ CSRF_HEADERS = {"X-Requested-With": "XMLHttpRequest"}
 
 
 @pytest.fixture
-def guestbook_client(monkeypatch):
-    base_engine = create_db_engine(Settings())
-    schema = f"test_{uuid4().hex}"
-    config = Config(Path(__file__).resolve().parents[1] / "alembic.ini")
-    with base_engine.begin() as connection:
-        connection.execute(CreateSchema(schema))
-    try:
-        url = base_engine.url.update_query_dict(
-            {"options": f"-csearch_path={schema}"}
-        )
-        monkeypatch.setenv(
-            "DATABASE_URL", url.render_as_string(hide_password=False)
-        )
-        monkeypatch.setenv("SESSION_COOKIE_SECURE", "false")
-        monkeypatch.setenv("ALLOWED_ORIGINS", "http://127.0.0.1:5173")
-        command.upgrade(config, "head")
-
-        password_hash = hash_password(PASSWORD)
-        verified_at = datetime.now(UTC)
-        schema_engine = create_db_engine(Settings())
-        with Session(schema_engine) as session:
-            session.add_all(
-                [
-                    User(
-                        email="admin@example.com",
-                        password_hash=password_hash,
-                        display_name="Admin",
-                        role="admin",
-                        email_verified_at=verified_at,
-                    ),
-                    User(
-                        email="reader@example.com",
-                        password_hash=password_hash,
-                        display_name="Reader",
-                        email_verified_at=verified_at,
-                    ),
-                ]
-            )
-            session.commit()
-        schema_engine.dispose()
-
-        with TestClient(app) as client:
-            yield client
-    finally:
-        with base_engine.begin() as connection:
-            connection.execute(DropSchema(schema, cascade=True))
-        base_engine.dispose()
+def guestbook_client(api_client):
+    return api_client()
 
 
 def login(client, email):
@@ -252,3 +202,150 @@ def test_guestbook_validation_and_filters(guestbook_client):
         "/api/admin/guestbook/999999", headers=CSRF_HEADERS
     ).status_code == 404
     assert client.get("/api/admin/guestbook?status=unknown").status_code == 422
+
+
+def moderate(client, message_id, **payload):
+    return client.put(
+        f"/api/admin/guestbook/{message_id}", json=payload, headers=CSRF_HEADERS
+    )
+
+
+def test_posting_is_limited_per_user(guestbook_client):
+    client = guestbook_client
+    login(client, "reader@example.com")
+    # 空留言和过长的留言不占用次数。
+    assert post_message(client, "   ").status_code == 400
+    assert post_message(client, "x" * 2001).status_code == 422
+    for index in range(5):
+        assert post_message(client, f"留言 {index}").status_code == 201
+    blocked = post_message(client, "第六条")
+    assert blocked.status_code == 429
+    assert blocked.json()["detail"]["code"] == "RATE_LIMITED"
+    assert client.get("/api/guestbook").json()["total"] == 5
+    logout(client)
+
+    # 其他用户不受影响。
+    login(client, "admin@example.com")
+    assert post_message(client, "站长留言").status_code == 201
+
+
+def test_posting_has_a_daily_limit(guestbook_client, monkeypatch):
+    ten_minutes, daily = guestbook.POST_LIMITS
+    assert ten_minutes[1:] == (5, 600)
+    assert daily[1:] == (30, 86400)
+    # 放宽短时间限制，只验证每天的上限。
+    monkeypatch.setattr(guestbook, "POST_LIMITS", ((ten_minutes[0], 1000, 600), daily))
+    client = guestbook_client
+    login(client, "reader@example.com")
+    codes = [post_message(client, f"留言 {index}").status_code for index in range(31)]
+    assert codes == [201] * 30 + [429]
+
+
+def test_messages_mark_the_owner_and_never_show_an_email(guestbook_client, db_engine):
+    client = guestbook_client
+    login(client, "reader@example.com")
+    assert post_message(client).json()["author_is_admin"] is False
+    # 历史账号的昵称可能是空白。
+    with Session(db_engine) as session:
+        session.execute(
+            update(User).where(User.email == "reader@example.com").values(display_name=" ")
+        )
+        session.commit()
+    response = client.get("/api/guestbook")
+    assert response.json()["items"][0]["author_name"] == "访客"
+    assert "reader@example.com" not in response.text
+    logout(client)
+
+    login(client, "admin@example.com")
+    assert post_message(client, "站长留言").json()["author_is_admin"] is True
+    items = client.get("/api/admin/guestbook").json()["items"]
+    assert [item["author_is_admin"] for item in items] == [True, False]
+
+
+def test_moderation_refuses_text_the_admin_has_not_seen(guestbook_client):
+    client = guestbook_client
+    login(client, "reader@example.com")
+    message_id = post_message(client, "很不错的网站").json()["id"]
+    logout(client)
+    login(client, "admin@example.com")
+    seen = client.get("/api/admin/guestbook").json()["items"][0]["updated_at"]
+    logout(client)
+    login(client, "reader@example.com")
+    edited = client.put(
+        f"/api/account/guestbook/{message_id}",
+        json={"content": "换成广告"},
+        headers=CSRF_HEADERS,
+    )
+    assert edited.status_code == 200
+    logout(client)
+
+    login(client, "admin@example.com")
+    for action in ({"status": "approved"}, {"reply": "谢谢"}):
+        response = moderate(client, message_id, **action, expected_updated_at=seen)
+        assert response.status_code == 409
+        assert response.json()["detail"]["code"] == "GUESTBOOK_CHANGED"
+    current = client.get("/api/admin/guestbook").json()["items"][0]
+    assert current["status"] == "pending"
+    assert current["admin_reply"] is None
+
+    approved = moderate(
+        client, message_id, status="approved", expected_updated_at=current["updated_at"]
+    )
+    assert approved.status_code == 200
+    assert approved.json()["updated_at"] != current["updated_at"]
+    only_version = moderate(
+        client, message_id, expected_updated_at=approved.json()["updated_at"]
+    )
+    assert only_version.status_code == 400
+    assert only_version.json()["detail"]["code"] == "GUESTBOOK_UPDATE_EMPTY"
+
+
+def test_editing_an_approved_message_needs_a_new_review(guestbook_client, db_engine):
+    """作者读取后、保存前管理员通过了审核，修改后的内容也必须重新审核。"""
+    client = guestbook_client
+    login(client, "reader@example.com")
+    message_id = post_message(client, "原文").json()["id"]
+    with Session(db_engine) as author, Session(db_engine) as admin:
+        stale = get_message(author, message_id)
+        assert stale.status == "pending"
+        update_message(
+            admin,
+            get_message(admin, message_id, for_update=True),
+            GuestbookAdminUpdate(status="approved"),
+        )
+        update_own_message(author, stale, "没有审核过的内容")
+    with Session(db_engine) as session:
+        assert get_message(session, message_id).status == "pending"
+
+
+@pytest.mark.parametrize("method", ["PUT", "DELETE"])
+def test_changing_a_message_while_it_is_deleted_returns_404(
+    guestbook_client, db_engine, method
+):
+    """另一个页面正在删除同一条留言时，应提示留言不存在，而不是服务故障。"""
+    client = guestbook_client
+    login(client, "reader@example.com")
+    message_id = post_message(client).json()["id"]
+
+    def request():
+        return client.request(
+            method,
+            f"/api/account/guestbook/{message_id}",
+            json={"content": "改过的留言"} if method == "PUT" else None,
+            headers=CSRF_HEADERS,
+        )
+
+    waiting = text("select count(*) from pg_locks where pid <> pg_backend_pid() and not granted")
+    with ThreadPoolExecutor(1) as pool, Session(db_engine) as other:
+        other.delete(get_message(other, message_id, for_update=True))
+        other.flush()
+        pending = pool.submit(request)
+        with db_engine.connect() as probe:
+            deadline = time.monotonic() + 5
+            while not probe.scalar(waiting) and time.monotonic() < deadline:
+                time.sleep(0.02)
+                probe.rollback()
+        other.commit()
+        response = pending.result(timeout=10)
+    assert response.status_code == 404
+    assert response.json()["detail"]["code"] == "GUESTBOOK_NOT_FOUND"

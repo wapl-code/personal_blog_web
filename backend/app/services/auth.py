@@ -1,3 +1,4 @@
+import secrets
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
@@ -8,6 +9,7 @@ from app.core.security import (
     generate_session_token,
     hash_session_token,
     normalize_email,
+    verify_dummy_password,
     verify_password,
 )
 from app.models import AuthSession, User
@@ -19,9 +21,15 @@ class AuthenticatedSession:
     auth_session: AuthSession
 
 
+def default_display_name() -> str:
+    # 显示名称对其他用户可见，不能从邮箱推出。
+    return f"访客{secrets.token_hex(3)}"
+
+
 def authenticate_user(session: Session, email: str, password: str) -> User | None:
     user = session.scalar(select(User).where(User.email == normalize_email(email)))
     if user is None:
+        verify_dummy_password(password)
         return None
 
     password_matches = verify_password(password, user.password_hash)

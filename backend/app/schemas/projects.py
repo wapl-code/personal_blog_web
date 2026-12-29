@@ -1,63 +1,53 @@
-import re
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
+from app.schemas.common import (
+    Markdown,
+    Slug,
+    StrippedText,
+    Summary,
+    Title,
+    UtcDatetime,
+    WebUrl,
+)
+
 ProjectStatus = Literal["draft", "published"]
 
-_SLUG_PATTERN = re.compile(r"^[\w-]+$")
-
-
-def _normalize_url(value: str | None) -> str | None:
-    if value is None:
-        return None
-    value = value.strip()
-    if not value:
-        return None
-    if value.startswith(("http://", "https://")):
-        return value
-    if value.startswith("/") and not value.startswith("//"):
-        return value
-    raise ValueError("链接必须以 http://、https:// 或 / 开头")
+MAX_TECH_ITEMS = 12
+MAX_TECH_LENGTH = 30
 
 
 class ProjectUpsert(BaseModel):
-    title: str = Field(min_length=1, max_length=200)
-    slug: str = Field(min_length=1, max_length=200)
-    summary: str = Field(default="", max_length=500)
-    description_md: str = ""
-    cover_url: str | None = Field(default=None, max_length=500)
-    demo_url: str | None = Field(default=None, max_length=500)
-    repo_url: str | None = Field(default=None, max_length=500)
+    title: Title
+    slug: Slug
+    summary: Summary = ""
+    description_md: Markdown = ""
+    cover_url: WebUrl = None
+    demo_url: WebUrl = None
+    repo_url: WebUrl = None
+    # 旧客户端不会提交以下三项，未提交时保留原值；role 和 period 传空表示清除。
+    tech_stack: list[StrippedText] | None = Field(default=None, max_length=MAX_TECH_ITEMS)
+    role: Annotated[StrippedText, Field(max_length=80)] | None = None
+    period: Annotated[StrippedText, Field(max_length=60)] | None = None
     status: ProjectStatus = "draft"
     sort_order: int = Field(default=0, ge=0, le=9999)
+    # 编辑器读到的 updated_at；传入后与当前值不一致就拒绝保存。
+    expected_updated_at: UtcDatetime | None = None
 
-    @field_validator("title")
+    @field_validator("tech_stack")
     @classmethod
-    def strip_title(cls, value: str) -> str:
-        value = value.strip()
-        if not value:
-            raise ValueError("标题不能为空")
-        return value
-
-    @field_validator("slug")
-    @classmethod
-    def normalize_slug(cls, value: str) -> str:
-        value = value.strip().lower()
-        if not value or not _SLUG_PATTERN.fullmatch(value):
-            raise ValueError("项目地址只能包含文字、数字、连字符和下划线")
-        return value
-
-    @field_validator("summary")
-    @classmethod
-    def strip_summary(cls, value: str) -> str:
-        return value.strip()
-
-    @field_validator("cover_url", "demo_url", "repo_url")
-    @classmethod
-    def normalize_url(cls, value: str | None) -> str | None:
-        return _normalize_url(value)
+    def clean_tech_stack(cls, value: list[str] | None) -> list[str] | None:
+        if value is None:
+            return None
+        cleaned: dict[str, str] = {}
+        for name in value:
+            if len(name) > MAX_TECH_LENGTH:
+                raise ValueError(f"单项技术不能超过 {MAX_TECH_LENGTH} 个字符")
+            if name:
+                cleaned.setdefault(name.casefold(), name)
+        return list(cleaned.values())
 
 
 class ProjectSummary(BaseModel):
@@ -68,6 +58,9 @@ class ProjectSummary(BaseModel):
     cover_url: str | None
     demo_url: str | None
     repo_url: str | None
+    tech_stack: list[str]
+    role: str | None
+    period: str | None
     status: ProjectStatus
     sort_order: int
     published_at: datetime | None

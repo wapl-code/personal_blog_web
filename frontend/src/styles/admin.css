@@ -1,0 +1,543 @@
+/*
+ * 后台公用样式，由 AdminLayout 引入，全部限定在 .admin-shell 内。
+ * 页面自己的 scoped 样式若要覆盖这里的规则，请多带一层父级选择器，
+ * 不要依赖样式文件的加载顺序。
+ */
+
+/* ---------- 文字 ---------- */
+.admin-shell .eyebrow {
+  margin: 0 0 6px;
+  color: #6b83a3;
+  font-size: 11px;
+  letter-spacing: 3px;
+}
+.admin-shell .toolbar-meta {
+  margin: 0;
+  color: #53677e;
+  font-size: 13px;
+}
+.admin-shell .panel-hint {
+  margin: 0;
+  color: #5b7694;
+  font-size: 13px;
+  line-height: 1.7;
+}
+.admin-shell .panel-count {
+  color: #6b83a3;
+  font-size: 12px;
+  font-weight: 400;
+}
+.admin-shell .visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- 按钮 ---------- */
+.admin-shell :is(.primary-button, .secondary-button, .ghost-button, .danger-button, .mini-button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: 9px 14px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  font: inherit;
+  font-size: 13px;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.admin-shell .primary-button {
+  background: #2563eb;
+  color: #fff;
+  box-shadow: 0 8px 20px rgba(37, 99, 235, 0.22);
+}
+.admin-shell .primary-button:hover:not(:disabled) {
+  background: #1d4ed8;
+}
+.admin-shell :is(.secondary-button, .ghost-button, .mini-button) {
+  border-color: #cbd9e9;
+  background: #fff;
+  color: #1e3450;
+}
+.admin-shell :is(.secondary-button, .ghost-button, .mini-button):hover:not(:disabled) {
+  background: #f4f8fd;
+}
+.admin-shell .mini-button {
+  min-width: 34px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+}
+.admin-shell :is(.danger-button, .mini-button.danger) {
+  border-color: #fecaca;
+  background: #fff1f2;
+  color: #b91c1c;
+}
+.admin-shell :is(.danger-button, .mini-button.danger):hover:not(:disabled) {
+  background: #ffe4e6;
+}
+.admin-shell .picker-button {
+  flex: none;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid #bfd4ea;
+  border-radius: 9px;
+  background: #f4f9ff;
+  color: #1d4ed8;
+  font: inherit;
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.admin-shell .picker-button:hover:not(:disabled) {
+  background: #e8f3ff;
+}
+.admin-shell button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.admin-shell :is(a, button):focus-visible {
+  outline: 2px solid #3b82f6;
+  outline-offset: 2px;
+}
+
+/* ---------- 表单控件与筛选 ---------- */
+.admin-shell :where(input:not([type='checkbox'], [type='file']), select, textarea) {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid #cbd9e9;
+  border-radius: 9px;
+  outline: none;
+  background: #fff;
+  color: #172b46;
+  font: inherit;
+  font-size: 14px;
+}
+.admin-shell :where(textarea) {
+  resize: vertical;
+  line-height: 1.7;
+}
+.admin-shell :where(input:not([type='checkbox'], [type='file']), select, textarea):focus {
+  border-color: #60a5fa;
+  box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.16);
+}
+.admin-shell .file-input {
+  display: none;
+}
+.admin-shell .filter-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px;
+  border: 1px solid #dbe5f1;
+  border-radius: 10px;
+  background: #fff;
+}
+.admin-shell .filter-tab {
+  padding: 7px 13px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: #53677e;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.admin-shell .filter-tab:hover {
+  background: #f2f7ff;
+  color: #1e3450;
+}
+.admin-shell .filter-tab.active {
+  background: #eaf2ff;
+  color: #2563eb;
+  font-weight: 600;
+}
+
+/* ---------- 提示与空状态 ---------- */
+.admin-shell :is(.admin-message, .admin-empty) {
+  margin: 0;
+  padding: 22px 24px;
+  border: 1px dashed #c7d6e8;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.78);
+  color: #53677e;
+  font-size: 14px;
+  line-height: 1.8;
+}
+.admin-shell .admin-empty h2 {
+  margin: 0 0 8px;
+  color: #1e3450;
+  font-size: 20px;
+}
+.admin-shell .admin-empty p {
+  margin: 0;
+}
+.admin-shell .admin-empty button {
+  margin-top: 12px;
+}
+.admin-shell .notice {
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border: 1px solid #dbe5f1;
+  border-radius: 10px;
+  background: #f6f9fd;
+  color: #53677e;
+  font-size: 13px;
+  line-height: 1.7;
+}
+.admin-shell .empty-state {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 25px 22px;
+  border: 1px dashed #c7d6e8;
+  border-radius: 14px;
+  color: #5b7694;
+  font-size: 13px;
+  line-height: 1.7;
+}
+.admin-shell .empty-state strong {
+  color: #1e3450;
+  font-size: 16px;
+}
+.admin-shell .empty-state-compact {
+  padding: 18px 20px;
+}
+/* 换页或换筛选条件时旧内容先留在原处，避免滚动位置跳动。 */
+.admin-shell [inert] {
+  opacity: 0.55;
+}
+
+/* ---------- 列表页 ---------- */
+.admin-shell .admin-page {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.admin-shell .admin-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+}
+.admin-shell .admin-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.admin-shell .admin-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 22px 24px;
+  border: 1px solid #dbe5f1;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(30, 58, 95, 0.06);
+}
+.admin-shell .admin-item-main {
+  min-width: 0;
+}
+.admin-shell .admin-item-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.admin-shell .admin-item-heading h2 {
+  margin: 0;
+  font-size: 19px;
+  overflow-wrap: anywhere;
+}
+.admin-shell .admin-item-slug {
+  margin: 7px 0 0;
+  color: #6b83a3;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.admin-shell .admin-item-summary {
+  margin: 8px 0 0;
+  color: #53677e;
+  font-size: 13px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.admin-shell .admin-item-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  color: #6b83a3;
+  font-size: 12px;
+}
+.admin-shell .admin-item-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 8px;
+}
+.admin-shell .admin-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.admin-shell .admin-tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #eef5ff;
+  color: #2563eb;
+}
+.admin-shell .status-badge {
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+}
+.admin-shell :is(.status-published, .status-badge.approved) {
+  background: #dcfce7;
+  color: #15803d;
+}
+.admin-shell .status-draft {
+  background: #eef3fa;
+  color: #4d6b8e;
+}
+.admin-shell .status-badge.pending {
+  background: #fff7d6;
+  color: #92590a;
+}
+
+/* ---------- 面板、排序列表与图片网格 ---------- */
+.admin-shell .media-panel {
+  padding: 24px;
+  border: 1px solid #dbe5f1;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 10px 30px rgba(30, 58, 95, 0.06);
+}
+.admin-shell .panel-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+.admin-shell .panel-header h2 {
+  margin: 0 0 6px;
+  font-size: 21px;
+}
+.admin-shell .order-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.admin-shell .order-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 12px 9px 10px;
+  border: 1px solid #e4edf7;
+  border-radius: 12px;
+  background: #fbfdff;
+}
+.admin-shell .order-index {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  background: #eaf3ff;
+  color: #2563eb;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.admin-shell .order-thumb {
+  width: 54px;
+  height: 54px;
+  flex: none;
+  overflow: hidden;
+  border-radius: 9px;
+  background: #eaf1f9;
+}
+.admin-shell :is(.order-thumb, .media-thumb) img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.admin-shell .order-info {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.admin-shell .order-info strong {
+  overflow: hidden;
+  color: #1e3450;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.admin-shell .order-info span {
+  color: #6b83a3;
+  font-size: 12px;
+}
+.admin-shell .order-actions {
+  display: flex;
+  flex: none;
+  gap: 6px;
+}
+.admin-shell .media-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 14px;
+  margin-bottom: 16px;
+}
+.admin-shell .media-card {
+  overflow: hidden;
+  border: 1px solid #dbe5f1;
+  border-radius: 14px;
+  background: #fff;
+}
+.admin-shell .media-thumb {
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background: #eaf1f9;
+}
+.admin-shell .media-info {
+  padding: 11px 12px 8px;
+}
+.admin-shell .media-info h3 {
+  margin: 0;
+  overflow: hidden;
+  color: #1e3450;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.admin-shell .media-info p {
+  margin: 5px 0 0;
+  color: #6b83a3;
+  font-size: 11px;
+}
+.admin-shell .media-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 12px 12px;
+}
+.admin-shell .media-actions :is(.secondary-button, .danger-button) {
+  padding: 6px 9px;
+  font-size: 12px;
+}
+.admin-shell .used-tag {
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: #dcfce7;
+  color: #15803d;
+  font-size: 11px;
+}
+
+/* ---------- 编辑器 ---------- */
+.admin-shell .editor-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.admin-shell .back-link {
+  align-self: flex-start;
+  color: #55708f;
+  font-size: 13px;
+  text-decoration: none;
+}
+.admin-shell .back-link:hover {
+  color: #2563eb;
+  text-decoration: underline;
+}
+.admin-shell .editor-form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 28px;
+  border: 1px solid #dbe5f1;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 10px 30px rgba(30, 58, 95, 0.07);
+}
+.admin-shell .editor-row {
+  display: grid;
+  grid-template-columns: 1.5fr 0.5fr;
+  gap: 16px;
+}
+.admin-shell .editor-row-even {
+  grid-template-columns: 1fr 1fr;
+}
+.admin-shell :is(.editor-field, .editor-pane) {
+  min-width: 0;
+}
+.admin-shell :is(.editor-field, .editor-pane) label {
+  display: block;
+  margin-bottom: 7px;
+  color: #53677e;
+  font-size: 12px;
+  letter-spacing: 1px;
+}
+.admin-shell .editor-hint {
+  margin: 6px 0 0;
+  color: #6b83a3;
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.admin-shell .editor-hint-warning {
+  color: #92590a;
+}
+
+@media (max-width: 860px) {
+  .admin-shell :is(.editor-form, .media-panel) {
+    padding: 18px;
+  }
+  .admin-shell :is(.editor-row, .editor-row-even) {
+    grid-template-columns: 1fr;
+  }
+  /* 小于 16px 的输入框会让 iOS 自动放大页面。 */
+  .admin-shell :where(input:not([type='checkbox'], [type='file']), select, textarea) {
+    font-size: 16px;
+  }
+  .admin-shell .panel-header {
+    flex-direction: column;
+  }
+  .admin-shell .media-grid {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  }
+}
+@media (max-width: 700px) {
+  .admin-shell .admin-item {
+    align-items: stretch;
+    flex-direction: column;
+    padding: 18px;
+  }
+  .admin-shell .admin-item-actions {
+    justify-content: flex-end;
+  }
+  /* 按钮放到第二行，给文件名留出空间。 */
+  .admin-shell .order-item {
+    flex-wrap: wrap;
+  }
+  .admin-shell .order-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}

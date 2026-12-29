@@ -1,7 +1,10 @@
 <template>
   <div>
-    <h1 class="auth-title">进入 wapl 的小站</h1>
-    <p class="auth-subtitle">在星空下翻开这本日志。</p>
+    <h1 class="auth-title">进入 {{ siteStore.siteTitle }}</h1>
+    <p v-if="siteStore.publicInfo.login_intro" class="auth-intro">
+      {{ siteStore.publicInfo.login_intro }}
+    </p>
+    <p v-else class="auth-subtitle">{{ subtitle }}</p>
 
     <div class="auth-tabs" role="group" aria-label="登录方式">
       <button
@@ -26,6 +29,9 @@
 
     <p v-if="resetSuccess" class="auth-notice auth-notice-success" role="status">
       密码已重设，请使用新密码或验证码登录。
+    </p>
+    <p v-else-if="hint" class="auth-notice auth-notice-info" role="status">
+      {{ hint }}
     </p>
 
     <form class="auth-form" novalidate @submit.prevent="submit">
@@ -89,9 +95,18 @@
       </button>
     </form>
 
+    <RouterLink
+      v-if="siteStore.publicInfo.registration_enabled"
+      class="auth-secondary"
+      :to="{ name: 'register', query: redirectQuery }"
+    >
+      第一次来？用邮箱注册
+    </RouterLink>
+    <p v-else class="auth-closed">目前不开放注册，已有账号可以直接登录。</p>
+
     <div class="auth-links">
-      <RouterLink class="auth-text-link" :to="{ name: 'register', query: redirectQuery }">
-        第一次来？去注册
+      <RouterLink v-if="siteStore.canRead('any')" class="auth-text-link" to="/">
+        先随便看看
       </RouterLink>
       <RouterLink
         class="auth-text-link"
@@ -108,12 +123,14 @@ import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useEmailCode } from '../../composables/useEmailCode.js'
 import { useAuthStore } from '../../stores/auth.js'
+import { useSiteStore } from '../../stores/site.js'
 import { safeRedirect } from '../../utils/redirect.js'
 import { isEmailCode, isValidEmail } from '../../utils/validation.js'
 
 const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
+const siteStore = useSiteStore()
 
 const mode = ref('code')
 const email = ref('')
@@ -127,18 +144,28 @@ const {
   sent,
   countdown,
   error: codeError,
+  buttonText: codeButtonText,
   send
-} = useEmailCode((value) => authStore.sendLoginCode(value))
+} = useEmailCode((value) => authStore.sendLoginCode(value), { email })
 
 const resetSuccess = computed(() => route.query.reset === 'success')
 const redirectQuery = computed(() => {
   const redirect = route.query.redirect
   return typeof redirect === 'string' ? { redirect } : {}
 })
-const codeButtonText = computed(() => {
-  if (sending.value) return '发送中…'
-  if (countdown.value > 0) return `${countdown.value}s 后重发`
-  return sent.value ? '重新发送' : '获取验证码'
+const subtitle = computed(() => {
+  const name = siteStore.publicInfo.display_name
+  return name ? `${name} 的文章、项目和日常，都写在这里。` : '在星空下翻开这本日志。'
+})
+// 只说明需要登录，不透露目标内容是否存在。
+const hint = computed(() => {
+  if (authStore.expired) return '登录已过期，请重新登录。'
+  if (!/^\/(posts|projects)\/[^/]/.test(safeRedirect(route.query.redirect) || '')) {
+    return ''
+  }
+  return siteStore.publicInfo.registration_enabled
+    ? '这篇内容需要登录后查看，注册只需要一个邮箱。'
+    : '这篇内容需要登录后查看。'
 })
 const displayError = computed(() => formError.value || codeError.value)
 

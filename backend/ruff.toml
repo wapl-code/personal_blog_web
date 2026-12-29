@@ -1,0 +1,11 @@
+target-version = "py311"
+line-length = 100
+
+[lint]
+select = ["E9", "F", "B", "I"]
+# FastAPI 用 Depends/Query 作为参数默认值是惯用写法。
+ignore = ["B008"]
+
+[lint.per-file-ignores]
+# 已发布的迁移不再改动。
+"alembic/*" = ["I"]

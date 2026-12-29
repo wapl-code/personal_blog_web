@@ -1,12 +1,10 @@
-from typing import Annotated
-
 from fastapi import APIRouter, Depends, Response, status
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_admin, verify_request_source
+from app.api.params import DbId
 from app.core.errors import api_error
-from app.db.session import get_session
+from app.db.session import SessionDep
 from app.schemas.media import (
     HomeSlideCreate,
     HomeSlideListResponse,
@@ -16,8 +14,8 @@ from app.schemas.media import (
 from app.services.home_slides import (
     HomeSlideExists,
     HomeSlideOrderInvalid,
+    HomeSlidesChanged,
     add_home_slide,
-    get_home_slide,
     list_home_slides,
     remove_home_slide,
     reorder_home_slides,
@@ -34,7 +32,7 @@ router = APIRouter(
 
 @router.get("", response_model=HomeSlideListResponse)
 def get_admin_home_slides(
-    session: Annotated[Session, Depends(get_session)],
+    session: SessionDep,
 ) -> HomeSlideListResponse:
     return HomeSlideListResponse(
         items=[to_home_slide_summary(slide) for slide in list_home_slides(session)]
@@ -48,7 +46,7 @@ def get_admin_home_slides(
 )
 def create_admin_home_slide(
     payload: HomeSlideCreate,
-    session: Annotated[Session, Depends(get_session)],
+    session: SessionDep,
 ) -> HomeSlideSummary:
     try:
         slide = add_home_slide(session, payload.media_id)
@@ -65,13 +63,17 @@ def create_admin_home_slide(
 @router.put("/order", response_model=HomeSlideListResponse)
 def update_admin_home_slide_order(
     payload: HomeSlideOrderUpdate,
-    session: Annotated[Session, Depends(get_session)],
+    session: SessionDep,
 ) -> HomeSlideListResponse:
     try:
         slides = reorder_home_slides(session, payload.slide_ids)
     except HomeSlideOrderInvalid as exc:
         raise api_error(
-            400, "HOME_SLIDE_ORDER_INVALID", "轮播图排序数据不正确"
+            400, "HOME_SLIDE_ORDER_INVALID", "轮播图排序中有重复的图片"
+        ) from exc
+    except HomeSlidesChanged as exc:
+        raise api_error(
+            409, "HOME_SLIDES_CHANGED", "轮播图已在别处更新，请重新加载后再排序"
         ) from exc
     return HomeSlideListResponse(
         items=[to_home_slide_summary(slide) for slide in slides]
@@ -80,11 +82,9 @@ def update_admin_home_slide_order(
 
 @router.delete("/{slide_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_admin_home_slide(
-    slide_id: int,
-    session: Annotated[Session, Depends(get_session)],
+    slide_id: DbId,
+    session: SessionDep,
 ) -> Response:
-    slide = get_home_slide(session, slide_id)
-    if slide is None:
+    if not remove_home_slide(session, slide_id):
         raise api_error(404, "HOME_SLIDE_NOT_FOUND", "轮播图不存在")
-    remove_home_slide(session, slide)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

@@ -4,25 +4,25 @@ import os
 import re
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
-from uuid import uuid4
 
 import pytest
-from alembic import command
-from alembic.config import Config
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
-from sqlalchemy.schema import CreateSchema, DropSchema
 
-from app.api.auth import PASSWORD_LOGIN_LIMIT
+from app.api.auth import (
+    CODE_FAILURE_SOURCE_DAILY_LIMIT,
+    EMAIL_CODE_IP_HOURLY_LIMIT,
+    EMAIL_CODE_SOURCE_HOURLY_LIMIT,
+    PASSWORD_LOGIN_IP_LIMIT,
+    PASSWORD_LOGIN_LIMIT,
+    REGISTER_CHECK_IP_LIMIT,
+)
 from app.api.deps import get_email_sender
 from app.cli import main as cli_main
-from app.core.config import Settings
 from app.core.security import hash_password, hash_session_token, verify_password
-from app.db.session import create_db_engine
 from app.main import app
-from app.models import AuthSession, EmailCode, User
+from app.models import AuthRateLimit, AuthSession, EmailCode, User
 from app.services.email import EmailDeliveryError
 from app.services.email_codes import EmailCodePurpose
 
@@ -55,54 +55,31 @@ class FailingEmailSender:
 
 
 @pytest.fixture
-def auth_client(monkeypatch):
-    base_engine = create_db_engine(Settings())
-    schema = f"test_{uuid4().hex}"
-    config = Config(Path(__file__).resolve().parents[1] / "alembic.ini")
-    with base_engine.begin() as connection:
-        connection.execute(CreateSchema(schema))
-    try:
-        url = base_engine.url.update_query_dict({"options": f"-csearch_path={schema}"})
-        monkeypatch.setenv("DATABASE_URL", url.render_as_string(hide_password=False))
-        monkeypatch.setenv("SESSION_COOKIE_SECURE", "false")
-        monkeypatch.setenv("ALLOWED_ORIGINS", "http://127.0.0.1:5173")
-        command.upgrade(config, "head")
-
-        password_hash = hash_password(PASSWORD)
-        verified_at = datetime.now(UTC)
-        schema_engine = create_db_engine(Settings())
-        with Session(schema_engine) as session:
-            session.add_all(
-                [
-                    User(
-                        email="user@example.com",
-                        password_hash=password_hash,
-                        display_name="Normal User",
-                        email_verified_at=verified_at,
-                    ),
-                    User(
-                        email="unverified@example.com",
-                        password_hash=password_hash,
-                        display_name="Unverified User",
-                    ),
-                    User(
-                        email="inactive@example.com",
-                        password_hash=password_hash,
-                        display_name="Inactive User",
-                        email_verified_at=verified_at,
-                        is_active=False,
-                    ),
-                ]
-            )
-            session.commit()
-        schema_engine.dispose()
-
-        with TestClient(app) as client:
-            yield client
-    finally:
-        with base_engine.begin() as connection:
-            connection.execute(DropSchema(schema, cascade=True))
-        base_engine.dispose()
+def auth_client(api_client):
+    password_hash = hash_password(PASSWORD)
+    verified_at = datetime.now(UTC)
+    return api_client(
+        users=[
+            User(
+                email="user@example.com",
+                password_hash=password_hash,
+                display_name="Normal User",
+                email_verified_at=verified_at,
+            ),
+            User(
+                email="unverified@example.com",
+                password_hash=password_hash,
+                display_name="Unverified User",
+            ),
+            User(
+                email="inactive@example.com",
+                password_hash=password_hash,
+                display_name="Inactive User",
+                email_verified_at=verified_at,
+                is_active=False,
+            ),
+        ]
+    )
 
 
 @pytest.fixture
@@ -576,7 +553,250 @@ def test_admin_overview_requires_admin_role(auth_client):
 
     response = auth_client.get("/api/admin/overview")
     assert response.status_code == 200
+    overview = response.json()
+    assert overview["status"] == "ok"
+    assert overview["users"] == 4
+
+
+def post(client, path, **payload):
+    return client.post(f"/api/auth/{path}", json=payload, headers=CSRF_HEADERS)
+
+
+def other_client(address):
+    """来自另一个 IP 的客户端，共用已经启动的应用。"""
+    return TestClient(app, client=(address, 50000))
+
+
+def skip_wait(seconds):
+    """让所有限流窗口提前开始，相当于等待了一段时间。"""
+    with Session(app.state.engine) as session:
+        for row in session.scalars(select(AuthRateLimit)):
+            row.window_started_at -= timedelta(seconds=seconds)
+        session.commit()
+
+
+def rate_limit_rows():
+    with Session(app.state.engine) as session:
+        return session.scalar(select(func.count()).select_from(AuthRateLimit))
+
+
+def assert_rate_limited(response):
+    assert response.status_code == 429
+    detail = response.json()["detail"]
+    assert detail["code"] == "RATE_LIMITED"
+    assert "后再试" in detail["message"]
+    assert int(response.headers["Retry-After"]) > 0
+
+
+def test_another_ip_cannot_block_the_owner_from_receiving_codes(
+    auth_client, fake_email
+):
+    email = "user@example.com"
+    attacker = other_client("203.0.113.9")
+    for path in ("login/send-code", "password/send-code"):
+        for _ in range(EMAIL_CODE_SOURCE_HOURLY_LIMIT):
+            assert post(attacker, path, email=email).status_code == 202
+            skip_wait(61)
+        assert_rate_limited(post(attacker, path, email=email))
+
+        fake_email.sent.clear()
+        assert post(auth_client, path, email=email).status_code == 202
+        assert len(fake_email.sent) == 1
+
+
+def test_blocked_ip_does_not_use_up_email_quota_or_add_rows(auth_client, fake_email):
+    attacker = other_client("203.0.113.9")
+    for index in range(EMAIL_CODE_IP_HOURLY_LIMIT):
+        response = post(attacker, "login/send-code", email=f"nobody{index}@example.com")
+        assert response.status_code == 202
+    rows = rate_limit_rows()
+    for index in range(5):
+        assert_rate_limited(
+            post(attacker, "login/send-code", email=f"blocked{index}@example.com")
+        )
+    assert rate_limit_rows() == rows
+
+
+def test_blocked_password_logins_do_not_add_rows(auth_client):
+    for index in range(PASSWORD_LOGIN_IP_LIMIT):
+        response = post(
+            auth_client,
+            "login/password",
+            email=f"nobody{index}@example.com",
+            password=PASSWORD,
+        )
+        assert response.status_code == 401
+    rows = rate_limit_rows()
+    response = post(
+        auth_client, "login/password", email="blocked@example.com", password=PASSWORD
+    )
+    assert_rate_limited(response)
+    assert rate_limit_rows() == rows
+
+
+def test_registration_lookups_are_rate_limited(auth_client, fake_email):
+    for _ in range(REGISTER_CHECK_IP_LIMIT):
+        response = post(auth_client, "register/send-code", email="user@example.com")
+        assert response.status_code == 409
+    assert_rate_limited(
+        post(auth_client, "register/send-code", email="user@example.com")
+    )
+    # 查询次数单独计算，不影响登录验证码。
+    assert (
+        post(auth_client, "login/send-code", email="user@example.com").status_code == 202
+    )
+
+
+def test_code_failures_are_capped_across_reissued_codes(auth_client, fake_email):
+    email = "user@example.com"
+    failures = 0
+    while failures < CODE_FAILURE_SOURCE_DAILY_LIMIT:
+        assert post(auth_client, "login/send-code", email=email).status_code == 202
+        skip_wait(61)
+        code = latest_code(fake_email, email, EmailCodePurpose.LOGIN)
+        wrong_code = "000000" if code != "000000" else "000001"
+        for _ in range(5):
+            response = post(auth_client, "login/code", email=email, code=wrong_code)
+            assert response.status_code == 401
+            failures += 1
+
+    assert post(auth_client, "login/send-code", email=email).status_code == 202
+    code = latest_code(fake_email, email, EmailCodePurpose.LOGIN)
+    assert_rate_limited(post(auth_client, "login/code", email=email, code=code))
+
+    # 邮箱主人从自己的网络仍然可以登录，成功不计入次数。
+    owner = other_client("198.51.100.7")
+    assert post(owner, "login/code", email=email, code=code).status_code == 200
+
+
+def test_failed_delivery_releases_the_email_quota_for_registration(auth_client):
+    app.dependency_overrides[get_email_sender] = lambda: FailingEmailSender()
+    try:
+        for _ in range(EMAIL_CODE_SOURCE_HOURLY_LIMIT + 1):
+            response = post(auth_client, "register/send-code", email="new@example.com")
+            assert response.status_code == 503
+    finally:
+        app.dependency_overrides.pop(get_email_sender, None)
+
+    sender = FakeEmailSender()
+    app.dependency_overrides[get_email_sender] = lambda: sender
+    try:
+        response = post(auth_client, "register/send-code", email="new@example.com")
+        assert response.status_code == 202
+        assert len(sender.sent) == 1
+        assert_rate_limited(
+            post(auth_client, "register/send-code", email="new@example.com")
+        )
+    finally:
+        app.dependency_overrides.pop(get_email_sender, None)
+
+
+@pytest.mark.parametrize("path", ["login/send-code", "password/send-code"])
+def test_delivery_failure_does_not_reveal_existing_accounts(auth_client, path):
+    app.dependency_overrides[get_email_sender] = lambda: FailingEmailSender()
+    try:
+        for email in ("user@example.com", "missing@example.com"):
+            response = post(auth_client, path, email=email)
+            assert response.status_code == 202
+            assert response.json() == {"status": "accepted"}
+            assert_rate_limited(post(auth_client, path, email=email))
+    finally:
+        app.dependency_overrides.pop(get_email_sender, None)
+    with Session(app.state.engine) as session:
+        assert session.scalars(select(EmailCode)).one().consumed_at is not None
+
+
+@pytest.mark.parametrize("path", ["login/send-code", "password/send-code"])
+def test_repeated_delivery_failures_do_not_reveal_existing_accounts(auth_client, path):
+    """邮件服务故障时，多次重试得到的结果也必须一致。"""
+    app.dependency_overrides[get_email_sender] = lambda: FailingEmailSender()
+    results = {}
+    try:
+        for email in ("user@example.com", "missing@example.com"):
+            results[email] = []
+            for _ in range(EMAIL_CODE_SOURCE_HOURLY_LIMIT + 1):
+                results[email].append(post(auth_client, path, email=email).status_code)
+                skip_wait(61)
+    finally:
+        app.dependency_overrides.pop(get_email_sender, None)
+    expected = [202] * EMAIL_CODE_SOURCE_HOURLY_LIMIT + [429]
+    assert results == {"user@example.com": expected, "missing@example.com": expected}
+
+
+def test_registration_can_be_closed(api_client, fake_email):
+    client = api_client(users=[], env={"REGISTRATION_ENABLED": "false"})
+    response = post(client, "register/send-code", email="new@example.com")
+    assert response.status_code == 403
+    assert response.json()["detail"]["code"] == "REGISTRATION_CLOSED"
+    response = post(
+        client, "register", email="new@example.com", code="123456", password=PASSWORD
+    )
+    assert response.status_code == 403
+    assert response.json()["detail"]["code"] == "REGISTRATION_CLOSED"
+    assert fake_email.sent == []
+    assert client.get("/api/site/public").json()["registration_enabled"] is False
+
+
+def test_registration_without_nickname_does_not_reveal_the_email(
+    auth_client, fake_email
+):
+    email = "123456789@qq.com"
+    assert post(auth_client, "register/send-code", email=email).status_code == 202
+    response = post(
+        auth_client,
+        "register",
+        email=email,
+        code=latest_code(fake_email, email, EmailCodePurpose.REGISTER),
+        password=PASSWORD,
+        display_name=" \u200b ",
+    )
+    assert response.status_code == 201
+    assert response.json()["display_name"].startswith("访客")
+    assert "123456789" not in response.json()["display_name"]
+
+
+def test_unknown_accounts_take_as_long_as_existing_ones(auth_client, monkeypatch):
+    calls = []
+    monkeypatch.setattr(
+        "app.services.auth.verify_dummy_password", lambda value: calls.append("password")
+    )
+    monkeypatch.setattr(
+        "app.services.email_codes.verify_dummy_password", lambda value: calls.append("code")
+    )
+    post(auth_client, "login/password", email="missing@example.com", password=PASSWORD)
+    post(auth_client, "login/code", email="missing@example.com", code="123456")
+    assert calls == ["password", "code"]
+
+
+def test_validation_errors_do_not_echo_passwords(auth_client):
+    response = post(
+        auth_client, "register", email="new@example.com", code="123456", password="hunter2"
+    )
+    assert response.status_code == 422
     assert response.json() == {
-        "status": "ok",
-        "message": "管理员权限验证通过",
+        "detail": {
+            "code": "VALIDATION_ERROR",
+            "message": "密码：至少需要 8 个字符",
+            "fields": [{"field": "password", "message": "至少需要 8 个字符"}],
+        }
     }
+
+    response = auth_client.post(
+        "/api/auth/login/password",
+        content='{"email": "user@example.com", "password": "\\ud800hunter2"}',
+        headers={**CSRF_HEADERS, "Content-Type": "application/json"},
+    )
+    assert response.status_code == 422
+    assert response.json()["detail"]["code"] == "VALIDATION_ERROR"
+    assert "hunter2" not in response.text
+
+
+def test_login_occasionally_purges_expired_sessions(auth_client, monkeypatch):
+    post(auth_client, "login/password", email="user@example.com", password=PASSWORD)
+    with Session(app.state.engine) as session:
+        session.scalars(select(AuthSession)).one().expires_at -= timedelta(days=30)
+        session.commit()
+    monkeypatch.setattr("app.api.auth.PURGE_LOGIN_INTERVAL", 1)
+    post(auth_client, "login/password", email="user@example.com", password=PASSWORD)
+    with Session(app.state.engine) as session:
+        assert session.scalar(select(func.count()).select_from(AuthSession)) == 1

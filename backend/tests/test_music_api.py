@@ -1,70 +1,42 @@
 """验证音乐外部接口的读取、鉴权和错误降级。"""
 
 import os
-from datetime import UTC, datetime
-from pathlib import Path
-from uuid import uuid4
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 
+import httpx
 import pytest
-from alembic import command
-from alembic.config import Config
-from fastapi.testclient import TestClient
-from sqlalchemy.orm import Session
-from sqlalchemy.schema import CreateSchema, DropSchema
 
 from app.core.config import Settings
-from app.core.security import hash_password
-from app.db.session import create_db_engine
-from app.main import app
-from app.models import User
 from app.schemas.music import MusicTrack
+from app.services import music as music_service
 from app.services.music import (
     MusicFetchFailed,
     MusicRateLimited,
     _normalize_tracks,
+    clear_music_cache,
+    fetch_music_playlist,
 )
 
-pytestmark = pytest.mark.skipif(
-    os.getenv("RUN_DB_TESTS") != "1", reason="需要本地 PostgreSQL"
-)
+PLAYLIST = [{"name": "一首歌", "artist": "甲", "url": "https://m.example/?id=1"}]
+
+
+@pytest.fixture(autouse=True)
+def empty_cache():
+    clear_music_cache()
+    yield
+    clear_music_cache()
 
 PASSWORD = "correct horse battery staple"
 CSRF_HEADERS = {"X-Requested-With": "XMLHttpRequest"}
 
 
 @pytest.fixture
-def music_client(monkeypatch):
-    base_engine = create_db_engine(Settings())
-    schema = f"test_{uuid4().hex}"
-    config = Config(Path(__file__).resolve().parents[1] / "alembic.ini")
-    with base_engine.begin() as connection:
-        connection.execute(CreateSchema(schema))
-    try:
-        url = base_engine.url.update_query_dict({"options": f"-csearch_path={schema}"})
-        monkeypatch.setenv("DATABASE_URL", url.render_as_string(hide_password=False))
-        monkeypatch.setenv("SESSION_COOKIE_SECURE", "false")
-        monkeypatch.setenv("ALLOWED_ORIGINS", "http://127.0.0.1:5173")
-        command.upgrade(config, "head")
-
-        schema_engine = create_db_engine(Settings())
-        with Session(schema_engine) as session:
-            session.add(
-                User(
-                    email="reader@example.com",
-                    password_hash=hash_password(PASSWORD),
-                    display_name="Reader",
-                    email_verified_at=datetime.now(UTC),
-                )
-            )
-            session.commit()
-        schema_engine.dispose()
-
-        with TestClient(app) as client:
-            yield client
-    finally:
-        with base_engine.begin() as connection:
-            connection.execute(DropSchema(schema, cascade=True))
-        base_engine.dispose()
+def music_client(api_client):
+    if os.getenv("RUN_DB_TESTS") != "1":
+        pytest.skip("需要本地 PostgreSQL")
+    return api_client()
 
 
 def login(client):
@@ -120,6 +92,8 @@ def test_music_rate_limit_returns_explicit_error(music_client, monkeypatch):
     response = music_client.get("/api/music")
     assert response.status_code == 429
     assert response.json()["detail"]["code"] == "MUSIC_RATE_LIMITED"
+    assert response.headers["retry-after"] == "30"
+    assert "30 秒" in response.json()["detail"]["message"]
 
 
 def test_music_fetch_failure_returns_explicit_error(music_client, monkeypatch):
@@ -157,3 +131,210 @@ def test_normalize_tracks_handles_meting_payload_and_missing_urls():
 def test_normalize_tracks_rejects_unknown_playlist():
     with pytest.raises(MusicFetchFailed):
         _normalize_tracks({"error": "unknown playlist id"})
+
+
+def test_music_releases_database_connection_while_waiting(music_client, monkeypatch):
+    login(music_client)
+    engine = music_client.app.state.engine
+    held = []
+
+    def fetch(settings):
+        held.append(engine.pool.checkedout())
+        return []
+
+    monkeypatch.setattr("app.api.music.fetch_music_playlist", fetch)
+    assert music_client.get("/api/music").status_code == 200
+    assert held == [0]
+
+
+class Upstream:
+    """可以控制返回内容的外部音乐接口。"""
+
+    def __init__(self):
+        self.requests = []
+        self.reply = lambda request: httpx.Response(200, json=PLAYLIST)
+
+    def handle(self, request):
+        self.requests.append(request)
+        return self.reply(request)
+
+
+@pytest.fixture
+def upstream(monkeypatch):
+    server = Upstream()
+    monkeypatch.setattr(
+        music_service,
+        "_create_client",
+        lambda settings: httpx.Client(transport=httpx.MockTransport(server.handle)),
+    )
+    return server
+
+
+@pytest.fixture
+def clock(monkeypatch):
+    """只让音乐服务看到的时间前进。"""
+    offset = [0.0]
+    monotonic = time.monotonic
+
+    class Clock:
+        @staticmethod
+        def monotonic():
+            return monotonic() + offset[0]
+
+    monkeypatch.setattr(music_service, "time", Clock)
+
+    def advance(seconds):
+        offset[0] += seconds
+
+    return advance
+
+
+def settings(**options):
+    return Settings(music_api_base_url="https://music.example/meting/", **options)
+
+
+def test_fetch_sends_playlist_id_and_caches_until_expiry(upstream, clock):
+    options = settings(music_playlist_id="42", music_cache_seconds=300)
+    first = fetch_music_playlist(options)
+    assert first[0].title == "一首歌"
+    assert dict(upstream.requests[0].url.params) == {
+        "server": "netease",
+        "type": "playlist",
+        "id": "42",
+    }
+    # 调用方修改结果不影响缓存。
+    first[0].title = "改名"
+    assert fetch_music_playlist(options)[0].title == "一首歌"
+    assert len(upstream.requests) == 1
+
+    clock(301)
+    fetch_music_playlist(options)
+    assert len(upstream.requests) == 2
+
+
+def _raise_timeout(request):
+    raise httpx.ReadTimeout("slow", request=request)
+
+
+def _raise_connect_error(request):
+    raise httpx.ConnectError("refused", request=request)
+
+
+@pytest.mark.parametrize(
+    ("reply", "error", "message"),
+    [
+        (_raise_timeout, MusicFetchFailed, "超时"),
+        (_raise_connect_error, MusicFetchFailed, "无法连接"),
+        (lambda request: httpx.Response(500), MusicFetchFailed, "返回异常"),
+        (lambda request: httpx.Response(429), MusicRateLimited, None),
+        (lambda request: httpx.Response(200, text="<html>"), MusicFetchFailed, "无法解析"),
+        (lambda request: httpx.Response(200, json={"a": 1}), MusicFetchFailed, "格式"),
+        (
+            lambda request: httpx.Response(200, content=b"[" + b" " * 6_000_000 + b"]"),
+            MusicFetchFailed,
+            "过大",
+        ),
+    ],
+)
+def test_failure_is_reported_cached_briefly_and_then_retried(
+    upstream, clock, reply, error, message
+):
+    good_reply, upstream.reply = upstream.reply, reply
+    for _ in range(3):
+        with pytest.raises(error, match=message):
+            fetch_music_playlist(settings())
+    assert len(upstream.requests) == 1
+
+    upstream.reply = good_reply
+    clock(31)
+    assert fetch_music_playlist(settings())[0].title == "一首歌"
+
+
+def test_last_good_playlist_is_used_when_refresh_fails(upstream, clock):
+    options = settings(music_cache_seconds=60)
+    fetch_music_playlist(options)
+    upstream.reply = lambda request: httpx.Response(500)
+    clock(61)
+    for _ in range(3):
+        assert fetch_music_playlist(options)[0].title == "一首歌"
+    # 失败后短时间内不再重复请求。
+    assert len(upstream.requests) == 2
+
+    upstream.reply = lambda request: httpx.Response(200, json=[{"name": "新歌"}])
+    clock(31)
+    assert fetch_music_playlist(options)[0].title == "新歌"
+
+
+def test_slow_trickling_upstream_is_cut_off(upstream, clock):
+    class Trickle(httpx.SyncByteStream):
+        def __iter__(self):
+            for _ in range(100):
+                clock(3)
+                yield b" "
+
+    upstream.reply = lambda request: httpx.Response(200, stream=Trickle())
+    with pytest.raises(MusicFetchFailed, match="超时"):
+        fetch_music_playlist(settings(music_fetch_timeout_seconds=5))
+
+
+@pytest.mark.parametrize("cache_seconds", [0, 300])
+def test_concurrent_callers_cause_one_request(upstream, cache_seconds):
+    release = threading.Event()
+    good_reply = upstream.reply
+
+    def slow(request):
+        release.wait(5)
+        return good_reply(request)
+
+    upstream.reply = slow
+    options = settings(music_cache_seconds=cache_seconds)
+    with ThreadPoolExecutor(6) as pool:
+        futures = [pool.submit(fetch_music_playlist, options) for _ in range(6)]
+        time.sleep(0.2)
+        release.set()
+        assert [future.result()[0].title for future in futures] == ["一首歌"] * 6
+    assert len(upstream.requests) == 1
+
+
+def test_refresh_does_not_block_others_when_old_playlist_exists(upstream, clock):
+    options = settings(music_cache_seconds=60)
+    fetch_music_playlist(options)
+    clock(61)
+    entered, release = threading.Event(), threading.Event()
+
+    def slow(request):
+        entered.set()
+        release.wait(5)
+        return httpx.Response(200, json=[{"name": "新歌"}])
+
+    upstream.reply = slow
+    with ThreadPoolExecutor(1) as pool:
+        refreshing = pool.submit(fetch_music_playlist, options)
+        assert entered.wait(5)
+        assert fetch_music_playlist(options)[0].title == "一首歌"
+        release.set()
+        assert refreshing.result()[0].title == "新歌"
+
+
+def test_waiting_callers_are_limited(upstream, monkeypatch):
+    monkeypatch.setattr(music_service, "_MAX_WAITERS", 1)
+    entered, release = threading.Event(), threading.Event()
+
+    def slow(request):
+        entered.set()
+        release.wait(5)
+        return httpx.Response(200, json=PLAYLIST)
+
+    upstream.reply = slow
+    with ThreadPoolExecutor(3) as pool:
+        first = pool.submit(fetch_music_playlist, settings())
+        assert entered.wait(5)
+        others = [pool.submit(fetch_music_playlist, settings()) for _ in range(2)]
+        time.sleep(0.2)
+        # 一个在等待，另一个立即收到提示，不占用线程。
+        rejected = [future for future in others if future.done()]
+        assert len(rejected) == 1
+        with pytest.raises(MusicFetchFailed, match="正在加载"):
+            rejected[0].result()
+        release.set()
+        assert first.result()[0].title == "一首歌"

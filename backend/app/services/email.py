@@ -15,7 +15,15 @@ _PURPOSE_TEXT = {
 
 
 class EmailDeliveryError(Exception):
-    pass
+    """说明文字会写进日志，不能包含收件人地址。"""
+
+
+def _failure_reason(exc: Exception) -> str:
+    # 服务器返回的原文可能带有收件人地址，只保留类型和状态码。
+    name = type(exc).__name__
+    if isinstance(exc, smtplib.SMTPResponseException):
+        return f"{name} {exc.smtp_code}"
+    return name
 
 
 class SmtpEmailSender:
@@ -74,7 +82,7 @@ class SmtpEmailSender:
                 self._authenticate(smtp)
                 smtp.send_message(message)
         except (OSError, smtplib.SMTPException) as exc:
-            raise EmailDeliveryError("无法连接或发送验证码邮件") from exc
+            raise EmailDeliveryError(_failure_reason(exc)) from exc
 
     def _authenticate(self, smtp: smtplib.SMTP) -> None:
         settings = self.settings

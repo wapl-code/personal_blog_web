@@ -1,7 +1,39 @@
 import { computed, reactive, ref } from 'vue'
 import { defineStore } from 'pinia'
+import { errorMessage } from '../api/http.js'
 import { getMusicPlaylist } from '../api/music.js'
 import { findLyricIndex, parseLrc } from '../utils/lrc.js'
+
+const PREFERENCES_KEY = 'wapl:music'
+const MAX_CONSECUTIVE_FAILURES = 3
+const FAILURE_TTL = 10 * 60 * 1000
+const NETWORK_ERROR = '网络异常，点击重试'
+const INTERACTIVE =
+  'a, button, input, textarea, select, label, summary, [contenteditable]'
+
+// 隐私模式下 localStorage 会抛错，读不到偏好时按默认值处理。
+function readPreferences() {
+  try {
+    return JSON.parse(window.localStorage.getItem(PREFERENCES_KEY)) || {}
+  } catch {
+    return {}
+  }
+}
+
+function savePreferences(changes) {
+  try {
+    window.localStorage.setItem(
+      PREFERENCES_KEY,
+      JSON.stringify({ ...readPreferences(), ...changes })
+    )
+  } catch {
+    // 存不下时本次访问内仍然有效。
+  }
+}
+
+function isOffline() {
+  return typeof navigator !== 'undefined' && navigator.onLine === false
+}
 
 function shuffleArray(items) {
   const result = [...items]
@@ -20,7 +52,11 @@ export const useMusicStore = defineStore('music', () => {
   const isLoading = ref(false)
   const initialized = ref(false)
   const error = ref('')
-  const shuffleEnabled = ref(false)
+  // 断网或连续失败后停在当前歌曲，等访客重试或网络恢复。
+  const networkError = ref(false)
+  const shuffleEnabled = ref(readPreferences().shuffle === true)
+  // 自动播放由访客自己开启，默认关闭；上次主动暂停过也不再自动开始。
+  const autoplayEnabled = ref(readPreferences().autoplay === true)
   const autoplayBlocked = ref(false)
   const currentTime = ref(0)
   const duration = ref(0)
@@ -31,8 +67,18 @@ export const useMusicStore = defineStore('music', () => {
   const failedTrackIds = reactive(new Set())
 
   const audio = typeof Audio !== 'undefined' ? new Audio() : null
+  const failureTimers = new Map()
   let interactionListenerAttached = false
   let lyricRequestId = 0
+  let playlistRequestId = 0
+  // 每次换歌加一，迟到的失败信号据此识别，不会算到下一首头上。
+  let loadId = 0
+  let loadFailed = false
+  let consecutiveFailures = 0
+  // 访客是否希望正在播放；加载失败换歌时沿用，暂停状态不会突然出声。
+  let playRequested = false
+  let pendingSeek = 0
+  let stopped = false
 
   const currentTrack = computed(
     () => tracks.value.find((track) => track.id === currentTrackId.value) || null
@@ -63,11 +109,47 @@ export const useMusicStore = defineStore('music', () => {
     )
   }
 
-  function handleFirstInteraction() {
+  function setPlayRequested(value, { remember = false } = {}) {
+    playRequested = value
+    if (remember) savePreferences({ paused: !value })
+  }
+
+  function forgetFailure(trackId) {
+    failedTrackIds.delete(trackId)
+    clearTimeout(failureTimers.get(trackId))
+    failureTimers.delete(trackId)
+  }
+
+  // 外部链接经常只是暂时失效，过一段时间重新允许播放。
+  function markFailed(trackId) {
+    forgetFailure(trackId)
+    failedTrackIds.add(trackId)
+    failureTimers.set(
+      trackId,
+      setTimeout(() => forgetFailure(trackId), FAILURE_TTL)
+    )
+  }
+
+  function clearFailures() {
+    for (const timer of failureTimers.values()) clearTimeout(timer)
+    failureTimers.clear()
+    failedTrackIds.clear()
+    consecutiveFailures = 0
+    networkError.value = false
+  }
+
+  // 仅在访客开启自动播放又被浏览器拦下时监听：点空白处开始，点链接和按钮不触发。
+  function handleFirstInteraction(event) {
     if (!autoplayBlocked.value) return
-    removeInteractionListener()
-    autoplayBlocked.value = false
+    if (event.target?.closest?.(INTERACTIVE)) return
+    if (window.location.pathname.startsWith('/admin')) return
+    disarmAutoplay()
     void attemptPlay()
+  }
+
+  function disarmAutoplay() {
+    autoplayBlocked.value = false
+    removeInteractionListener()
   }
 
   function addInteractionListener() {
@@ -90,30 +172,39 @@ export const useMusicStore = defineStore('music', () => {
     interactionListenerAttached = false
   }
 
-  async function attemptPlay() {
+  async function attemptPlay({ autoplay = false } = {}) {
     if (!audio || !currentTrack.value) return
+    const attemptedLoad = loadId
+    setPlayRequested(true)
     try {
       await audio.play()
     } catch (playError) {
-      if (playError?.name === 'AbortError') return
+      if (attemptedLoad !== loadId || playError?.name === 'AbortError') return
       if (playError?.name === 'NotAllowedError') {
-        autoplayBlocked.value = true
-        addInteractionListener()
+        setPlayRequested(false)
+        isPlaying.value = false
+        if (autoplay && autoplayEnabled.value) {
+          autoplayBlocked.value = true
+          addInteractionListener()
+        }
         return
       }
-      handlePlaybackFailure()
+      handlePlaybackFailure(attemptedLoad)
     }
   }
 
   function handlePlay() {
     isPlaying.value = true
-    autoplayBlocked.value = false
-    removeInteractionListener()
+    disarmAutoplay()
     error.value = ''
   }
 
   function handlePause() {
     isPlaying.value = false
+    // 播完时浏览器也会先触发 pause；其余情况（例如耳机按键）按访客暂停处理。
+    if (playRequested && !audio.ended) {
+      setPlayRequested(false, { remember: true })
+    }
   }
 
   function handleTimeUpdate() {
@@ -125,6 +216,14 @@ export const useMusicStore = defineStore('music', () => {
   function handleLoadedMetadata() {
     if (!audio) return
     duration.value = Number.isFinite(audio.duration) ? audio.duration : 0
+    if (duration.value) {
+      consecutiveFailures = 0
+      if (pendingSeek) {
+        audio.currentTime = Math.min(pendingSeek, duration.value)
+        currentTime.value = audio.currentTime
+        pendingSeek = 0
+      }
+    }
     updateLyricIndex()
   }
 
@@ -134,26 +233,64 @@ export const useMusicStore = defineStore('music', () => {
   }
 
   function handleAudioError() {
-    handlePlaybackFailure()
+    handlePlaybackFailure(loadId)
   }
 
-  function handlePlaybackFailure() {
+  // 同一首歌失败时 error 事件和 play() 的拒绝会先后到达，每次加载只处理一次。
+  function handlePlaybackFailure(failedLoad) {
     const track = currentTrack.value
-    if (!track || failedTrackIds.has(track.id)) return
-    failedTrackIds.add(track.id)
-    if (!playableTracks.value.length) {
-      showNoPlayableError()
+    if (!track || failedLoad !== loadId || loadFailed) return
+    loadFailed = true
+    if (isOffline()) {
+      waitForNetwork()
       return
     }
-    void advance(1, { forcePlay: true })
+    markFailed(track.id)
+    consecutiveFailures += 1
+    if (
+      consecutiveFailures >= MAX_CONSECUTIVE_FAILURES ||
+      !playableTracks.value.length
+    ) {
+      waitForNetwork()
+      return
+    }
+    void advance(1)
+  }
+
+  function waitForNetwork() {
+    networkError.value = true
+    error.value = NETWORK_ERROR
+    isPlaying.value = false
+    pendingSeek = currentTime.value
+    disarmAutoplay()
+  }
+
+  async function retry({ playAfter = true } = {}) {
+    const track = currentTrack.value
+    const startAt = pendingSeek
+    clearFailures()
+    if (!track) {
+      await reload()
+      return
+    }
+    await switchToTrack(track.id, { playAfter, startAt })
+  }
+
+  function handleOnline() {
+    if (networkError.value) {
+      void retry({ playAfter: playRequested })
+      return
+    }
+    clearFailures()
+    if (initialized.value && !tracks.value.length && error.value) void reload()
   }
 
   function showNoPlayableError() {
     error.value = '歌单中没有可播放的歌曲'
     currentTrackId.value = null
     isPlaying.value = false
-    autoplayBlocked.value = false
-    removeInteractionListener()
+    setPlayRequested(false)
+    disarmAutoplay()
     lyricLines.value = []
     currentLyricIndex.value = -1
     lyricState.value = 'idle'
@@ -256,24 +393,32 @@ export const useMusicStore = defineStore('music', () => {
     return null
   }
 
-  async function switchToTrack(trackId, { playAfter = false } = {}) {
+  async function switchToTrack(
+    trackId,
+    { playAfter = false, autoplay = false, startAt = 0 } = {}
+  ) {
     const track = trackById(trackId)
     if (!isTrackAvailable(track)) return false
+    loadId += 1
+    loadFailed = false
+    networkError.value = false
+    pendingSeek = startAt
     currentTrackId.value = trackId
     currentTime.value = 0
     duration.value = 0
     error.value = ''
+    if (!playAfter) isPlaying.value = false
     void loadLyrics(track)
     if (audio) {
       audio.src = track.audio_url
       audio.load()
     }
-    if (playAfter) await attemptPlay()
+    if (playAfter) await attemptPlay({ autoplay })
     return true
   }
 
-  async function advance(direction = 1, { auto = false, forcePlay = null } = {}) {
-    const shouldPlay = forcePlay === null ? auto || isPlaying.value : forcePlay
+  async function advance(direction = 1, { auto = false } = {}) {
+    const shouldPlay = auto || playRequested
     const nextId = chooseNextTrackId(direction)
     if (!nextId) {
       showNoPlayableError()
@@ -284,8 +429,10 @@ export const useMusicStore = defineStore('music', () => {
 
   function resetAudioState() {
     lyricRequestId += 1
-    autoplayBlocked.value = false
-    removeInteractionListener()
+    loadId += 1
+    pendingSeek = 0
+    setPlayRequested(false)
+    disarmAutoplay()
     isPlaying.value = false
     currentTime.value = 0
     duration.value = 0
@@ -302,15 +449,18 @@ export const useMusicStore = defineStore('music', () => {
 
   async function loadPlaylist() {
     if (isLoading.value) return
+    const requestId = (playlistRequestId += 1)
     isLoading.value = true
+    stopped = false
     error.value = ''
     try {
       const data = await getMusicPlaylist()
+      if (requestId !== playlistRequestId) return
       if (!Array.isArray(data?.tracks)) {
         throw new Error('音乐接口返回格式不正确')
       }
       tracks.value = data.tracks
-      failedTrackIds.clear()
+      clearFailures()
       queue.value = []
       currentTrackId.value = null
       resetAudioState()
@@ -323,15 +473,20 @@ export const useMusicStore = defineStore('music', () => {
         error.value = '歌单里暂时没有可播放的歌曲'
         return
       }
-      queue.value = playableTracks.value.map((track) => track.id)
-      await switchToTrack(playableTracks.value[0].id, { playAfter: true })
+      const playableIds = playableTracks.value.map((track) => track.id)
+      queue.value = shuffleEnabled.value ? shuffleArray(playableIds) : playableIds
+      // 默认只准备好第一首，等访客自己点播放。
+      const autoplay =
+        autoplayEnabled.value && !stopped && readPreferences().paused !== true
+      void switchToTrack(queue.value[0], { playAfter: autoplay, autoplay })
     } catch (loadError) {
-      if (loadError?.status !== 401) {
-        error.value = loadError?.message || '音乐歌单加载失败，请稍后再试'
-      }
+      if (requestId !== playlistRequestId) return
+      error.value = errorMessage(loadError, '音乐歌单加载失败，请稍后再试')
     } finally {
-      initialized.value = true
-      isLoading.value = false
+      if (requestId === playlistRequestId) {
+        initialized.value = true
+        isLoading.value = false
+      }
     }
   }
 
@@ -340,11 +495,24 @@ export const useMusicStore = defineStore('music', () => {
     await loadPlaylist()
   }
 
+  /** 停止播放并取消待触发的自动播放，歌单和当前歌曲保留。 */
   function stop() {
+    stopped = true
+    setPlayRequested(false)
+    disarmAutoplay()
+    isPlaying.value = false
+    audio?.pause()
+  }
+
+  /** 清空全部播放状态，登录状态变化时调用；进行中的歌单请求作废。 */
+  function reset() {
+    stop()
+    playlistRequestId += 1
+    isLoading.value = false
     tracks.value = []
     queue.value = []
     currentTrackId.value = null
-    failedTrackIds.clear()
+    clearFailures()
     error.value = ''
     resetAudioState()
     initialized.value = false
@@ -352,31 +520,49 @@ export const useMusicStore = defineStore('music', () => {
 
   async function reload() {
     if (isLoading.value) return
-    stop()
+    reset()
     await loadPlaylist()
   }
 
   async function togglePlay() {
     if (!audio || !currentTrack.value) return
-    autoplayBlocked.value = false
-    removeInteractionListener()
-    if (audio.paused) {
+    disarmAutoplay()
+    if (networkError.value) {
+      setPlayRequested(true, { remember: true })
+      await retry()
+    } else if (audio.paused) {
+      setPlayRequested(true, { remember: true })
       await attemptPlay()
     } else {
+      setPlayRequested(false, { remember: true })
       audio.pause()
     }
   }
 
+  function skip(direction) {
+    // 手动切歌重新计数；如果全都失败过，再给它们一次机会。
+    consecutiveFailures = 0
+    if (!playableTracks.value.length) clearFailures()
+    return advance(direction)
+  }
+
   function playNext() {
-    return advance(1, { forcePlay: isPlaying.value })
+    return skip(1)
   }
 
   function playPrevious() {
-    return advance(-1, { forcePlay: isPlaying.value })
+    return skip(-1)
+  }
+
+  function setAutoplay(enabled) {
+    autoplayEnabled.value = Boolean(enabled)
+    savePreferences({ autoplay: autoplayEnabled.value, paused: false })
+    if (!autoplayEnabled.value) disarmAutoplay()
   }
 
   function toggleShuffle() {
     shuffleEnabled.value = !shuffleEnabled.value
+    savePreferences({ shuffle: shuffleEnabled.value })
     const playableIds = playableTracks.value.map((track) => track.id)
     if (shuffleEnabled.value) {
       const current = currentTrackId.value
@@ -394,15 +580,14 @@ export const useMusicStore = defineStore('music', () => {
 
   async function playTrack(trackId) {
     const track = trackById(trackId)
-    if (!isTrackAvailable(track)) return
+    if (!track?.audio_url) return
     if (currentTrackId.value === trackId) {
-      if (audio?.paused) {
-        autoplayBlocked.value = false
-        removeInteractionListener()
-        await attemptPlay()
-      }
+      if (networkError.value || audio?.paused) await togglePlay()
       return
     }
+    // 点选之前失败过的歌曲等于重试。
+    forgetFailure(trackId)
+    consecutiveFailures = 0
     if (shuffleEnabled.value) {
       const rest = playableTracks.value
         .map((item) => item.id)
@@ -411,8 +596,8 @@ export const useMusicStore = defineStore('music', () => {
     } else {
       queue.value = playableTracks.value.map((item) => item.id)
     }
-    autoplayBlocked.value = false
-    removeInteractionListener()
+    disarmAutoplay()
+    setPlayRequested(true, { remember: true })
     await switchToTrack(trackId, { playAfter: true })
   }
 
@@ -424,8 +609,14 @@ export const useMusicStore = defineStore('music', () => {
     updateLyricIndex()
   }
 
+  function seekBy(seconds) {
+    if (!duration.value) return
+    seek(((currentTime.value + seconds) / duration.value) * 100)
+  }
+
   if (audio) {
-    audio.preload = 'auto'
+    // 只取时长等信息，真正点播放时才下载音频。
+    audio.preload = 'metadata'
     audio.addEventListener('play', handlePlay)
     audio.addEventListener('pause', handlePause)
     audio.addEventListener('timeupdate', handleTimeUpdate)
@@ -433,6 +624,7 @@ export const useMusicStore = defineStore('music', () => {
     audio.addEventListener('durationchange', handleLoadedMetadata)
     audio.addEventListener('ended', handleEnded)
     audio.addEventListener('error', handleAudioError)
+    window.addEventListener('online', handleOnline)
   }
 
   return {
@@ -445,7 +637,9 @@ export const useMusicStore = defineStore('music', () => {
     isLoading,
     initialized,
     error,
+    networkError,
     shuffleEnabled,
+    autoplayEnabled,
     autoplayBlocked,
     currentTime,
     duration,
@@ -458,13 +652,17 @@ export const useMusicStore = defineStore('music', () => {
     failedTrackIds,
     initialize,
     reload,
+    retry,
     stop,
+    reset,
     togglePlay,
     playNext,
     playPrevious,
     toggleShuffle,
+    setAutoplay,
     playTrack,
     seek,
+    seekBy,
     isTrackAvailable
   }
 })

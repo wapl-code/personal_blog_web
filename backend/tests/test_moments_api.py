@@ -1,23 +1,11 @@
 """在临时 PostgreSQL schema 中验证动态接口。"""
 
-import base64
 import os
-from datetime import UTC, datetime
-from pathlib import Path
-from uuid import uuid4
+from datetime import UTC, datetime, timedelta
+from io import BytesIO
 
 import pytest
-from alembic import command
-from alembic.config import Config
-from fastapi.testclient import TestClient
-from sqlalchemy.orm import Session
-from sqlalchemy.schema import CreateSchema, DropSchema
-
-from app.core.config import Settings
-from app.core.security import hash_password
-from app.db.session import create_db_engine
-from app.main import app
-from app.models import User
+from PIL import Image
 
 pytestmark = pytest.mark.skipif(
     os.getenv("RUN_DB_TESTS") != "1", reason="需要本地 PostgreSQL"
@@ -25,61 +13,14 @@ pytestmark = pytest.mark.skipif(
 
 PASSWORD = "correct horse battery staple"
 CSRF_HEADERS = {"X-Requested-With": "XMLHttpRequest"}
-PNG_BYTES = base64.b64decode(
-    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl2Z5sAAAAASUVORK5CYII="
-)
+_PNG_BUFFER = BytesIO()
+Image.new("RGB", (8, 8), (60, 120, 200)).save(_PNG_BUFFER, "PNG")
+PNG_BYTES = _PNG_BUFFER.getvalue()
 
 
 @pytest.fixture
-def moments_client(monkeypatch, tmp_path):
-    base_engine = create_db_engine(Settings())
-    schema = f"test_{uuid4().hex}"
-    config = Config(Path(__file__).resolve().parents[1] / "alembic.ini")
-    with base_engine.begin() as connection:
-        connection.execute(CreateSchema(schema))
-    try:
-        url = base_engine.url.update_query_dict(
-            {"options": f"-csearch_path={schema}"}
-        )
-        monkeypatch.setenv(
-            "DATABASE_URL", url.render_as_string(hide_password=False)
-        )
-        monkeypatch.setenv("SESSION_COOKIE_SECURE", "false")
-        monkeypatch.setenv("ALLOWED_ORIGINS", "http://127.0.0.1:5173")
-        monkeypatch.setenv("UPLOAD_DIR", str(tmp_path))
-        monkeypatch.setenv("MAX_UPLOAD_BYTES", "4096")
-        command.upgrade(config, "head")
-
-        password_hash = hash_password(PASSWORD)
-        verified_at = datetime.now(UTC)
-        schema_engine = create_db_engine(Settings())
-        with Session(schema_engine) as session:
-            session.add_all(
-                [
-                    User(
-                        email="admin@example.com",
-                        password_hash=password_hash,
-                        display_name="Admin",
-                        role="admin",
-                        email_verified_at=verified_at,
-                    ),
-                    User(
-                        email="reader@example.com",
-                        password_hash=password_hash,
-                        display_name="Reader",
-                        email_verified_at=verified_at,
-                    ),
-                ]
-            )
-            session.commit()
-        schema_engine.dispose()
-
-        with TestClient(app) as client:
-            yield client
-    finally:
-        with base_engine.begin() as connection:
-            connection.execute(DropSchema(schema, cascade=True))
-        base_engine.dispose()
+def moments_client(api_client):
+    return api_client(env={"MAX_UPLOAD_BYTES": "4096"})
 
 
 def login(client, email):
@@ -158,7 +99,9 @@ def test_moment_lifecycle_images_and_media_delete_protection(moments_client):
     assert response.status_code == 201
     moment = response.json()
     assert moment["content"] == "今天的记录"
-    assert moment["published_at"].startswith("2026-12-22T10:00:00")
+    assert datetime.fromisoformat(moment["published_at"]) == datetime.fromisoformat(
+        "2026-12-22T10:00:00+08:00"
+    )
     assert [image["media_id"] for image in moment["images"]] == [
         second_media["id"],
         first_media["id"],
@@ -196,7 +139,9 @@ def test_moment_lifecycle_images_and_media_delete_protection(moments_client):
     assert [image["media_id"] for image in updated["images"]] == [
         third_media["id"]
     ]
-    assert updated["published_at"].startswith("2026-12-23T09:30:00")
+    assert datetime.fromisoformat(updated["published_at"]) == datetime.fromisoformat(
+        "2026-12-23T09:30:00+08:00"
+    )
 
     response = client.delete(
         f"/api/admin/media/{third_media['id']}", headers=CSRF_HEADERS
@@ -308,3 +253,76 @@ def test_moment_validation_and_pagination(moments_client):
     assert client.delete(
         "/api/admin/moments/999999", headers=CSRF_HEADERS
     ).status_code == 404
+
+
+def save_moment(client, moment_id=None, **overrides):
+    path = "/api/admin/moments"
+    return client.request(
+        "PUT" if moment_id else "POST",
+        f"{path}/{moment_id}" if moment_id else path,
+        json=moment_payload(**overrides),
+        headers=CSRF_HEADERS,
+    )
+
+
+def test_future_moments_are_hidden_from_readers_until_due(moments_client):
+    client = moments_client
+    login(client, "admin@example.com")
+    visible = save_moment(client, content="已发布", published_at=None).json()
+    future = (datetime.now(UTC) + timedelta(days=3)).isoformat()
+    scheduled = save_moment(client, content="定时发布", published_at=future).json()
+
+    listed = client.get("/api/moments").json()
+    assert listed["total"] == 1
+    assert [item["id"] for item in listed["items"]] == [visible["id"]]
+    admin_list = client.get("/api/admin/moments").json()
+    assert admin_list["total"] == 2
+    assert admin_list["items"][0]["id"] == scheduled["id"]
+    assert client.get(f"/api/admin/moments/{scheduled['id']}").status_code == 200
+
+    # 改到过去的时间后读者立即可见。
+    moved = save_moment(client, scheduled["id"], published_at="2026-01-01T00:00:00Z")
+    assert moved.status_code == 200
+    assert client.get("/api/moments").json()["total"] == 2
+
+
+def test_stale_moment_save_is_rejected_and_time_is_kept(moments_client):
+    client = moments_client
+    login(client, "admin@example.com")
+    media = upload_image(client).json()
+    opened = save_moment(client, published_at="2026-01-01T10:00:50.123456Z").json()
+    version = opened["updated_at"]
+
+    newer = save_moment(
+        client,
+        opened["id"],
+        content="新内容",
+        media_ids=[media["id"]],
+        published_at=None,
+        expected_updated_at=version,
+    )
+    assert newer.status_code == 200
+    assert newer.json()["updated_at"] != version
+    assert newer.json()["published_at"] == opened["published_at"]
+
+    stale = save_moment(client, opened["id"], content="旧内容", expected_updated_at=version)
+    assert stale.status_code == 409
+    assert stale.json()["detail"]["code"] == "MOMENT_STALE"
+    current = client.get(f"/api/admin/moments/{opened['id']}").json()
+    assert current["content"] == "新内容"
+    assert [image["media_id"] for image in current["images"]] == [media["id"]]
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"published_at": "9999-12-31T23:59:59Z"},
+        {"published_at": "0001-01-01T00:00:00+14:00"},
+        {"media_ids": [99999999999]},
+    ],
+)
+def test_values_the_database_cannot_return_are_rejected(moments_client, overrides):
+    client = moments_client
+    login(client, "admin@example.com")
+    assert save_moment(client, **overrides).status_code == 422
+    assert client.get("/api/admin/moments").status_code == 200

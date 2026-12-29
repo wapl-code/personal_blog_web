@@ -1,17 +1,22 @@
 <template>
   <section class="music-page">
     <div class="music-inner">
-      <header class="music-head">
+      <header v-reveal class="music-head">
         <p class="eyebrow">WAPL · MUSIC</p>
         <h1>音乐</h1>
         <p class="subtitle">歌单来自外部音乐接口，歌词会跟随播放进度高亮。</p>
       </header>
 
-      <div class="player-slot">
+      <div v-reveal="1" class="player-slot">
         <MusicPlayer />
       </div>
 
-      <div class="view-tabs" role="tablist" aria-label="音乐内容">
+      <div
+        class="view-tabs"
+        :class="{ second: activeTab === 'playlist' }"
+        role="tablist"
+        aria-label="音乐内容"
+      >
         <button
           id="lyrics-tab"
           type="button"
@@ -105,6 +110,9 @@
               :ref="(element) => setLyricElement(element, index)"
               class="lyric-line"
               :class="{ active: index === music.currentLyricIndex }"
+              :style="{ '--distance': lyricDistance(index) }"
+              :title="music.duration ? '点击跳到这一句' : undefined"
+              @click="seekToLine(line)"
             >
               {{ line.text }}
             </p>
@@ -115,7 +123,7 @@
       <section
         v-else
         id="music-playlist"
-        v-tilt="14"
+        v-tilt="6"
         class="playlist-card liquid-glass"
         role="tabpanel"
         aria-labelledby="playlist-tab"
@@ -127,7 +135,7 @@
         <p v-else-if="!music.tracks.length" class="state">
           {{ music.error || '歌单里暂时没有歌曲' }}
         </p>
-        <div v-else class="track-list">
+        <div v-else ref="trackList" class="track-list">
           <button
             v-for="(track, index) in music.tracks"
             :key="track.id"
@@ -135,9 +143,9 @@
             class="track-item"
             :class="{
               active: track.id === music.currentTrackId,
-              unavailable: !music.isTrackAvailable(track)
+              unavailable: !track.audio_url
             }"
-            :disabled="!music.isTrackAvailable(track)"
+            :disabled="!track.audio_url"
             :aria-current="
               track.id === music.currentTrackId ? 'true' : undefined
             "
@@ -150,9 +158,7 @@
                 :class="{ paused: !music.isPlaying }"
                 aria-hidden="true"
               >
-                <i></i>
-                <i></i>
-                <i></i>
+                <i></i><i></i><i></i>
               </span>
               <template v-else>{{ formatTrackIndex(index) }}</template>
             </span>
@@ -174,7 +180,7 @@
               v-if="!music.isTrackAvailable(track)"
               class="track-flag"
             >
-              无音源
+              {{ track.audio_url ? '播放失败，点击重试' : '无音源' }}
             </span>
           </button>
         </div>
@@ -186,13 +192,19 @@
 <script setup>
 import { computed, nextTick, reactive, ref, watch } from 'vue'
 import MusicPlayer from '../../components/MusicPlayer.vue'
+import { prefersReducedMotion } from '../../directives/tilt.js'
 import { useMusicStore } from '../../stores/music.js'
 
 const music = useMusicStore()
 const activeTab = ref('lyrics')
 const brokenCovers = reactive(new Set())
 const lyricsContainer = ref(null)
+const trackList = ref(null)
 const lyricElements = []
+// 超过这个距离的歌词不再继续变淡。
+const MAX_DISTANCE = 5
+// 当前句停在歌词区域偏上的位置，首屏就能看到；与样式里的上内边距一致。
+const FOCUS_RATIO = 0.3
 
 const loading = computed(
   () => music.isLoading || (!music.initialized && !music.error)
@@ -210,15 +222,35 @@ function setLyricElement(element, index) {
   lyricElements[index] = element || null
 }
 
-function scrollToLyric(index, smooth = true) {
+function lyricDistance(index) {
+  const current = Math.max(0, music.currentLyricIndex)
+  return Math.min(MAX_DISTANCE, Math.abs(index - current))
+}
+
+function seekToLine(line) {
+  if (!music.duration) return
+  music.seek((line.time / music.duration) * 100)
+}
+
+function showCurrentTrack() {
+  const list = trackList.value
+  const row = list?.querySelector('.track-item.active')
+  if (row) list.scrollTop = row.offsetTop - (list.clientHeight - row.offsetHeight) / 2
+}
+
+function scrollBehavior() {
+  return prefersReducedMotion() ? 'auto' : 'smooth'
+}
+
+function scrollToLyric(index) {
   const container = lyricsContainer.value
   const element = lyricElements[index]
   if (!container || !element) return
   const top =
-    element.offsetTop - (container.clientHeight - element.offsetHeight) / 2
+    element.offsetTop - container.clientHeight * FOCUS_RATIO
   container.scrollTo({
     top: Math.max(0, top),
-    behavior: smooth ? 'smooth' : 'auto'
+    behavior: scrollBehavior()
   })
 }
 
@@ -229,12 +261,13 @@ watch(
     () => music.currentTrackId,
     () => music.lyricLines.length
   ],
-  async () => {
+  async ([tab], [previousTab] = []) => {
     await nextTick()
     const container = lyricsContainer.value
+    if (activeTab.value === 'playlist' && tab !== previousTab) showCurrentTrack()
     if (activeTab.value !== 'lyrics' || !container) return
     if (music.currentLyricIndex < 0) {
-      container.scrollTo({ top: 0, behavior: 'smooth' })
+      container.scrollTo({ top: 0, behavior: scrollBehavior() })
       return
     }
     scrollToLyric(music.currentLyricIndex)
@@ -246,6 +279,7 @@ watch(
 <style scoped>
 .music-page {
   height: 100%;
+  overflow-x: hidden;
   overflow-y: auto;
   padding: 36px 48px 40px;
   color: #fff;
@@ -276,6 +310,7 @@ h1 {
   opacity: 0.82;
 }
 .player-slot {
+  min-height: 260px;
   height: 260px;
   flex-shrink: 0;
 }
@@ -290,12 +325,29 @@ h1 {
   padding: 6px;
   border: 1px solid rgba(255, 255, 255, 0.55);
   border-radius: 20px;
-  background: rgba(255, 255, 255, 0.28);
-  box-shadow: 0 10px 28px rgba(18, 38, 63, 0.1);
-  -webkit-backdrop-filter: blur(18px) saturate(1.15);
-  backdrop-filter: blur(18px) saturate(1.15);
+  background: rgba(255, 255, 255, 0.34);
+  box-shadow: 0 10px 28px rgba(18, 38, 63, 0.18);
+  -webkit-backdrop-filter: var(--liquid-filter);
+  backdrop-filter: var(--liquid-filter);
+}
+/* 选中标签的白底是一整块滑块，在两个标签之间滑动。 */
+.view-tabs::before {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: 6px;
+  width: calc(50% - 9px);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 6px 18px rgba(18, 38, 63, 0.16);
+  content: '';
+  transition: transform 0.5s var(--ease-out);
+}
+.view-tabs.second::before {
+  transform: translateX(calc(100% + 6px));
 }
 .view-tab {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -304,21 +356,24 @@ h1 {
   border: none;
   border-radius: 14px;
   background: transparent;
-  color: rgba(34, 52, 76, 0.68);
+  color: var(--glass-muted);
   font: inherit;
   font-size: 14px;
   font-weight: 500;
   cursor: pointer;
-  transition: background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+  transition: background 0.2s ease, color 0.3s ease;
 }
 .view-tab:hover:not(.active) {
   background: rgba(255, 255, 255, 0.25);
   color: #22344c;
 }
 .view-tab.active {
-  background: rgba(255, 255, 255, 0.82);
-  color: #4f46e5;
-  box-shadow: 0 6px 16px rgba(18, 38, 63, 0.1);
+  color: var(--glass-accent);
+}
+.view-tab:focus-visible,
+.track-item:focus-visible {
+  outline: 2px solid #4f46e5;
+  outline-offset: -3px;
 }
 .view-tab svg {
   width: 18px;
@@ -335,6 +390,16 @@ h1 {
   color: #f8fafc;
   perspective: 1200px;
   perspective-origin: 50% 50%;
+}
+.lyrics-view,
+.playlist-card {
+  animation: panel-in 0.6s var(--ease-out);
+}
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    translate: 0 22px;
+  }
 }
 .lyrics-view::before {
   position: absolute;
@@ -375,11 +440,14 @@ h1 {
   flex-direction: column;
   gap: 2px;
   height: var(--lyrics-height);
-  padding: calc(var(--lyrics-height) / 2) 0;
+  box-sizing: border-box;
+  padding: calc(var(--lyrics-height) * 0.3) 0 calc(var(--lyrics-height) * 0.6);
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;
   scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(transparent, #000 22%, #000 68%, transparent);
+  mask-image: linear-gradient(transparent, #000 22%, #000 68%, transparent);
 }
 .lyrics-stage {
   width: 100%;
@@ -390,24 +458,43 @@ h1 {
 .lyrics-list::-webkit-scrollbar {
   display: none;
 }
+/* 离当前句越远越淡、越模糊，形成景深；当前句用缩放放大，不改变排版，滚动位置更准。 */
 .lyric-line {
+  width: fit-content;
+  max-width: 66%;
   margin: 0;
-  padding: 8px 0;
-  color: rgba(241, 245, 249, 0.68);
-  font-size: 22px;
+  padding: 10px 0;
+  color: #f1f5f9;
+  cursor: pointer;
+  filter: blur(calc(max(0, var(--distance) - 1) * 0.55px));
+  font-size: 24px;
   font-weight: 500;
   line-height: 1.65;
   overflow-wrap: anywhere;
   text-shadow:
     0 2px 5px rgba(2, 6, 23, 0.95),
     0 0 24px rgba(2, 6, 23, 0.65);
-  transition: color 0.25s ease, font-size 0.25s ease, transform 0.25s ease;
-  transform-origin: center center;
+  opacity: calc(0.86 - var(--distance) * 0.11);
+  transform-origin: left center;
+  transition:
+    transform 0.6s var(--ease-out),
+    opacity 0.5s ease,
+    filter 0.5s ease;
+}
+/* 手动浏览歌词时全部清晰显示。 */
+.lyrics-list:hover .lyric-line:not(.active) {
+  filter: none;
+  opacity: 0.78;
+}
+.lyrics-list .lyric-line:not(.active):hover {
+  opacity: 1;
 }
 .lyric-line.active {
   color: #fff;
-  font-size: 36px;
+  filter: none;
   font-weight: 600;
+  opacity: 1;
+  transform: scale(1.48);
   text-shadow:
     0 4px 14px rgba(2, 6, 23, 0.92),
     0 0 36px rgba(125, 211, 252, 0.38);
@@ -418,13 +505,13 @@ h1 {
   max-height: 620px;
   padding: 16px 18px;
   overflow: hidden;
-  border-radius: 26px;
+  border-radius: 28px;
   color: #22344c;
 }
 .state {
   margin: 0;
   padding: 12px 2px;
-  color: #4b6584;
+  color: var(--glass-muted);
   font-size: 14px;
   line-height: 1.7;
 }
@@ -435,6 +522,8 @@ h1 {
   min-height: 0;
   overflow-y: auto;
   padding-right: 4px;
+  scrollbar-color: rgba(30, 58, 95, 0.35) transparent;
+  scrollbar-width: thin;
 }
 .track-item {
   display: flex;
@@ -451,19 +540,26 @@ h1 {
   transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
 }
 .track-item:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.55);
+  background: rgba(255, 255, 255, 0.5);
+}
+.track-item .track-cover {
+  transition: transform 0.4s var(--ease-spring), box-shadow 0.3s ease;
+}
+.track-item:hover:not(:disabled) .track-cover {
+  box-shadow: 0 8px 18px rgba(18, 38, 63, 0.24);
+  transform: scale(1.1);
 }
 .track-item.active {
   border-color: rgba(129, 140, 248, 0.26);
   background: linear-gradient(
     90deg,
-    rgba(99, 102, 241, 0.15),
-    rgba(167, 139, 250, 0.2)
+    rgba(255, 255, 255, 0.72),
+    rgba(255, 255, 255, 0.4)
   );
-  color: #4f46e5;
+  color: var(--glass-accent);
 }
 .track-item.unavailable {
-  opacity: 0.5;
+  opacity: 0.7;
   cursor: not-allowed;
 }
 .track-index {
@@ -471,13 +567,13 @@ h1 {
   width: 26px;
   flex-shrink: 0;
   place-items: center;
-  color: #7b8ea6;
+  color: var(--glass-muted);
   font-family: var(--font-mono);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 .track-item.active .track-index {
-  color: #6366f1;
+  color: var(--glass-accent);
 }
 .track-wave {
   display: inline-flex;
@@ -492,6 +588,7 @@ h1 {
   height: 100%;
   border-radius: 2px;
   background: currentColor;
+  transform-origin: bottom;
   animation: wave 0.9s ease-in-out infinite;
 }
 .track-wave i:nth-child(2) {
@@ -504,13 +601,27 @@ h1 {
   animation-play-state: paused;
   opacity: 0.7;
 }
+@media (prefers-reduced-motion: reduce) {
+  .track-wave i {
+    animation: none;
+  }
+  .lyric-line,
+  .view-tabs::before,
+  .track-item .track-cover {
+    transition: none;
+  }
+  .lyrics-view,
+  .playlist-card {
+    animation: none;
+  }
+}
 @keyframes wave {
   0%,
   100% {
-    height: 35%;
+    transform: scaleY(0.35);
   }
   50% {
-    height: 100%;
+    transform: scaleY(1);
   }
 }
 .track-cover {
@@ -564,18 +675,16 @@ h1 {
   font-size: 14px;
 }
 .track-meta span {
-  color: #5b718c;
+  color: var(--glass-muted);
   font-size: 12px;
 }
-.track-item.active .track-meta strong {
-  color: #4f46e5;
-}
+.track-item.active .track-meta strong,
 .track-item.active .track-meta span {
-  color: rgba(79, 70, 229, 0.72);
+  color: var(--glass-accent);
 }
 .track-flag {
   flex-shrink: 0;
-  color: #b91c1c;
+  color: var(--glass-danger);
   font-size: 11px;
 }
 @media (max-width: 900px) {
@@ -597,10 +706,11 @@ h1 {
     transform: rotateY(14deg) rotateX(2deg);
   }
   .lyric-line {
-    font-size: 20px;
+    max-width: 74%;
+    font-size: 21px;
   }
   .lyric-line.active {
-    font-size: 30px;
+    transform: scale(1.32);
   }
   .track-item {
     gap: 10px;

@@ -19,6 +19,10 @@ class GuestbookUpdateEmpty(Exception):
     pass
 
 
+class GuestbookChanged(Exception):
+    pass
+
+
 def _message_query():
     return select(GuestbookMessage).options(
         selectinload(GuestbookMessage.user)
@@ -41,10 +45,13 @@ def create_message(
     return get_message(session, message.id)
 
 
-def get_message(session: Session, message_id: int) -> GuestbookMessage | None:
-    return session.scalar(
-        _message_query().where(GuestbookMessage.id == message_id)
-    )
+def get_message(
+    session: Session, message_id: int, *, for_update: bool = False
+) -> GuestbookMessage | None:
+    query = _message_query().where(GuestbookMessage.id == message_id)
+    if for_update:
+        query = query.with_for_update()
+    return session.scalar(query)
 
 
 def list_public_messages(
@@ -89,14 +96,15 @@ def list_own_messages(
 
 
 def get_own_message(
-    session: Session, user_id: int, message_id: int
+    session: Session, user_id: int, message_id: int, *, for_update: bool = False
 ) -> GuestbookMessage | None:
-    return session.scalar(
-        _message_query().where(
-            GuestbookMessage.id == message_id,
-            GuestbookMessage.user_id == user_id,
-        )
+    query = _message_query().where(
+        GuestbookMessage.id == message_id,
+        GuestbookMessage.user_id == user_id,
     )
+    if for_update:
+        query = query.with_for_update()
+    return session.scalar(query)
 
 
 def list_admin_messages(
@@ -128,15 +136,21 @@ def update_message(
     message: GuestbookMessage,
     payload: GuestbookAdminUpdate,
 ) -> GuestbookMessage:
-    fields = payload.model_fields_set
+    """message 要用 get_message(..., for_update=True) 取得，版本比较才可靠。"""
+    fields = payload.model_fields_set - {"expected_updated_at"}
     if not fields:
         raise GuestbookUpdateEmpty()
+    if (
+        payload.expected_updated_at is not None
+        and payload.expected_updated_at != message.updated_at
+    ):
+        raise GuestbookChanged()
     if "status" in fields and payload.status is not None:
         message.status = payload.status
     if "reply" in fields:
-        message.admin_reply = payload.reply
+        message.admin_reply = payload.reply or None
         message.replied_at = datetime.now(UTC) if payload.reply else None
-    message.updated_at = datetime.now(UTC)
+    message.updated_at = func.clock_timestamp()
     session.commit()
     return get_message(session, message.id)
 
@@ -147,11 +161,13 @@ def update_own_message(
     content = content.strip()
     if not content:
         raise GuestbookEmpty()
+    # 先锁定并重读：如果管理员刚刚通过审核，修改后的内容必须重新变为待审核。
+    session.refresh(message, with_for_update=True)
     message.content = content
     message.status = "pending"
     message.admin_reply = None
     message.replied_at = None
-    message.updated_at = datetime.now(UTC)
+    message.updated_at = func.clock_timestamp()
     session.commit()
     return get_message(session, message.id)
 
@@ -162,7 +178,8 @@ def delete_message(session: Session, message: GuestbookMessage) -> None:
 
 
 def _author_name(message: GuestbookMessage) -> str:
-    return message.user.display_name or message.user.email
+    # 不能用邮箱代替，留言对所有登录用户可见。
+    return message.user.display_name.strip() or "访客"
 
 
 def to_message_summary(message: GuestbookMessage) -> GuestbookMessageSummary:
@@ -170,6 +187,7 @@ def to_message_summary(message: GuestbookMessage) -> GuestbookMessageSummary:
         id=message.id,
         author_name=_author_name(message),
         author_avatar_url=message.user.avatar_url,
+        author_is_admin=message.user.role == "admin",
         content=message.content,
         admin_reply=message.admin_reply,
         replied_at=message.replied_at,

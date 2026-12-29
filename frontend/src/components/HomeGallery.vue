@@ -1,20 +1,36 @@
 <template>
   <section
+    v-tilt="26"
     class="home-gallery"
+    :class="{ empty: !activeSlide }"
     aria-roledescription="carousel"
     aria-label="精选图片"
+    @pointerenter="handlePointerEnter"
+    @pointerleave="hovered = false"
+    @focusin="handleFocusIn"
+    @focusout="focused = false"
     @pointerdown="handlePointerDown"
-    @pointermove="handleTilt"
     @pointerup="handlePointerUp"
-    @pointerleave="resetTilt"
     @pointercancel="handlePointerCancel"
   >
-    <div v-if="!validSlides.length" class="gallery-empty">还没有精选图片</div>
+    <div v-if="!activeSlide" class="gallery-empty">
+      <div v-if="error || allBroken" class="gallery-message" role="alert">
+        <p>{{ error || '图片暂时无法显示' }}</p>
+        <button type="button" :disabled="loading" @click="retry">
+          {{ loading ? '重试中…' : '重新加载' }}
+        </button>
+      </div>
+      <template v-else>{{ loading ? '正在读取图片…' : '还没有精选图片' }}</template>
+    </div>
 
     <template v-else>
       <div class="gallery-stage">
-        <Transition name="gallery-fade" mode="out-in">
-          <div :key="activeSlide.url" class="gallery-slide">
+        <Transition name="gallery-fade" :duration="1200">
+          <div
+            :key="activeSlide.url"
+            class="gallery-slide"
+            :class="[`drift-${activeIndex % 3}`, { still: !rotating }]"
+          >
             <img
               class="gallery-image"
               :src="activeSlide.url"
@@ -27,96 +43,169 @@
         </Transition>
       </div>
 
-      <div
-        v-if="validSlides.length > 1"
-        class="gallery-dots"
-        aria-label="选择图片"
-      >
+      <template v-if="validSlides.length > 1">
         <button
-          v-for="(slide, index) in validSlides"
-          :key="`dot-${index}`"
           type="button"
-          class="gallery-dot"
-          :class="{ active: index === activeIndex }"
-          :aria-label="`查看第 ${index + 1} 张图片`"
-          :aria-current="index === activeIndex ? 'true' : undefined"
-          @click="goTo(index)"
-        ></button>
+          class="gallery-arrow previous"
+          aria-label="上一张图片"
+          @click="step(-1)"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+        </button>
+        <button
+          type="button"
+          class="gallery-arrow next"
+          aria-label="下一张图片"
+          @click="step(1)"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
+        </button>
+      </template>
+
+      <div v-if="validSlides.length > 1" class="gallery-controls">
+        <button
+          type="button"
+          class="gallery-toggle"
+          :aria-label="paused ? '继续轮播' : '暂停轮播'"
+          :title="paused ? '继续轮播' : '暂停轮播'"
+          @click="paused = !paused"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path :d="paused ? 'M8 5v14l11-7z' : 'M6 5h4v14H6zm8 0h4v14h-4z'" />
+          </svg>
+        </button>
+        <div class="gallery-dots" role="group" aria-label="选择图片">
+          <button
+            v-for="(slide, index) in validSlides"
+            :key="slide.url"
+            type="button"
+            class="gallery-dot"
+            :class="{ active: index === activeIndex, running: rotating }"
+            :aria-label="`查看第 ${index + 1} 张图片`"
+            :aria-current="index === activeIndex ? 'true' : undefined"
+            @click="show(slide.url)"
+          ></button>
+        </div>
       </div>
     </template>
   </section>
 </template>
 
 <script setup>
-import {
-  computed,
-  onBeforeUnmount,
-  onMounted,
-  reactive,
-  ref,
-  watch
-} from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { motionReduced } from '../utils/motion.js'
+
+const ROTATE_INTERVAL = 5000
 
 const props = defineProps({
-  slides: { type: Array, default: () => [] }
+  slides: { type: Array, default: () => [] },
+  loading: { type: Boolean, default: false },
+  error: { type: String, default: '' }
 })
+const emit = defineEmits(['retry'])
 
 const brokenUrls = reactive(new Set())
-const activeIndex = ref(0)
-const rotateInterval = 2000
+const activeUrl = ref('')
+// 系统要求减少动态效果时默认不自动轮播，访客仍可手动开启。
+const paused = ref(motionReduced.value)
+watch(motionReduced, (reduced) => (paused.value = reduced))
+const hovered = ref(false)
+const focused = ref(false)
+const pageHidden = ref(document.hidden)
 let timer = null
+let requestedUrl = ''
 let pointerStartX = null
 
-const validSlides = computed(() =>
-  (props.slides || []).filter(
-    (slide) => slide?.url && !brokenUrls.has(slide.url)
-  )
+const validSlides = computed(() => {
+  const urls = new Set()
+  return (props.slides || []).filter((slide) => {
+    if (!slide?.url || brokenUrls.has(slide.url) || urls.has(slide.url)) return false
+    urls.add(slide.url)
+    return true
+  })
+})
+const allBroken = computed(() => !validSlides.value.length && brokenUrls.size > 0)
+const activeIndex = computed(() =>
+  Math.max(0, validSlides.value.findIndex((slide) => slide.url === activeUrl.value))
 )
 const activeSlide = computed(() => validSlides.value[activeIndex.value] || null)
+const rotating = computed(
+  () =>
+    validSlides.value.length > 1 &&
+    !paused.value &&
+    !hovered.value &&
+    !focused.value &&
+    !pageHidden.value
+)
+
+function neighbor(offset) {
+  const length = validSlides.value.length
+  return validSlides.value[(activeIndex.value + offset + length) % length]
+}
 
 function markBroken(url) {
+  // 当前图片失效时从它的下一张继续，而不是跳回第一张。
+  if (activeSlide.value?.url === url && validSlides.value.length > 1) {
+    activeUrl.value = neighbor(1).url
+  }
   brokenUrls.add(url)
 }
 
-function stopTimer() {
-  if (timer) {
-    clearInterval(timer)
-    timer = null
+function retry() {
+  brokenUrls.clear()
+  if (props.error) emit('retry')
+}
+
+// 图片下载完再切换，网速慢时停留在当前图片，不会出现空框。
+function show(url) {
+  if (url === activeSlide.value?.url) {
+    requestedUrl = ''
+    return
   }
+  requestedUrl = url
+  const image = new Image()
+  image.onload = () => {
+    if (requestedUrl !== url) return
+    requestedUrl = ''
+    activeUrl.value = url
+  }
+  image.onerror = () => {
+    markBroken(url)
+    if (requestedUrl === url) requestedUrl = ''
+    scheduleNext()
+  }
+  image.src = url
 }
 
-function startTimer() {
+function step(offset) {
+  if (validSlides.value.length > 1) show(neighbor(offset).url)
+}
+
+function stopTimer() {
+  if (timer) clearTimeout(timer)
+  timer = null
+}
+
+function scheduleNext() {
   stopTimer()
-  if (validSlides.value.length <= 1) return
-  timer = setInterval(() => {
-    if (validSlides.value.length > 1) {
-      activeIndex.value = (activeIndex.value + 1) % validSlides.value.length
-    }
-  }, rotateInterval)
+  if (rotating.value) timer = setTimeout(() => step(1), ROTATE_INTERVAL)
 }
 
-function goTo(index) {
-  activeIndex.value = index
-  startTimer()
+watch([rotating, () => activeSlide.value?.url], scheduleNext, { immediate: true })
+
+function handlePointerEnter(event) {
+  // 触屏没有悬停，手指离开后应继续轮播。
+  if (event.pointerType !== 'touch') hovered.value = true
 }
 
-function goNext() {
-  const length = validSlides.value.length
-  if (length <= 1) return
-  activeIndex.value = (activeIndex.value + 1) % length
-  startTimer()
-}
-
-function goPrevious() {
-  const length = validSlides.value.length
-  if (length <= 1) return
-  activeIndex.value = (activeIndex.value - 1 + length) % length
-  startTimer()
+function handleFocusIn(event) {
+  // 鼠标点按钮也会留下焦点，只在键盘操作时暂停。
+  if (event.target.matches(':focus-visible')) focused.value = true
 }
 
 function handlePointerDown(event) {
   if (event.pointerType === 'mouse' && event.button !== 0) return
-  if (event.target.closest('button')) {
+  if (event.target.closest('button, .gallery-controls')) {
     pointerStartX = null
     return
   }
@@ -128,69 +217,24 @@ function handlePointerUp(event) {
   if (pointerStartX === null) return
   const delta = pointerStartX - event.clientX
   pointerStartX = null
-  if (Math.abs(delta) >= 40) {
-    if (delta > 0) goNext()
-    else goPrevious()
-    return
-  }
-  if (Math.abs(delta) <= 6) goNext()
+  if (Math.abs(delta) >= 40) step(delta > 0 ? 1 : -1)
+  else if (Math.abs(delta) <= 6) step(1)
 }
 
 function handlePointerCancel() {
   pointerStartX = null
 }
 
-function handleTilt(event) {
-  if (event.pointerType === 'touch') return
-  const gallery = event.currentTarget
-  const rect = gallery.getBoundingClientRect()
-  const x = (event.clientX - rect.left) / rect.width - 0.5
-  const y = (event.clientY - rect.top) / rect.height - 0.5
-  gallery.style.setProperty('--rotate-y', `${(x * 26).toFixed(2)}deg`)
-  gallery.style.setProperty('--rotate-x', `${(-y * 26).toFixed(2)}deg`)
-  gallery.style.setProperty('--glare-x', `${((x + 0.5) * 100).toFixed(1)}%`)
-  gallery.style.setProperty('--glare-y', `${((y + 0.5) * 100).toFixed(1)}%`)
+function handleVisibility() {
+  pageHidden.value = document.hidden
 }
 
-function resetTilt(event) {
-  const gallery = event.currentTarget
-  gallery.style.setProperty('--rotate-y', '0deg')
-  gallery.style.setProperty('--rotate-x', '0deg')
-}
-
-function preloadNext(index) {
-  const length = validSlides.value.length
-  if (length <= 1) return
-  const next = validSlides.value[(index + 1) % length]
-  if (next) {
-    const image = new Image()
-    image.src = next.url
-  }
-}
-
-watch(activeIndex, (index) => {
-  preloadNext(index)
+onMounted(() => document.addEventListener('visibilitychange', handleVisibility))
+onBeforeUnmount(() => {
+  stopTimer()
+  requestedUrl = ''
+  document.removeEventListener('visibilitychange', handleVisibility)
 })
-
-onMounted(() => {
-  preloadNext(activeIndex.value)
-  startTimer()
-})
-onBeforeUnmount(stopTimer)
-
-watch(
-  () => validSlides.value.length,
-  (length) => {
-    if (!length) {
-      activeIndex.value = 0
-      stopTimer()
-      return
-    }
-    if (activeIndex.value >= length) activeIndex.value = 0
-    preloadNext(activeIndex.value)
-    startTimer()
-  }
-)
 </script>
 
 <style scoped>
@@ -201,22 +245,20 @@ watch(
   overflow: hidden;
   isolation: isolate;
   border: 1px solid rgba(255, 255, 255, 0.55);
-  border-radius: 32px;
-  background: linear-gradient(
-    135deg,
-    rgba(255, 255, 255, 0.34),
-    rgba(255, 255, 255, 0.18)
-  );
+  border-radius: 28px;
+  background: #17263c;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35),
     0 16px 40px rgba(18, 38, 63, 0.2);
-  -webkit-backdrop-filter: blur(20px) saturate(1.25);
-  backdrop-filter: blur(20px) saturate(1.25);
   touch-action: pan-y;
   user-select: none;
   cursor: grab;
   transform: perspective(900px) rotateX(var(--rotate-x, 0deg))
     rotateY(var(--rotate-y, 0deg)) translateY(var(--lift, 0px));
-  transition: transform 0.16s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+  transition:
+    transform 0.35s var(--ease-out),
+    --glare-o 0.4s ease,
+    box-shadow 0.3s ease,
+    border-color 0.3s ease;
   will-change: transform;
 }
 .home-gallery:hover {
@@ -235,12 +277,8 @@ watch(
     rgba(255, 255, 255, 0) 46%
   );
   content: '';
-  opacity: 0;
+  opacity: var(--glare-o, 0);
   pointer-events: none;
-  transition: opacity 0.2s ease;
-}
-.home-gallery:hover::after {
-  opacity: 1;
 }
 .home-gallery:active {
   cursor: grabbing;
@@ -260,24 +298,103 @@ watch(
   height: 100%;
   object-fit: cover;
   object-position: center;
-  transition: transform 1s ease;
+  /* 图片缓慢推近并平移；停止轮播时停在当前位置。 */
+  animation: gallery-drift 9s linear both;
+  will-change: transform;
 }
-.gallery-fade-enter-active,
-.gallery-fade-leave-active {
-  transition: opacity 0.45s ease, filter 0.45s ease, transform 0.45s ease;
+.still .gallery-image {
+  animation-play-state: paused;
 }
+.drift-0 {
+  --drift: translate(-1.6%, -1.2%);
+}
+.drift-1 {
+  --drift: translate(1.6%, -0.8%);
+}
+.drift-2 {
+  --drift: translate(0.6%, 1.6%);
+}
+@keyframes gallery-drift {
+  from {
+    transform: scale(1.02);
+  }
+  to {
+    transform: scale(1.12) var(--drift);
+  }
+}
+.gallery-stage::after {
+  position: absolute;
+  inset: 60% 0 0;
+  z-index: 2;
+  background: linear-gradient(transparent, rgba(4, 10, 24, 0.5));
+  content: '';
+  pointer-events: none;
+}
+/* 新图盖在旧图上渐显，旧图等过渡结束再移除，中间不会露出空白。 */
 .gallery-fade-enter-active {
-  transition-delay: 0.1s;
+  z-index: 1;
+  transition: opacity 1.2s var(--ease-in-out);
 }
-.gallery-fade-enter-from,
-.gallery-fade-leave-to {
+.gallery-fade-enter-from {
   opacity: 0;
-  filter: blur(10px);
-  transform: scale(1.015);
+}
+.gallery-arrow {
+  position: absolute;
+  top: 50%;
+  z-index: 4;
+  display: grid;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: 50%;
+  background: rgba(8, 18, 38, 0.42);
+  color: #fff;
+  cursor: pointer;
+  opacity: 0;
+  transform: translate(var(--from), -50%);
+  transition:
+    opacity 0.25s ease,
+    transform 0.4s var(--ease-out),
+    background 0.2s ease;
+}
+.gallery-arrow.previous {
+  --from: -12px;
+  left: 12px;
+}
+.gallery-arrow.next {
+  --from: 12px;
+  right: 12px;
+}
+.gallery-arrow svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.2;
+}
+.gallery-arrow:hover {
+  background: rgba(8, 18, 38, 0.72);
+}
+.gallery-arrow:focus-visible {
+  outline: 2px solid #a6dfff;
+  outline-offset: 2px;
+  opacity: 1;
+  transform: translate(0, -50%);
 }
 @media (hover: hover) {
-  .home-gallery:hover .gallery-image {
-    transform: scale(1.04);
+  .home-gallery:hover .gallery-arrow {
+    opacity: 1;
+    transform: translate(0, -50%);
+  }
+}
+/* 触屏直接滑动切换，不显示箭头，避免误触。 */
+@media (hover: none) {
+  .gallery-arrow:not(:focus-visible) {
+    visibility: hidden;
   }
 }
 .gallery-empty {
@@ -292,38 +409,141 @@ watch(
     rgba(37, 99, 235, 0.45) 55%,
     rgba(250, 204, 21, 0.35)
   );
-  color: rgba(255, 255, 255, 0.78);
+  color: #fff;
   font-size: 13px;
   text-align: center;
+  text-shadow: 0 1px 6px rgba(4, 12, 28, 0.55);
 }
-.gallery-dots {
+.gallery-message {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+}
+.gallery-message p {
+  margin: 0;
+}
+.gallery-message button {
+  padding: 7px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--glass-text);
+  font: inherit;
+  cursor: pointer;
+}
+.gallery-message button:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
+.gallery-message button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+.gallery-controls {
   position: absolute;
-  right: 18px;
-  bottom: 14px;
+  right: 10px;
+  bottom: 6px;
   z-index: 4;
   display: flex;
+  max-width: calc(100% - 20px);
   align-items: center;
-  gap: 6px;
+  cursor: default;
+}
+.gallery-dots {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+}
+/* 圆点只有 7px，按钮本身放大到便于点按的尺寸。 */
+.gallery-dot,
+.gallery-toggle {
+  display: grid;
+  height: 32px;
+  padding: 0;
+  place-items: center;
+  border: none;
+  background: transparent;
+  cursor: pointer;
 }
 .gallery-dot {
+  width: 24px;
+  min-width: 10px;
+  flex: 0 1 24px;
+}
+.gallery-dot::before {
   width: 7px;
   height: 7px;
-  padding: 0;
-  border: none;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.58);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
-  cursor: pointer;
-  transition: width 0.25s ease, background 0.25s ease;
-}
-.gallery-dot.active {
-  width: 20px;
   border-radius: 999px;
+  background: rgba(255, 255, 255, 0.72);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  content: '';
+  grid-area: 1 / 1;
+  transition: width 0.45s var(--ease-out), background 0.25s ease;
+}
+.gallery-dot:hover::before {
   background: #fff;
 }
-.gallery-dot:focus-visible {
+.gallery-dot.active {
+  width: 40px;
+  flex-basis: 40px;
+}
+.gallery-dot.active::before {
+  width: 30px;
+  background: #fff;
+}
+/* 轮播进行时，当前圆点里的进度走满就切换下一张。 */
+.gallery-dot.active.running::before {
+  background: rgba(255, 255, 255, 0.42);
+}
+.gallery-dot.active.running::after {
+  width: 30px;
+  height: 7px;
+  grid-area: 1 / 1;
+  border-radius: 999px;
+  background: #fff;
+  content: '';
+  transform-origin: left;
+  animation: dot-progress 5s linear both;
+}
+@keyframes dot-progress {
+  from {
+    transform: scaleX(0.23);
+  }
+}
+.gallery-toggle {
+  width: 32px;
+  flex: none;
+  color: #fff;
+}
+.gallery-toggle svg {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.6));
+}
+.gallery-dot:focus-visible,
+.gallery-toggle:focus-visible {
+  border-radius: 10px;
   outline: 2px solid #a6dfff;
-  outline-offset: 3px;
+  outline-offset: -2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-gallery,
+  .home-gallery:hover {
+    transform: none;
+    transition: none;
+  }
+  .gallery-image,
+  .gallery-dot.active.running::after {
+    animation: none;
+  }
+  .gallery-arrow,
+  .gallery-dot::before {
+    transition: none;
+  }
+  .gallery-fade-enter-active {
+    transition: none;
+  }
 }
 @media (max-width: 900px) {
   .home-gallery {

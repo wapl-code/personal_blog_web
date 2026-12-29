@@ -1,7 +1,11 @@
 <template>
   <div class="photo-wall-page">
-    <div class="wall-glow wall-glow-one" aria-hidden="true"></div>
-    <div class="wall-glow wall-glow-two" aria-hidden="true"></div>
+    <div class="wall-sky" aria-hidden="true">
+      <div class="wall-nebula"></div>
+      <div class="wall-stars"></div>
+      <div class="wall-stars is-bright"></div>
+      <div class="wall-meteor"></div>
+    </div>
 
     <header class="wall-topbar">
       <div class="wall-brand">
@@ -12,25 +16,34 @@
         <span v-if="!loading && !error" class="wall-count">
           {{ photos.length }} 张照片
         </span>
-        <RouterLink to="/photos" class="wall-back">← 返回照片墙</RouterLink>
+        <RouterLink to="/photos" class="wall-back">
+          <span aria-hidden="true">←</span> 返回照片墙
+        </RouterLink>
       </div>
     </header>
 
     <main class="wall-stage" :aria-busy="loading">
-      <p v-if="loading" class="wall-state">正在打开展览……</p>
-      <div v-else-if="error" class="wall-state wall-state-error" role="alert">
-        <p>{{ error }}</p>
-        <button type="button" class="wall-retry" @click="loadPhotos">
-          重新加载
-        </button>
+      <div v-if="loading" class="wall-loading" role="status">
+        <span class="wall-loading-orbit" aria-hidden="true"></span>
+        正在打开展览……
       </div>
-      <div v-else-if="!photos.length" class="wall-state wall-state-empty">
+      <LoadError v-else-if="error" :message="error" @retry="loadPhotos" />
+      <div v-else-if="loaded && !photos.length" class="wall-state-empty">
         <p>照片墙还没有照片。</p>
         <RouterLink v-if="isAdmin" to="/admin/photo-wall">
           去后台挑选照片
         </RouterLink>
       </div>
-      <PhotoBall v-else :images="ballImages" @select="selectPhoto" />
+      <div v-else-if="photos.length" class="wall-ball">
+        <div class="wall-halo" aria-hidden="true"></div>
+        <div class="wall-orbit" aria-hidden="true"></div>
+        <div class="wall-orbit is-second" aria-hidden="true"></div>
+        <PhotoBall
+          :images="ballImages"
+          :paused="selectedIndex >= 0"
+          @select="openPhoto"
+        />
+      </div>
     </main>
 
     <p
@@ -40,90 +53,58 @@
       拖动旋转 · 点击照片查看大图
     </p>
 
-    <div
-      v-if="selectedPhoto"
-      class="photo-modal"
-      role="dialog"
-      aria-modal="true"
-      :aria-label="selectedPhoto.alt || '照片大图'"
-      @click.self="closeModal"
-    >
-      <button
-        type="button"
-        class="photo-modal-close"
-        aria-label="关闭大图"
-        @click="closeModal"
-      >
-        ×
-      </button>
-      <figure class="photo-modal-figure">
-        <img :src="selectedPhoto.url" :alt="selectedPhoto.alt" />
-      </figure>
-    </div>
+    <PhotoViewer v-model:index="selectedIndex" :photos="photos" :origin="viewerOrigin" />
   </div>
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import PhotoBall from '../../components/PhotoBall.vue'
+import { computed, onMounted, ref, shallowRef } from 'vue'
+import { errorMessage } from '../../api/http.js'
 import { listPhotoWall } from '../../api/photoWall.js'
+import PhotoViewer from '../../components/community/PhotoViewer.vue'
+import LoadError from '../../components/LoadError.vue'
+import PhotoBall from '../../components/PhotoBall.vue'
 import { useAuthStore } from '../../stores/auth.js'
 import { mediaUrl } from '../../utils/media.js'
 
 const authStore = useAuthStore()
-const photos = ref([])
+const isAdmin = computed(() => authStore.isAdmin)
+
+const photos = shallowRef([])
 const loading = ref(true)
+const loaded = ref(false)
 const error = ref('')
-const selectedPhoto = ref(null)
+
+const selectedIndex = ref(-1)
+const viewerOrigin = shallowRef(null)
 
 const ballImages = computed(() =>
-  photos.value.map((photo) => ({
-    id: photo.media_id,
-    url: mediaUrl(photo.url, 512),
-    alt: photo.original_name
-  }))
+  photos.value.map((photo) => ({ ...photo, url: mediaUrl(photo.url, 512) }))
 )
-const isAdmin = computed(() => authStore.isAdmin)
 
 async function loadPhotos() {
   loading.value = true
   error.value = ''
   try {
-    photos.value = (await listPhotoWall()).items
+    photos.value = (await listPhotoWall()).items.map((photo, index) => ({
+      id: photo.media_id,
+      url: photo.url,
+      alt: `第 ${index + 1} 张照片`
+    }))
+    loaded.value = true
   } catch (exception) {
-    if (exception?.status !== 401) {
-      error.value = exception?.message || '照片墙加载失败，请稍后再试'
-    }
+    error.value = errorMessage(exception, '照片墙加载失败，请稍后再试')
   } finally {
     loading.value = false
   }
 }
 
-function selectPhoto(photo) {
-  const original = photos.value.find((item) => item.media_id === photo.id)
-  selectedPhoto.value = original
-    ? { id: original.media_id, url: original.url, alt: original.original_name }
-    : photo
+function openPhoto(item, origin) {
+  viewerOrigin.value = origin || null
+  selectedIndex.value = photos.value.findIndex((photo) => photo.id === item.id)
 }
 
-function closeModal() {
-  selectedPhoto.value = null
-}
-
-function handleKeydown(event) {
-  if (event.key === 'Escape' && selectedPhoto.value) {
-    closeModal()
-  }
-}
-
-onMounted(() => {
-  loadPhotos()
-  window.addEventListener('keydown', handleKeydown)
-})
-
-onBeforeUnmount(() => {
-  window.removeEventListener('keydown', handleKeydown)
-})
+onMounted(loadPhotos)
 </script>
 
 <style scoped>
@@ -133,30 +114,96 @@ onBeforeUnmount(() => {
   height: 100vh;
   height: 100dvh;
   overflow: hidden;
-  background:
-    radial-gradient(circle at 50% 44%, #1e3a5f 0%, #070e19 56%, #03060c 100%);
+  background: linear-gradient(180deg, #050b1c 0%, #0b1a3a 46%, #1b1b4b 76%, #35205c 100%);
   color: #fff;
 }
-.wall-glow {
+
+/* 夜空：全部是静态图案，只改变透明度和位移，不需要逐帧重绘。 */
+.wall-sky,
+.wall-nebula,
+.wall-stars {
   position: absolute;
-  border-radius: 50%;
-  filter: blur(90px);
-  opacity: 0.28;
+  inset: 0;
   pointer-events: none;
 }
-.wall-glow-one {
-  top: -18vmax;
-  left: -14vmax;
-  width: 48vmax;
-  height: 48vmax;
-  background: #1d4ed8;
+.wall-sky {
+  overflow: hidden;
 }
-.wall-glow-two {
-  right: -16vmax;
-  bottom: -22vmax;
-  width: 44vmax;
-  height: 44vmax;
-  background: #0e7490;
+.wall-nebula {
+  inset: -12%;
+  background:
+    radial-gradient(38% 30% at 16% 20%, rgba(56, 189, 248, 0.34), transparent 70%),
+    radial-gradient(44% 26% at 78% 14%, rgba(45, 212, 191, 0.26), transparent 70%),
+    radial-gradient(40% 40% at 88% 78%, rgba(217, 70, 239, 0.28), transparent 70%),
+    radial-gradient(46% 38% at 12% 92%, rgba(251, 146, 120, 0.26), transparent 70%),
+    radial-gradient(34% 34% at 50% 48%, rgba(99, 102, 241, 0.3), transparent 72%);
+  animation: nebula-drift 38s ease-in-out infinite alternate;
+}
+@keyframes nebula-drift {
+  from {
+    transform: translate(-2%, -1.5%) scale(1);
+  }
+  to {
+    transform: translate(2.5%, 2%) scale(1.06);
+  }
+}
+.wall-stars {
+  background-image:
+    radial-gradient(1px 1px at 24px 38px, #fff, transparent 1.6px),
+    radial-gradient(1px 1px at 132px 92px, #cfe6ff, transparent 1.6px),
+    radial-gradient(1.3px 1.3px at 210px 214px, #fff, transparent 2px),
+    radial-gradient(1px 1px at 70px 176px, #ffe3f3, transparent 1.6px),
+    radial-gradient(1px 1px at 268px 54px, #fff, transparent 1.6px),
+    radial-gradient(1.2px 1.2px at 172px 288px, #d7e8ff, transparent 1.8px),
+    radial-gradient(1px 1px at 44px 264px, #fff, transparent 1.6px);
+  background-size: 310px 330px;
+  opacity: 0.62;
+}
+.wall-stars.is-bright {
+  background-image:
+    radial-gradient(1.8px 1.8px at 90px 120px, #fff, transparent 3px),
+    radial-gradient(1.6px 1.6px at 380px 300px, #bfe3ff, transparent 3px),
+    radial-gradient(2px 2px at 260px 470px, #ffe9c7, transparent 3.4px),
+    radial-gradient(1.6px 1.6px at 510px 70px, #fff, transparent 3px);
+  background-size: 570px 540px;
+  animation: twinkle 5.5s ease-in-out infinite alternate;
+}
+@keyframes twinkle {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 1;
+  }
+}
+/* 偶尔划过一颗流星。 */
+.wall-meteor {
+  position: absolute;
+  top: 9%;
+  left: 62%;
+  width: 190px;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #fff, rgba(186, 230, 253, 0.6) 22%, transparent);
+  opacity: 0;
+  animation: meteor 13s linear 3s infinite;
+}
+@keyframes meteor {
+  0% {
+    opacity: 0;
+    transform: rotate(-28deg) translateX(0);
+  }
+  1.5% {
+    opacity: 1;
+  }
+  8% {
+    opacity: 0;
+    transform: rotate(-28deg) translateX(-620px);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(-28deg) translateX(-620px);
+  }
 }
 .wall-topbar {
   position: absolute;
@@ -177,7 +224,7 @@ onBeforeUnmount(() => {
 }
 .wall-kicker {
   margin: 0 0 7px;
-  color: rgba(255, 255, 255, 0.55);
+  color: rgba(255, 255, 255, 0.66);
   font-size: 11px;
   letter-spacing: 3px;
 }
@@ -185,54 +232,136 @@ onBeforeUnmount(() => {
   margin: 0;
   font-size: 32px;
   line-height: 1.1;
+  text-shadow: 0 0 32px rgba(125, 211, 252, 0.55);
 }
 .wall-top-actions {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 10px;
+}
+.wall-count,
+.wall-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.09);
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 13px;
 }
 .wall-count {
-  padding: 6px 12px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.07);
-  color: rgba(255, 255, 255, 0.72);
+  border-color: transparent;
+  background: none;
   font-size: 12px;
-  backdrop-filter: blur(8px);
 }
 .wall-back {
-  color: rgba(255, 255, 255, 0.8);
-  font-size: 13px;
   text-decoration: none;
+  transition: background 0.25s ease;
+}
+.wall-back span {
+  transition: translate 0.35s var(--ease-spring);
 }
 .wall-back:hover {
+  background: rgba(255, 255, 255, 0.2);
   color: #fff;
+}
+.wall-back:hover span {
+  translate: -4px 0;
+}
+.wall-back:focus-visible {
+  outline: 2px solid #7dd3fc;
+  outline-offset: 3px;
 }
 .wall-stage {
   position: absolute;
   inset: 0;
   display: grid;
   place-items: center;
-  padding: 86px 24px 64px;
+  padding: 60px 24px 44px;
 }
-.wall-state {
+.wall-ball {
+  position: relative;
+  display: grid;
+  place-items: center;
+  animation: ball-in 1.5s var(--ease-out) both;
+}
+@keyframes ball-in {
+  from {
+    opacity: 0;
+    transform: scale(0.72);
+  }
+}
+/* 球心的光晕和两条轨道，让照片像绕着一颗星球。 */
+.wall-halo {
+  position: absolute;
+  width: 92%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, rgba(165, 210, 255, 0.3) 0%, rgba(99, 102, 241, 0.2) 34%, transparent 68%);
+  pointer-events: none;
+  animation: halo-breathe 7s ease-in-out infinite alternate;
+}
+@keyframes halo-breathe {
+  to {
+    opacity: 0.6;
+    transform: scale(1.08);
+  }
+}
+.wall-orbit {
+  position: absolute;
+  width: 112%;
+  aspect-ratio: 1;
+  box-sizing: border-box;
+  border: 1px solid rgba(165, 210, 255, 0.34);
+  border-radius: 50%;
+  pointer-events: none;
+  transform: rotate(-16deg) scaleY(0.27);
+}
+.wall-orbit.is-second {
+  width: 124%;
+  border-color: rgba(240, 171, 252, 0.26);
+  transform: rotate(-16deg) scaleY(0.32);
+}
+.wall-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+  color: rgba(255, 255, 255, 0.86);
+  font-size: 14px;
+}
+.wall-loading-orbit {
+  width: 64px;
+  height: 64px;
+  box-sizing: border-box;
+  border: 1px solid rgba(165, 210, 255, 0.4);
+  border-top: 2px solid #fff;
+  border-radius: 50%;
+  animation: orbit-spin 1.4s linear infinite;
+}
+@keyframes orbit-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.wall-state-empty {
   max-width: 460px;
-  margin: 0;
   padding: 22px 26px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.2);
   border-radius: 20px;
-  background: rgba(255, 255, 255, 0.08);
-  color: rgba(255, 255, 255, 0.82);
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.9);
   font-size: 14px;
   line-height: 1.8;
   text-align: center;
-  backdrop-filter: blur(14px);
 }
-.wall-state p {
+.wall-state-empty p {
   margin: 0;
-}
-.wall-state-error {
-  color: #fecaca;
 }
 .wall-state-empty a {
   display: inline-block;
@@ -241,98 +370,23 @@ onBeforeUnmount(() => {
   font-size: 13px;
   text-decoration: none;
 }
-.wall-retry {
-  margin-top: 12px;
-  padding: 8px 14px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  border-radius: 9px;
-  background: rgba(255, 255, 255, 0.1);
-  color: #fff;
-  cursor: pointer;
-}
 .wall-hint {
   position: absolute;
-  bottom: 26px;
+  bottom: 22px;
   left: 50%;
   z-index: 5;
   margin: 0;
-  color: rgba(255, 255, 255, 0.46);
+  color: rgba(255, 255, 255, 0.78);
   font-size: 12px;
   letter-spacing: 1px;
   pointer-events: none;
+  text-shadow: 0 1px 8px rgba(5, 11, 28, 0.9);
   transform: translateX(-50%);
-}
-.photo-modal {
-  position: fixed;
-  inset: 0;
-  z-index: 100;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 46px;
-  background: rgba(0, 0, 0, 0.88);
-  backdrop-filter: blur(12px);
-  animation: modal-fade 0.25s ease;
-}
-.photo-modal-close {
-  position: absolute;
-  top: 26px;
-  right: 30px;
-  display: grid;
-  width: 48px;
-  height: 48px;
-  padding: 0;
-  place-items: center;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.08);
-  color: #fff;
-  font-size: 30px;
-  line-height: 1;
-  cursor: pointer;
-}
-.photo-modal-close:hover {
-  background: rgba(255, 255, 255, 0.17);
-}
-.photo-modal-figure {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 14px;
-  max-width: 92vw;
-  max-height: 90vh;
-  margin: 0;
-}
-.photo-modal-figure img {
-  display: block;
-  max-width: 90vw;
-  max-height: 80vh;
-  object-fit: contain;
-  border-radius: 14px;
-  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.6);
-  animation: modal-zoom 0.3s ease;
-}
-@keyframes modal-fade {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-@keyframes modal-zoom {
-  from {
-    opacity: 0;
-    transform: scale(0.92);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
+  white-space: nowrap;
 }
 @media (max-width: 768px) {
   .wall-topbar {
-    padding: 18px 18px;
+    padding: 18px;
   }
   .wall-brand h1 {
     font-size: 24px;
@@ -340,25 +394,29 @@ onBeforeUnmount(() => {
   .wall-count {
     display: none;
   }
-  .wall-top-actions {
-    gap: 10px;
+  .wall-back {
+    min-height: 44px;
   }
   .wall-stage {
-    padding: 76px 10px 64px;
+    padding: 76px 0 64px;
   }
-  .wall-hint {
-    bottom: 18px;
-    font-size: 11px;
+  .wall-state-empty a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
   }
-  .photo-modal {
-    padding: 18px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wall-nebula,
+  .wall-stars.is-bright,
+  .wall-ball,
+  .wall-halo,
+  .wall-meteor {
+    animation: none;
   }
-  .photo-modal-close {
-    top: 14px;
-    right: 14px;
-    width: 42px;
-    height: 42px;
-    font-size: 26px;
+  .wall-back,
+  .wall-back span {
+    transition: none;
   }
 }
 </style>

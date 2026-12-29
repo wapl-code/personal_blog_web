@@ -1,26 +1,25 @@
-import { apiRequest } from './http.js'
+import { apiRequest, withQuery } from './http.js'
 
-function withQuery(path, params) {
-  const search = new URLSearchParams()
-  for (const [key, value] of Object.entries(params)) {
-    if (value !== undefined && value !== null && value !== '') {
-      search.set(key, String(value))
-    }
-  }
-  const query = search.toString()
-  return query ? `${path}?${query}` : path
+export function listPosts({ page = 1, page_size = 10, q = '', tag = '' } = {}) {
+  return apiRequest(withQuery('/api/posts', { page, page_size, q, tag }))
 }
 
-export function listPosts({ page = 1, page_size = 10 } = {}) {
-  return apiRequest(withQuery('/api/posts', { page, page_size }))
+/** 已发布文章的标签与数量：{ items: [{ name, count }] } */
+export function listTags() {
+  return apiRequest('/api/tags')
 }
 
 export function getPost(slug) {
   return apiRequest(`/api/posts/${encodeURIComponent(slug)}`)
 }
 
-export function listAdminPosts({ page = 1, page_size = 10 } = {}) {
-  return apiRequest(withQuery('/api/admin/posts', { page, page_size }))
+export function listAdminPosts({
+  page = 1,
+  page_size = 10,
+  q = '',
+  status = ''
+} = {}) {
+  return apiRequest(withQuery('/api/admin/posts', { page, page_size, q, status }))
 }
 
 export function getAdminPost(postId) {

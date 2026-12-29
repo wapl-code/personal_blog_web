@@ -116,17 +116,13 @@ const {
   sent,
   countdown,
   error: codeError,
+  buttonText: codeButtonText,
   send
-} = useEmailCode((value) => authStore.sendPasswordResetCode(value))
+} = useEmailCode((value) => authStore.sendPasswordResetCode(value), { email })
 
 const redirectQuery = computed(() => {
   const redirect = route.query.redirect
   return typeof redirect === 'string' ? { redirect } : {}
-})
-const codeButtonText = computed(() => {
-  if (sending.value) return '发送中…'
-  if (countdown.value > 0) return `${countdown.value}s 后重发`
-  return sent.value ? '重新发送' : '获取验证码'
 })
 const displayError = computed(() => formError.value || codeError.value)
 

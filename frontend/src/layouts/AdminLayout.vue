@@ -264,7 +264,9 @@ async function handleLogout() {
   }
   .admin-nav {
     flex-direction: row;
-    overflow-x: auto;
+    flex-wrap: wrap;
+    overflow-x: visible;
+    gap: 6px;
   }
   .admin-nav-item {
     white-space: nowrap;

@@ -1,11 +1,22 @@
+/* 玻璃卡片：白底保持很薄，让背景的颜色透出来。深色背景处的可读性靠 --liquid-filter
+   提亮暗部（降低 contrast、提高 brightness）解决，不要靠加厚白底。 */
+:root {
+  --glass-text: #12263f;
+  --glass-muted: #2a3d54;
+  --glass-link: #1a45bd;
+  --glass-accent: #4338ca;
+  --glass-danger: #991b1b;
+  --liquid-filter: blur(26px) contrast(0.62) brightness(1.5) saturate(2.1);
+}
+
 .liquid-glass {
   --liquid-bg:
-    radial-gradient(130% 95% at 8% -12%, rgba(255, 255, 255, 0.72), transparent 48%),
-    radial-gradient(100% 90% at 100% 112%, rgba(255, 255, 255, 0.3), transparent 56%),
+    radial-gradient(130% 95% at 8% -12%, rgba(255, 255, 255, 0.62), transparent 48%),
+    radial-gradient(100% 90% at 100% 112%, rgba(255, 255, 255, 0.26), transparent 56%),
     linear-gradient(
       135deg,
       rgba(255, 255, 255, 0.4) 0%,
-      rgba(255, 255, 255, 0.22) 42%,
+      rgba(255, 255, 255, 0.24) 42%,
       rgba(255, 255, 255, 0.34) 100%
     );
   --liquid-border: rgba(255, 255, 255, 0.58);
@@ -21,21 +32,28 @@
   border: 1px solid var(--liquid-border);
   background: var(--liquid-bg);
   box-shadow: var(--liquid-shadow);
-  -webkit-backdrop-filter: blur(28px) saturate(1.35) brightness(1.1);
-  backdrop-filter: blur(28px) saturate(1.35) brightness(1.1);
+  -webkit-backdrop-filter: var(--liquid-filter);
+  backdrop-filter: var(--liquid-filter);
 }
 
 .liquid-glass::before,
 .liquid-glass::after {
   position: absolute;
+  inset: 0;
+  border-radius: inherit;
   pointer-events: none;
   content: '';
 }
 
+/* 静态反光，加上跟随鼠标的柔光。 */
 .liquid-glass::before {
-  inset: 0;
   z-index: 0;
   background:
+    radial-gradient(
+      340px circle at var(--glare-x, 50%) var(--glare-y, 0%),
+      rgba(255, 255, 255, calc(0.42 * var(--glare-o, 0))),
+      transparent 72%
+    ),
     linear-gradient(
       116deg,
       rgba(255, 255, 255, 0.28) 0%,
@@ -45,22 +63,26 @@
       rgba(255, 255, 255, 0) 100%
     ),
     radial-gradient(70% 60% at 12% 0%, rgba(255, 255, 255, 0.36), transparent 70%);
-}
-
-.liquid-glass::after {
-  inset: 1px;
-  z-index: 0;
-  border-radius: inherit;
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.22),
-    rgba(255, 255, 255, 0) 20%,
-    rgba(255, 255, 255, 0) 76%,
-    rgba(255, 255, 255, 0.12)
-  );
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.42),
     inset 0 -1px 1px rgba(255, 255, 255, 0.14);
+}
+
+/* 边缘光：只有鼠标附近的一段边框发亮。 */
+.liquid-glass::after {
+  z-index: 3;
+  padding: 2px;
+  background: radial-gradient(
+    260px circle at var(--glare-x, 50%) var(--glare-y, 0%),
+    #fff,
+    rgba(125, 211, 252, 0.85) 38%,
+    rgba(192, 132, 252, 0.5) 62%,
+    transparent 100%
+  );
+  opacity: var(--glare-o, 0);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }
 
 .liquid-glass > * {
@@ -71,19 +93,31 @@
 .liquid-glass.liquid-glass-error {
   --liquid-bg:
     radial-gradient(120% 95% at 8% -12%, rgba(255, 255, 255, 0.55), transparent 48%),
-    linear-gradient(135deg, rgba(255, 232, 232, 0.58), rgba(255, 210, 210, 0.24));
+    linear-gradient(135deg, rgba(255, 226, 226, 0.66), rgba(255, 206, 206, 0.46));
   --liquid-border: rgba(255, 186, 186, 0.68);
 }
 
 .liquid-glass.liquid-tiltable {
   transform: perspective(1100px) rotateX(var(--rotate-x, 0deg))
     rotateY(var(--rotate-y, 0deg));
-  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+  transition:
+    transform 0.35s var(--ease-out),
+    --glare-o 0.4s ease,
+    box-shadow 0.3s ease,
+    border-color 0.3s ease;
   will-change: transform;
+}
+
+/* 不支持背景模糊时退回较厚的白底，保证文字可读。 */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .liquid-glass {
+    background: rgba(240, 245, 252, 0.88);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .liquid-glass.liquid-tiltable {
+    transform: none;
     transition: none;
   }
 }

@@ -1,4 +1,6 @@
 from pathlib import Path
+from typing import Literal
+from urllib.parse import urlsplit
 
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -12,7 +14,14 @@ class Settings(BaseSettings):
         hide_input_in_errors=True,
     )
 
+    # development 提供 /docs；production 关闭接口文档并检查不安全的配置。
+    app_env: Literal["development", "production"] = "development"
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     database_url: SecretStr
+    db_pool_size: int = Field(default=5, ge=1, le=50)
+    db_max_overflow: int = Field(default=10, ge=0, le=50)
+    # 关闭后不再接受新用户注册，已有用户不受影响。
+    registration_enabled: bool = True
     session_ttl_days: int = Field(default=7, ge=1, le=365)
     session_cookie_secure: bool = False
     allowed_origins: str = (
@@ -44,3 +53,32 @@ class Settings(BaseSettings):
             for origin in self.allowed_origins.split(",")
             if origin.strip()
         }
+
+    def configuration_warnings(self) -> list[str]:
+        """列出不安全或容易漏改的配置；只说明问题，不包含配置的值。"""
+        origins = self.allowed_origin_set
+        has_https = any(origin.startswith("https://") for origin in origins)
+        production = self.app_env == "production"
+        warnings: list[str] = []
+        if has_https and not production:
+            warnings.append(
+                "ALLOWED_ORIGINS 使用 HTTPS，但 APP_ENV 不是 production，接口文档仍然开放"
+            )
+        if (production or has_https) and not self.session_cookie_secure:
+            warnings.append(
+                "SESSION_COOKIE_SECURE 未启用，登录 Cookie 可能通过 HTTP 明文传输；"
+                "启用 HTTPS 后应改为 true"
+            )
+        if production:
+            if any(origin.startswith("http://") for origin in origins):
+                warnings.append("ALLOWED_ORIGINS 包含 HTTP 地址，启用 HTTPS 后应移除")
+            if any(
+                urlsplit(origin).hostname in ("localhost", "127.0.0.1", "::1")
+                for origin in origins
+            ):
+                warnings.append("ALLOWED_ORIGINS 包含本机地址，正式环境应只保留站点域名")
+            if not origins:
+                warnings.append("ALLOWED_ORIGINS 为空，浏览器中的登录和保存都会被拒绝")
+        if self.smtp_ssl and self.smtp_starttls:
+            warnings.append("SMTP_SSL 与 SMTP_STARTTLS 不能同时启用，验证码邮件会发送失败")
+        return warnings

@@ -1,5 +1,6 @@
 import hashlib
 import secrets
+from functools import lru_cache
 
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
@@ -22,6 +23,16 @@ def verify_password(password: str, password_hash: str) -> bool:
         return _password_hasher.verify(password_hash, password)
     except (InvalidHashError, VerificationError, VerifyMismatchError):
         return False
+
+
+@lru_cache(maxsize=1)
+def _dummy_password_hash() -> str:
+    return hash_password(secrets.token_urlsafe(16))
+
+
+def verify_dummy_password(password: str) -> None:
+    """账号或验证码不存在时也做一次同等耗时的校验，避免从响应时间判断是否存在。"""
+    verify_password(password, _dummy_password_hash())
 
 
 def generate_session_token() -> str:

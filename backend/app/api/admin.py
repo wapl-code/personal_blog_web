@@ -1,21 +1,17 @@
-from typing import Annotated
-
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel
 
 from app.api.deps import get_current_admin
-from app.models import User
+from app.db.session import SessionDep
+from app.schemas.overview import AdminOverview
+from app.services.overview import get_overview
 
-router = APIRouter(prefix="/admin", tags=["后台"])
-
-
-class AdminOverview(BaseModel):
-    status: str
-    message: str
+router = APIRouter(
+    prefix="/admin",
+    tags=["后台"],
+    dependencies=[Depends(get_current_admin)],
+)
 
 
 @router.get("/overview", response_model=AdminOverview)
-def admin_overview(
-    _admin: Annotated[User, Depends(get_current_admin)],
-) -> AdminOverview:
-    return AdminOverview(status="ok", message="管理员权限验证通过")
+def admin_overview(session: SessionDep) -> AdminOverview:
+    return get_overview(session)

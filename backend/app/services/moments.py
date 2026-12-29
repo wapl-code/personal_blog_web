@@ -29,6 +29,10 @@ class MomentMediaNotFound(Exception):
     pass
 
 
+class MomentStale(Exception):
+    pass
+
+
 def _moment_query():
     return select(Moment).options(
         selectinload(Moment.images).selectinload(MomentImage.media)
@@ -62,8 +66,13 @@ def _moment_images(media_ids: list[int]) -> list[MomentImage]:
     ]
 
 
-def get_moment(session: Session, moment_id: int) -> Moment | None:
-    return session.scalar(_moment_query().where(Moment.id == moment_id))
+def get_moment(
+    session: Session, moment_id: int, *, for_update: bool = False
+) -> Moment | None:
+    query = _moment_query().where(Moment.id == moment_id)
+    if for_update:
+        query = query.with_for_update()
+    return session.scalar(query)
 
 
 def create_moment(session: Session, data: MomentUpsert) -> Moment:
@@ -81,11 +90,17 @@ def create_moment(session: Session, data: MomentUpsert) -> Moment:
 def update_moment(
     session: Session, moment: Moment, data: MomentUpsert
 ) -> Moment:
+    """moment 要用 get_moment(..., for_update=True) 取得，版本比较才可靠。"""
+    if (
+        data.expected_updated_at is not None
+        and data.expected_updated_at != moment.updated_at
+    ):
+        raise MomentStale()
     _validate_moment(session, data)
     moment.content = data.content
     if data.published_at is not None:
         moment.published_at = data.published_at
-    moment.updated_at = datetime.now(UTC)
+    moment.updated_at = func.clock_timestamp()
     moment.images.clear()
     session.flush()
     moment.images = _moment_images(data.media_ids)
@@ -99,11 +114,17 @@ def delete_moment(session: Session, moment: Moment) -> None:
 
 
 def list_moments(
-    session: Session, page: int, page_size: int
+    session: Session, page: int, page_size: int, *, include_future: bool = False
 ) -> tuple[list[Moment], int]:
-    total = session.scalar(select(func.count()).select_from(Moment)) or 0
+    """发布时间在未来的动态到点后才对读者可见，后台始终列出全部。"""
+    conditions = [] if include_future else [Moment.published_at <= datetime.now(UTC)]
+    total = (
+        session.scalar(select(func.count()).select_from(Moment).where(*conditions))
+        or 0
+    )
     items = session.scalars(
         _moment_query()
+        .where(*conditions)
         .order_by(Moment.published_at.desc(), Moment.id.desc())
         .offset((page - 1) * page_size)
         .limit(page_size)

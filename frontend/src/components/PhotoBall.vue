@@ -3,22 +3,30 @@
     ref="viewport"
     class="photo-ball-viewport"
     :class="{ dragging: isDragging }"
+    role="group"
+    aria-label="照片球，可用方向键旋转"
+    :style="{ '--count-scale': countScale }"
     @pointerdown="handlePointerDown"
+    @pointerover="updateHover"
+    @pointerleave="hovering = false"
+    @keydown="handleKeydown"
   >
     <div ref="ball" class="photo-ball">
       <button
         v-for="item in positionedItems"
         :key="item.id"
+        :ref="(element) => setItemElement(item.id, element)"
         type="button"
         class="ball-item"
         :class="{ 'is-back': backfaceIds.has(item.id) }"
         :style="{ transform: item.transform }"
-        :aria-label="`查看照片：${item.alt || '照片'}`"
-        @click="handleItemClick(item)"
+        :tabindex="backfaceIds.has(item.id) ? -1 : 0"
+        :aria-label="`查看${item.alt || '照片'}`"
+        @click="handleItemClick(item, $event)"
       >
         <img
           :src="item.url"
-          :alt="item.alt"
+          alt=""
           draggable="false"
           loading="lazy"
           decoding="async"
@@ -30,9 +38,12 @@
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { motionReduced } from '../utils/motion.js'
 
 const props = defineProps({
-  images: { type: Array, default: () => [] }
+  images: { type: Array, default: () => [] },
+  // 打开大图时停下，既不分散注意力也不占用显卡。
+  paused: { type: Boolean, default: false }
 })
 
 const emit = defineEmits(['select'])
@@ -43,17 +54,36 @@ const radius = ref(280)
 const backfaceIds = ref(new Set())
 const isDragging = ref(false)
 
+const KEY_STEP = 12
+// 自动旋转的速度（度/帧），以及刚进入页面时的速度：先快后慢地停到自动旋转。
+const AUTO_SPEED = 0.05
+const ENTER_SPEED = 1.5
+// 手停下超过这个时间再松开，就不再有惯性。
+const FLICK_WINDOW = 80
+// 惯性结束后，过一会儿重新开始自动旋转。
+const RESUME_DELAY = 2500
+const BACK_OPACITY = 0.16
+
 let angleX = 0
 let angleY = 0
 let velX = 0
 let velY = 0
-let userHasInteracted = false
+let autoSpeed = ENTER_SPEED
+let resumeAt = 0
+let hovering = false
 let drag = null
 let rafId = 0
 let lastFrame = 0
 let resizeObserver = null
 let suppressClick = false
 let suppressTimer = 0
+const itemElements = new Map()
+
+// 照片少时放大一些，多时缩小一些，保持球面的疏密。
+const countScale = computed(() => {
+  const count = Math.max(props.images.length, 1)
+  return Math.min(1.5, Math.max(0.72, Math.sqrt(36 / count))).toFixed(3)
+})
 
 const positionedItems = computed(() => {
   const images = props.images || []
@@ -86,7 +116,13 @@ function updateRadius() {
   radius.value = Math.min(element.clientWidth, element.clientHeight) / 2.4
 }
 
-function updateBackfaces() {
+function setItemElement(id, element) {
+  if (element) itemElements.set(id, element)
+  else itemElements.delete(id)
+}
+
+/** 离观众越远越淡；背面的照片不能点击，也不进入键盘顺序。 */
+function updateDepth() {
   if (!positionedItems.value.length) {
     if (backfaceIds.value.size) backfaceIds.value = new Set()
     return
@@ -102,6 +138,11 @@ function updateBackfaces() {
     const zAfterX = item.y * sinX + item.z * cosX
     const viewZ = -item.x * sinY + zAfterX * cosY
     if (viewZ < 0) next.add(item.id)
+    const near = (viewZ + 1) / 2
+    const depth = BACK_OPACITY + (1 - BACK_OPACITY) * near ** 1.35
+    const opacity = String(Math.round(depth * 100) / 100)
+    const element = itemElements.get(item.id)
+    if (element && element.style.opacity !== opacity) element.style.opacity = opacity
   }
   if (
     next.size !== backfaceIds.value.size ||
@@ -111,31 +152,77 @@ function updateBackfaces() {
   }
 }
 
-function animate(now) {
-  const dt = lastFrame ? Math.min((now - lastFrame) / 1000, 0.05) : 1 / 60
-  lastFrame = now
-  const frameScale = dt * 60
-
-  if (!isDragging.value) {
-    if (!userHasInteracted) {
-      angleY += 0.05 * frameScale
-    } else {
-      angleX += velX * frameScale
-      angleY += velY * frameScale
-      const friction = Math.pow(0.98, frameScale)
-      velX *= friction
-      velY *= friction
-      if (Math.abs(velX) < 0.0001) velX = 0
-      if (Math.abs(velY) < 0.0001) velY = 0
-    }
-  }
-
+function render() {
   if (ball.value) {
     ball.value.style.transform =
       `translate(-50%, -50%) rotateY(${angleY}deg) rotateX(${-angleX}deg)`
   }
-  updateBackfaces()
-  rafId = requestAnimationFrame(animate)
+  updateDepth()
+}
+
+// 自动旋转或松手后的惯性。用户要求减少动态效果时两者都没有，拖动仍然可用。
+function isMoving() {
+  return !(props.paused || motionReduced.value || isDragging.value)
+}
+
+function animate(now) {
+  rafId = 0
+  if (isMoving()) {
+    const dt = lastFrame ? Math.min((now - lastFrame) / 1000, 0.05) : 1 / 60
+    const frameScale = dt * 60
+    const friction = Math.pow(0.98, frameScale)
+    angleX += velX * frameScale
+    angleY += velY * frameScale
+    velX = Math.abs(velX) < 0.002 ? 0 : velX * friction
+    velY = Math.abs(velY) < 0.002 ? 0 : velY * friction
+    if (velX || velY) resumeAt = now + RESUME_DELAY
+    // 鼠标停在照片上时慢慢停住，方便点击。
+    const target = hovering || now < resumeAt ? 0 : AUTO_SPEED
+    autoSpeed += (target - autoSpeed) * (1 - Math.pow(0.965, frameScale))
+    angleY += autoSpeed * frameScale
+  }
+  render()
+  const moving = isMoving()
+  lastFrame = moving ? now : 0
+  if (moving) schedule()
+}
+
+// 只在画面需要变化时请求下一帧；拖动、看大图时由事件触发，页面不可见时浏览器会暂停。
+function schedule() {
+  if (!rafId) rafId = requestAnimationFrame(animate)
+}
+
+/** 旋转并返回实际增量；球翻到背面时上下方向需要反过来。 */
+function rotate(deltaX, deltaY) {
+  const signY = Math.cos((angleY * Math.PI) / 180) >= 0 ? 1 : -1
+  angleX += deltaX * signY
+  angleY += deltaY
+  schedule()
+  return { x: deltaX * signY, y: deltaY }
+}
+
+function handleKeydown(event) {
+  const step = {
+    ArrowLeft: [0, -KEY_STEP],
+    ArrowRight: [0, KEY_STEP],
+    ArrowUp: [-KEY_STEP, 0],
+    ArrowDown: [KEY_STEP, 0]
+  }[event.key]
+  if (!step) return
+  event.preventDefault()
+  stopMotion()
+  rotate(...step)
+}
+
+function stopMotion() {
+  velX = 0
+  velY = 0
+  autoSpeed = 0
+  resumeAt = performance.now() + RESUME_DELAY
+}
+
+function updateHover(event) {
+  hovering = event.pointerType === 'mouse' && Boolean(event.target.closest('.ball-item'))
 }
 
 function handlePointerDown(event) {
@@ -146,12 +233,11 @@ function handlePointerDown(event) {
     startY: event.clientY,
     lastX: event.clientX,
     lastY: event.clientY,
+    lastTime: event.timeStamp,
     moved: false
   }
   isDragging.value = true
-  userHasInteracted = true
-  velX = 0
-  velY = 0
+  stopMotion()
   suppressClick = false
   if (suppressTimer) {
     window.clearTimeout(suppressTimer)
@@ -172,14 +258,15 @@ function handlePointerMove(event) {
   if (drag.moved) {
     const dx = event.clientX - drag.lastX
     const dy = event.clientY - drag.lastY
-    const signY = Math.cos((angleY * Math.PI) / 180) >= 0 ? 1 : -1
-    const dAngleX = dy * 0.08 * signY
-    const dAngleY = dx * 0.08
-    angleX += dAngleX
-    angleY += dAngleY
-    velX = velX * 0.6 + dAngleX * 0.4
-    velY = velY * 0.6 + dAngleY * 0.4
+    // 按球的大小换算角度，照片大致跟着手指走。
+    const ratio = 42 / Math.max(radius.value, 120)
+    const delta = rotate(dy * ratio, dx * ratio)
+    // 事件频率因设备而异，统一折算成每帧的速度。
+    const frames = Math.max((event.timeStamp - drag.lastTime) / (1000 / 60), 0.25)
+    velX = velX * 0.6 + (delta.x / frames) * 0.4
+    velY = velY * 0.6 + (delta.y / frames) * 0.4
   }
+  drag.lastTime = event.timeStamp
   drag.lastX = event.clientX
   drag.lastY = event.clientY
 }
@@ -199,12 +286,14 @@ function handlePointerUp(event) {
       suppressTimer = 0
     }, 80)
   }
+  if (motionReduced.value || event.timeStamp - drag.lastTime > FLICK_WINDOW) stopMotion()
   drag = null
   isDragging.value = false
   removeWindowListeners()
+  schedule()
 }
 
-function handleItemClick(item) {
+function handleItemClick(item, event) {
   if (suppressClick) {
     suppressClick = false
     if (suppressTimer) {
@@ -213,24 +302,18 @@ function handleItemClick(item) {
     }
     return
   }
-  emit('select', item)
+  emit('select', item, event.currentTarget.getBoundingClientRect())
 }
 
-watch(
-  () => props.images,
-  () => {
-    window.requestAnimationFrame(() => updateBackfaces())
-  }
-)
+watch([positionedItems, motionReduced, () => props.paused], schedule, {
+  flush: 'post'
+})
 
 onMounted(() => {
   updateRadius()
-  resizeObserver = new ResizeObserver(() => {
-    updateRadius()
-  })
+  resizeObserver = new ResizeObserver(updateRadius)
   if (viewport.value) resizeObserver.observe(viewport.value)
-  lastFrame = performance.now()
-  rafId = requestAnimationFrame(animate)
+  schedule()
 })
 
 onBeforeUnmount(() => {
@@ -244,8 +327,8 @@ onBeforeUnmount(() => {
 <style scoped>
 .photo-ball-viewport {
   position: relative;
-  width: min(78vmin, 760px);
-  height: min(78vmin, 760px);
+  width: min(84vmin, 900px);
+  height: min(84vmin, 900px);
   max-width: 100vw;
   max-height: 100vh;
   perspective: 1000px;
@@ -271,43 +354,44 @@ onBeforeUnmount(() => {
   position: absolute;
   top: 50%;
   left: 50%;
-  width: clamp(44px, 7.2vmin, 84px);
-  height: clamp(44px, 7.2vmin, 84px);
+  width: calc(clamp(56px, 10.4vmin, 116px) * var(--count-scale, 1));
+  height: calc(clamp(56px, 10.4vmin, 116px) * var(--count-scale, 1));
   margin: 0;
   padding: 0;
   border: none;
-  border-radius: 12px;
+  border-radius: 16px;
   background: transparent;
   color: inherit;
   cursor: pointer;
   transform-origin: 0 0;
-  will-change: transform;
-  transition: opacity 0.2s ease;
+  will-change: transform, opacity;
 }
 .ball-item img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  border: 2px solid rgba(255, 255, 255, 0.18);
-  border-radius: 12px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  box-sizing: border-box;
+  border: 2px solid rgba(255, 255, 255, 0.5);
+  border-radius: 16px;
+  box-shadow: 0 10px 28px rgba(3, 8, 24, 0.45);
   pointer-events: auto;
   transition:
-    transform 0.25s ease,
+    transform 0.45s var(--ease-out),
     border-color 0.25s ease,
-    box-shadow 0.25s ease;
+    box-shadow 0.35s ease;
 }
 .ball-item:hover {
   z-index: 10;
 }
 .ball-item:hover img {
-  transform: scale(1.12);
-  border-color: rgba(125, 211, 252, 0.75);
-  box-shadow: 0 12px 30px rgba(56, 189, 248, 0.35);
+  transform: scale(1.24);
+  border-color: #fff;
+  box-shadow:
+    0 18px 44px rgba(3, 8, 24, 0.5),
+    0 0 36px rgba(125, 211, 252, 0.75);
 }
 .ball-item.is-back {
-  opacity: 0.34;
   pointer-events: none;
 }
 .ball-item.is-back img {
@@ -317,19 +401,24 @@ onBeforeUnmount(() => {
   outline: 2px solid #7dd3fc;
   outline-offset: 4px;
 }
+@media (prefers-reduced-motion: reduce) {
+  .ball-item img {
+    transition: none;
+  }
+}
 @media (max-width: 768px) {
   .photo-ball-viewport {
-    width: min(84vmin, 600px);
-    height: min(84vmin, 600px);
+    width: min(100vmin, 640px);
+    height: min(100vmin, 640px);
   }
   .ball-item {
-    width: clamp(38px, 9vmin, 56px);
-    height: clamp(38px, 9vmin, 56px);
-    border-radius: 9px;
+    width: calc(clamp(48px, 14vmin, 84px) * var(--count-scale, 1));
+    height: calc(clamp(48px, 14vmin, 84px) * var(--count-scale, 1));
+    border-radius: 11px;
   }
   .ball-item img {
     border-width: 1.5px;
-    border-radius: 9px;
+    border-radius: 11px;
   }
 }
 </style>

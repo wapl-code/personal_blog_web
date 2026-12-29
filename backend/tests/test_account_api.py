@@ -2,22 +2,15 @@
 
 import base64
 import os
-from datetime import UTC, datetime
-from pathlib import Path
-from uuid import uuid4
+from io import BytesIO
 
 import pytest
-from alembic import command
-from alembic.config import Config
-from fastapi.testclient import TestClient
+from PIL import Image
 from sqlalchemy.orm import Session
-from sqlalchemy.schema import CreateSchema, DropSchema
 
-from app.core.config import Settings
-from app.core.security import hash_password
-from app.db.session import create_db_engine
-from app.main import app
+from app.api.account import AVATAR_UPLOAD_LIMIT, PASSWORD_CHANGE_LIMIT
 from app.models import User
+from app.services.account import avatar_media_type
 
 pytestmark = pytest.mark.skipif(
     os.getenv("RUN_DB_TESTS") != "1", reason="需要本地 PostgreSQL"
@@ -32,55 +25,8 @@ PNG_BYTES = base64.b64decode(
 
 
 @pytest.fixture
-def account_client(monkeypatch, tmp_path):
-    base_engine = create_db_engine(Settings())
-    schema = f"test_{uuid4().hex}"
-    config = Config(Path(__file__).resolve().parents[1] / "alembic.ini")
-    with base_engine.begin() as connection:
-        connection.execute(CreateSchema(schema))
-    try:
-        url = base_engine.url.update_query_dict(
-            {"options": f"-csearch_path={schema}"}
-        )
-        monkeypatch.setenv(
-            "DATABASE_URL", url.render_as_string(hide_password=False)
-        )
-        monkeypatch.setenv("SESSION_COOKIE_SECURE", "false")
-        monkeypatch.setenv("ALLOWED_ORIGINS", "http://127.0.0.1:5173")
-        monkeypatch.setenv("UPLOAD_DIR", str(tmp_path))
-        monkeypatch.setenv("MAX_UPLOAD_BYTES", "4096")
-        command.upgrade(config, "head")
-
-        password_hash = hash_password(PASSWORD)
-        verified_at = datetime.now(UTC)
-        schema_engine = create_db_engine(Settings())
-        with Session(schema_engine) as session:
-            session.add_all(
-                [
-                    User(
-                        email="admin@example.com",
-                        password_hash=password_hash,
-                        display_name="Admin",
-                        role="admin",
-                        email_verified_at=verified_at,
-                    ),
-                    User(
-                        email="reader@example.com",
-                        password_hash=password_hash,
-                        display_name="Reader",
-                        email_verified_at=verified_at,
-                    ),
-                ]
-            )
-            session.commit()
-        schema_engine.dispose()
-
-        with TestClient(app) as client:
-            yield client
-    finally:
-        with base_engine.begin() as connection:
-            connection.execute(DropSchema(schema, cascade=True))
-        base_engine.dispose()
+def account_client(api_client):
+    return api_client(env={"MAX_UPLOAD_BYTES": "4096"})
 
 
 def login(client, email, password=PASSWORD):
@@ -173,8 +119,9 @@ def test_avatar_upload_serve_replace_and_remove(account_client):
 
     response = client.get(first_avatar)
     assert response.status_code == 200
-    assert response.headers["content-type"] == "image/png"
-    assert response.content == PNG_BYTES
+    assert response.headers["content-type"] == "image/webp"
+    with Image.open(BytesIO(response.content)) as image:
+        assert (image.format, image.size) == ("WEBP", (1, 1))
 
     response = client.post(
         "/api/account/avatar",
@@ -332,3 +279,147 @@ def test_editing_approved_message_resets_review_and_reply(account_client):
     assert edited["status"] == "pending"
     assert edited["admin_reply"] is None
     assert edited["replied_at"] is None
+
+
+def upload_avatar(client, data):
+    return client.post(
+        "/api/account/avatar",
+        files={"file": ("avatar.jpg", data, "image/jpeg")},
+        headers=CSRF_HEADERS,
+    )
+
+
+def test_avatar_is_decoded_resized_and_stripped(api_client, tmp_path):
+    client = api_client()
+    login(client, "reader@example.com")
+
+    # 只有文件头像图片。
+    for junk in (b"\xff\xd8\xffhello", b"GIF89a<script>alert(1)</script>"):
+        response = upload_avatar(client, junk)
+        assert response.status_code == 415
+        assert response.json()["detail"]["code"] == "AVATAR_TYPE_INVALID"
+
+    bomb = BytesIO()
+    Image.new("1", (20000, 20000)).save(bomb, "PNG")
+    response = upload_avatar(client, bomb.getvalue())
+    assert response.status_code == 413
+    assert response.json()["detail"]["code"] == "AVATAR_TOO_LARGE"
+
+    photo = BytesIO()
+    exif = Image.Exif()
+    exif[0x0110] = "PhoneX"
+    Image.new("RGB", (1600, 900), "navy").save(photo, "JPEG", exif=exif)
+    assert b"PhoneX" in photo.getvalue()
+    for _ in range(2):
+        response = upload_avatar(client, photo.getvalue())
+        assert response.status_code == 200
+    content = client.get(response.json()["avatar_url"]).content
+    assert b"PhoneX" not in content
+    with Image.open(BytesIO(content)) as image:
+        assert image.size == (512, 512)
+    # 替换后旧文件已删除。
+    assert len(list((tmp_path / "avatars").iterdir())) == 1
+
+
+def test_existing_avatar_files_are_still_served(api_client, tmp_path, db_engine):
+    client = api_client()
+    user_id = login(client, "reader@example.com").json()["id"]
+    (tmp_path / "avatars").mkdir(exist_ok=True)
+    (tmp_path / "avatars" / "legacy.gif").write_bytes(b"GIF89a legacy")
+    with Session(db_engine) as session:
+        session.get(User, user_id).avatar_stored_name = "legacy.gif"
+        session.commit()
+
+    response = client.get(client.get("/api/auth/me").json()["avatar_url"])
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "image/gif"
+    assert response.content == b"GIF89a legacy"
+
+
+def test_avatar_uploads_are_rate_limited(account_client):
+    client = account_client
+    login(client, "reader@example.com")
+    for _ in range(AVATAR_UPLOAD_LIMIT):
+        assert upload_avatar(client, b"not image").status_code == 415
+    response = upload_avatar(client, PNG_BYTES)
+    assert response.status_code == 429
+    assert int(response.headers["Retry-After"]) > 0
+
+
+def test_password_change_attempts_are_limited(account_client):
+    client = account_client
+    login(client, "reader@example.com")
+
+    def change(current, new):
+        return client.post(
+            "/api/account/password",
+            json={"current_password": current, "new_password": new},
+            headers=CSRF_HEADERS,
+        )
+
+    # 修改成功不占用次数；当前密码正确、只是新旧相同时也不占用。
+    assert change(PASSWORD, NEW_PASSWORD).status_code == 204
+    for _ in range(PASSWORD_CHANGE_LIMIT + 1):
+        response = change(NEW_PASSWORD, NEW_PASSWORD)
+        assert response.json()["detail"]["code"] == "PASSWORD_UNCHANGED"
+    for _ in range(PASSWORD_CHANGE_LIMIT):
+        assert change("wrong", PASSWORD).status_code == 400
+    response = change(NEW_PASSWORD, PASSWORD)
+    assert response.status_code == 429
+    assert "分钟后再试" in response.json()["detail"]["message"]
+
+
+def test_display_name_drops_invisible_characters(account_client):
+    client = account_client
+    login(client, "reader@example.com")
+    response = client.put(
+        "/api/account/profile",
+        json={"display_name": "wapl\u202e\u200b"},
+        headers=CSRF_HEADERS,
+    )
+    assert response.status_code == 200
+    assert response.json()["display_name"] == "wapl"
+
+    response = client.put(
+        "/api/account/profile",
+        json={"display_name": "\u200b\u3164"},
+        headers=CSRF_HEADERS,
+    )
+    assert response.status_code == 400
+    assert response.json()["detail"]["code"] == "ACCOUNT_NAME_EMPTY"
+
+    response = client.put(
+        "/api/account/profile",
+        json={"display_name": "名" * 51},
+        headers=CSRF_HEADERS,
+    )
+    assert response.status_code == 422
+
+
+def test_out_of_range_ids_are_rejected_as_input_errors(account_client):
+    client = account_client
+    login(client, "reader@example.com")
+    huge = 10**12
+    for response in (
+        client.get(f"/api/account/avatar/{huge}"),
+        client.get(f"/api/account/guestbook?page={huge}"),
+        client.delete(f"/api/account/guestbook/{huge}", headers=CSRF_HEADERS),
+    ):
+        assert response.status_code == 422
+        assert response.json()["detail"]["code"] == "VALIDATION_ERROR"
+
+
+@pytest.mark.parametrize(
+    ("stored_name", "expected"),
+    [
+        ("1-a.webp", "image/webp"),
+        ("1-a.JPG", "image/jpeg"),
+        ("1-a.png", "image/png"),
+        ("1-a.gif", "image/gif"),
+        ("1-a", "application/octet-stream"),
+        (None, "application/octet-stream"),
+    ],
+)
+def test_avatar_type_does_not_depend_on_the_server(monkeypatch, stored_name, expected):
+    monkeypatch.setattr("mimetypes.guess_type", lambda *_args, **_kwargs: (None, None))
+    assert avatar_media_type(User(avatar_stored_name=stored_name)) == expected

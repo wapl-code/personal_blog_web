@@ -1,7 +1,10 @@
 :root {
-  --font-display: 'Inter', 'MiSans', sans-serif;
-  --font-body: 'MiSans', 'Inter', sans-serif;
-  --font-mono: 'JetBrains Mono', monospace;
+  /* MiSans 从 CDN 按需加载，未到达或加载失败时使用系统中文字体。 */
+  --font-cjk: 'MiSans', 'PingFang SC', 'HarmonyOS Sans SC', 'Microsoft YaHei',
+    'Noto Sans CJK SC', 'Noto Sans SC';
+  --font-display: 'Inter', var(--font-cjk), system-ui, sans-serif;
+  --font-body: 'MiSans', 'Inter', var(--font-cjk), system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, Consolas, var(--font-cjk), monospace;
   --font-weight-body: 400;
   --font-weight-ui: 500;
   --font-weight-title: 600;

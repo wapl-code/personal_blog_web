@@ -2,21 +2,11 @@
 
 import os
 from datetime import UTC, datetime
-from pathlib import Path
-from uuid import uuid4
 
 import pytest
-from alembic import command
-from alembic.config import Config
-from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
-from sqlalchemy.schema import CreateSchema, DropSchema
 
-from app.core.config import Settings
-from app.core.security import hash_password
-from app.db.session import create_db_engine
-from app.main import app
-from app.models import User
+from app.models import Project
 
 pytestmark = pytest.mark.skipif(
     os.getenv("RUN_DB_TESTS") != "1", reason="需要本地 PostgreSQL"
@@ -27,49 +17,8 @@ CSRF_HEADERS = {"X-Requested-With": "XMLHttpRequest"}
 
 
 @pytest.fixture
-def projects_client(monkeypatch):
-    base_engine = create_db_engine(Settings())
-    schema = f"test_{uuid4().hex}"
-    config = Config(Path(__file__).resolve().parents[1] / "alembic.ini")
-    with base_engine.begin() as connection:
-        connection.execute(CreateSchema(schema))
-    try:
-        url = base_engine.url.update_query_dict({"options": f"-csearch_path={schema}"})
-        monkeypatch.setenv("DATABASE_URL", url.render_as_string(hide_password=False))
-        monkeypatch.setenv("SESSION_COOKIE_SECURE", "false")
-        monkeypatch.setenv("ALLOWED_ORIGINS", "http://127.0.0.1:5173")
-        command.upgrade(config, "head")
-
-        password_hash = hash_password(PASSWORD)
-        verified_at = datetime.now(UTC)
-        schema_engine = create_db_engine(Settings())
-        with Session(schema_engine) as session:
-            session.add_all(
-                [
-                    User(
-                        email="admin@example.com",
-                        password_hash=password_hash,
-                        display_name="Admin",
-                        role="admin",
-                        email_verified_at=verified_at,
-                    ),
-                    User(
-                        email="reader@example.com",
-                        password_hash=password_hash,
-                        display_name="Reader",
-                        email_verified_at=verified_at,
-                    ),
-                ]
-            )
-            session.commit()
-        schema_engine.dispose()
-
-        with TestClient(app) as client:
-            yield client
-    finally:
-        with base_engine.begin() as connection:
-            connection.execute(DropSchema(schema, cascade=True))
-        base_engine.dispose()
+def projects_client(api_client):
+    return api_client()
 
 
 def login(client, email):
@@ -228,3 +177,104 @@ def test_public_projects_are_ordered_by_sort_order_and_paginated(projects_client
     assert [item["slug"] for item in data["items"]] == ["project-a", "project-b"]
     response = client.get("/api/projects?page=2&page_size=2")
     assert [item["slug"] for item in response.json()["items"]] == ["project-c"]
+
+
+def save_project(client, project_id=None, **overrides):
+    path = "/api/admin/projects"
+    return client.request(
+        "PUT" if project_id else "POST",
+        f"{path}/{project_id}" if project_id else path,
+        json=project_payload(**overrides),
+        headers=CSRF_HEADERS,
+    )
+
+
+def test_portfolio_fields_are_kept_when_omitted(projects_client):
+    client = projects_client
+    login(client, "admin@example.com")
+    plain = save_project(client, slug="plain").json()
+    assert (plain["tech_stack"], plain["role"], plain["period"]) == ([], None, None)
+
+    response = save_project(
+        client,
+        status="published",
+        tech_stack=[" Vue 3 ", "FastAPI", "fastapi", ""],
+        role=" 独立开发 ",
+        period="2026.03 - 至今",
+    )
+    assert response.status_code == 201
+    project = response.json()
+    assert project["tech_stack"] == ["Vue 3", "FastAPI"]
+    assert project["role"] == "独立开发"
+    assert project["period"] == "2026.03 - 至今"
+    listed = client.get("/api/projects").json()["items"][0]
+    assert listed["tech_stack"] == ["Vue 3", "FastAPI"]
+    assert listed["role"] == "独立开发"
+
+    # 旧页面不提交这三项，保存后不能丢失。
+    kept = save_project(client, project["id"], title="改个标题").json()
+    assert kept["tech_stack"] == ["Vue 3", "FastAPI"]
+    assert kept["role"] == "独立开发"
+    assert kept["period"] == "2026.03 - 至今"
+
+    cleared = save_project(client, project["id"], tech_stack=[], role="", period=None).json()
+    assert (cleared["tech_stack"], cleared["role"], cleared["period"]) == ([], None, None)
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"tech_stack": [f"技术 {index}" for index in range(13)]},
+        {"tech_stack": ["x" * 31]},
+        {"role": "x" * 81},
+        {"period": "x" * 61},
+        {"demo_url": "javascript:alert(1)"},
+        {"description_md": "x" * 200_001},
+        {"sort_order": -1},
+    ],
+)
+def test_invalid_project_input_is_rejected(projects_client, overrides):
+    login(projects_client, "admin@example.com")
+    assert save_project(projects_client, **overrides).status_code == 422
+
+
+def test_stale_project_save_is_rejected(projects_client):
+    client = projects_client
+    login(client, "admin@example.com")
+    opened = save_project(client).json()
+    version = opened["updated_at"]
+    newer = save_project(client, opened["id"], title="新标题", expected_updated_at=version)
+    assert newer.status_code == 200
+    assert newer.json()["updated_at"] != version
+
+    stale = save_project(client, opened["id"], title="旧标题", expected_updated_at=version)
+    assert stale.status_code == 409
+    assert stale.json()["detail"]["code"] == "PROJECT_STALE"
+    assert client.get(f"/api/admin/projects/{opened['id']}").json()["title"] == "新标题"
+
+    # 内容没有变化的保存也会产生新版本。
+    same = save_project(client, opened["id"], title="新标题")
+    assert same.json()["updated_at"] != newer.json()["updated_at"]
+
+
+def test_stored_projects_that_break_new_rules_stay_readable(projects_client, db_engine):
+    with Session(db_engine) as session:
+        session.add(
+            Project(
+                title="旧项目",
+                slug="legacy",
+                cover_url="cover.jpg",
+                demo_url="example.com",
+                tech_stack=["x" * 50, 3, None],
+                status="published",
+                published_at=datetime(2020, 1, 1, tzinfo=UTC),
+            )
+        )
+        session.commit()
+    login(projects_client, "reader@example.com")
+    detail = projects_client.get("/api/projects/legacy")
+    assert detail.status_code == 200
+    assert detail.json()["tech_stack"] == ["x" * 50]
+    listed = projects_client.get("/api/projects")
+    assert listed.status_code == 200
+    assert "description_md" not in listed.json()["items"][0]

@@ -1,6 +1,12 @@
 <template>
   <footer v-tilt="8" class="home-status-bar liquid-glass" aria-label="站点状态">
-    <div class="status-clock" aria-hidden="true">{{ clock }}</div>
+    <div class="status-clock" aria-hidden="true">
+      <span v-for="(char, index) in clock" :key="index" class="clock-cell">
+        <Transition name="tick">
+          <span :key="char" class="clock-char">{{ char }}</span>
+        </Transition>
+      </span>
+    </div>
 
     <div class="status-main">
       <span class="status-dot" aria-hidden="true"></span>
@@ -12,9 +18,7 @@
         v-for="link in footerLinks"
         :key="`${link.label}-${link.url}`"
         class="status-link"
-        :href="link.url"
-        target="_blank"
-        rel="noopener noreferrer"
+        v-bind="linkAttrs(link.url)"
       >
         {{ link.label }}
       </a>
@@ -35,6 +39,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useSiteStore } from '../stores/site.js'
+import { linkAttrs, safeHref } from '../utils/links.js'
 
 const siteStore = useSiteStore()
 const clock = ref('--:--:--')
@@ -46,7 +51,7 @@ const startedAt = computed(() => {
 const uptime = computed(() => formatUptime(now.value, startedAt.value))
 const footerLinks = computed(() =>
   (siteStore.settings.footer_links || []).filter(
-    (link) => link.label && link.url
+    (link) => link.label && safeHref(link.url)
   )
 )
 const statusBadges = computed(() => siteStore.settings.status_badges || [])
@@ -89,37 +94,58 @@ onBeforeUnmount(() => {
   height: 64px;
   flex-shrink: 0;
   overflow: hidden;
-  border-radius: 24px;
-  color: #33465d;
+  border-radius: 28px;
+  color: var(--glass-muted);
   font-size: 13px;
 }
 .status-clock {
   position: relative;
   z-index: 1;
-  display: grid;
+  display: flex;
   flex: 0 0 200px;
-  place-items: center;
+  align-items: center;
+  justify-content: center;
   padding: 0 20px;
   overflow: hidden;
-  background: linear-gradient(180deg, #0e223e, #081629);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  background:
+    radial-gradient(90% 160% at 0% 0%, rgba(99, 102, 241, 0.55), transparent 60%),
+    radial-gradient(80% 160% at 100% 100%, rgba(56, 189, 248, 0.32), transparent 62%),
+    #0a1830;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
   color: #fff;
   font-family: var(--font-mono);
   font-size: 26px;
   font-weight: 600;
-  letter-spacing: 0.08em;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.status-clock::after {
+/* 每一位单独翻动：新数字从下方滑入，旧数字向上滑出。 */
+.clock-cell {
+  position: relative;
+  display: inline-block;
+  width: 0.68em;
+  height: 1.3em;
+  overflow: hidden;
+  line-height: 1.3;
+  text-align: center;
+  -webkit-mask-image: linear-gradient(transparent, #000 22%, #000 78%, transparent);
+  mask-image: linear-gradient(transparent, #000 22%, #000 78%, transparent);
+}
+.clock-char {
   position: absolute;
-  top: 50%;
-  right: 0;
-  left: 0;
-  height: 1px;
-  background: rgba(0, 0, 0, 0.45);
-  content: '';
-  pointer-events: none;
+  inset: 0;
+}
+.tick-enter-active,
+.tick-leave-active {
+  transition: transform 0.45s var(--ease-out), opacity 0.3s ease;
+}
+.tick-enter-from {
+  opacity: 0;
+  transform: translateY(80%);
+}
+.tick-leave-to {
+  opacity: 0;
+  transform: translateY(-80%);
 }
 .status-main {
   display: flex;
@@ -132,54 +158,85 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 }
 .status-dot {
-  width: 8px;
-  height: 8px;
+  position: relative;
+  width: 9px;
+  height: 9px;
   flex: none;
+  margin-right: 4px;
+  border-radius: 50%;
+  background: #16a34a;
+}
+.status-dot::after {
+  position: absolute;
+  inset: 0;
   border-radius: 50%;
   background: #22c55e;
-  box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.14);
-  animation: status-pulse 2s ease-in-out infinite;
+  content: '';
+  animation: status-pulse 2.6s var(--ease-out) infinite;
 }
 .status-main strong {
-  color: #4f46e5;
+  color: var(--glass-accent);
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 .status-badges {
   display: flex;
   flex: none;
   align-items: center;
-  gap: 14px;
+  gap: 8px;
   padding: 0 22px;
   font-size: 11px;
   font-weight: 500;
   white-space: nowrap;
 }
+.status-badge,
+.status-link {
+  padding: 4px 11px;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.42);
+}
 .status-badge.tone-vue {
-  color: #16a34a;
+  color: #14532d;
 }
 .status-badge.tone-api {
-  color: #0d9488;
+  color: #134e4a;
 }
 .status-badge.tone-db {
-  color: #2563eb;
+  color: #1e40af;
 }
 .status-link {
-  color: #3d5a7a;
+  color: var(--glass-muted);
   text-decoration: none;
-  border-bottom: 1px dashed rgba(91, 122, 158, 0.55);
+  transition: background 0.2s ease, transform 0.35s var(--ease-spring);
 }
 .status-link:hover {
-  color: #2563eb;
+  background: #fff;
+  color: var(--glass-link);
+  transform: translateY(-2px);
+}
+.status-link:focus-visible {
+  outline: 2px solid var(--glass-link);
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .status-dot::after {
+    animation: none;
+  }
+  .tick-enter-active,
+  .tick-leave-active,
+  .status-link {
+    transition: none;
+  }
 }
 @keyframes status-pulse {
-  0%,
-  100% {
-    opacity: 0.75;
+  from {
+    opacity: 0.65;
     transform: scale(1);
   }
-  50% {
-    opacity: 1;
-    transform: scale(1.12);
+  to {
+    opacity: 0;
+    transform: scale(2.9);
   }
 }
 @media (max-width: 900px) {

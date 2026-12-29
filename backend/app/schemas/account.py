@@ -1,15 +1,13 @@
-from pydantic import BaseModel, Field, SecretStr, field_validator
+from pydantic import BaseModel
+
+from app.schemas.auth import CurrentPassword, DisplayName, NewPassword
 
 
 class AccountProfileUpdate(BaseModel):
-    display_name: str = Field(min_length=1, max_length=50)
-
-    @field_validator("display_name")
-    @classmethod
-    def strip_display_name(cls, value: str) -> str:
-        return value.strip()
+    # 清理后为空时由接口返回 ACCOUNT_NAME_EMPTY。
+    display_name: DisplayName
 
 
 class AccountPasswordChange(BaseModel):
-    current_password: SecretStr = Field(min_length=1, max_length=256)
-    new_password: SecretStr = Field(min_length=8, max_length=128)
+    current_password: CurrentPassword
+    new_password: NewPassword

@@ -1,12 +1,10 @@
-from typing import Annotated
-
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, Depends, Response, status
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_admin, verify_request_source
+from app.api.params import DbId, PageParam, PageSizeParam
 from app.core.errors import api_error
-from app.db.session import get_session
+from app.db.session import SessionDep
 from app.schemas.moments import (
     MomentListResponse,
     MomentSummary,
@@ -17,6 +15,7 @@ from app.services.moments import (
     MomentImageDuplicate,
     MomentImageLimitExceeded,
     MomentMediaNotFound,
+    MomentStale,
     create_moment,
     delete_moment,
     get_moment,
@@ -52,11 +51,11 @@ def _raise_moment_error(exc: Exception) -> None:
 
 @router.get("", response_model=MomentListResponse)
 def get_admin_moments(
-    session: Annotated[Session, Depends(get_session)],
-    page: int = Query(1, ge=1),
-    page_size: int = Query(10, ge=1, le=50),
+    session: SessionDep,
+    page: PageParam = 1,
+    page_size: PageSizeParam = 10,
 ) -> MomentListResponse:
-    items, total = list_moments(session, page, page_size)
+    items, total = list_moments(session, page, page_size, include_future=True)
     return MomentListResponse(
         items=[to_moment_summary(moment) for moment in items],
         total=total,
@@ -67,8 +66,8 @@ def get_admin_moments(
 
 @router.get("/{moment_id}", response_model=MomentSummary)
 def get_admin_moment(
-    moment_id: int,
-    session: Annotated[Session, Depends(get_session)],
+    moment_id: DbId,
+    session: SessionDep,
 ) -> MomentSummary:
     moment = get_moment(session, moment_id)
     if moment is None:
@@ -81,7 +80,7 @@ def get_admin_moment(
 )
 def create_admin_moment(
     payload: MomentUpsert,
-    session: Annotated[Session, Depends(get_session)],
+    session: SessionDep,
 ) -> MomentSummary:
     try:
         moment = create_moment(session, payload)
@@ -102,15 +101,19 @@ def create_admin_moment(
 
 @router.put("/{moment_id}", response_model=MomentSummary)
 def update_admin_moment(
-    moment_id: int,
+    moment_id: DbId,
     payload: MomentUpsert,
-    session: Annotated[Session, Depends(get_session)],
+    session: SessionDep,
 ) -> MomentSummary:
-    moment = get_moment(session, moment_id)
+    moment = get_moment(session, moment_id, for_update=True)
     if moment is None:
         raise api_error(404, "MOMENT_NOT_FOUND", "动态不存在")
     try:
         moment = update_moment(session, moment, payload)
+    except MomentStale as exc:
+        raise api_error(
+            409, "MOMENT_STALE", "动态已在别处更新，请先查看最新版本"
+        ) from exc
     except (
         MomentEmpty,
         MomentImageLimitExceeded,
@@ -128,10 +131,10 @@ def update_admin_moment(
 
 @router.delete("/{moment_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_admin_moment(
-    moment_id: int,
-    session: Annotated[Session, Depends(get_session)],
+    moment_id: DbId,
+    session: SessionDep,
 ) -> Response:
-    moment = get_moment(session, moment_id)
+    moment = get_moment(session, moment_id, for_update=True)
     if moment is None:
         raise api_error(404, "MOMENT_NOT_FOUND", "动态不存在")
     delete_moment(session, moment)

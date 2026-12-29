@@ -1,11 +1,10 @@
-from typing import Annotated
+from fastapi import APIRouter, Depends
 
-from fastapi import APIRouter, Depends, Query
-from sqlalchemy.orm import Session
-
-from app.api.deps import get_current_user
+from app.api.deps import require_reader
+from app.api.params import PageParam, PageSizeParam
 from app.core.errors import api_error
-from app.db.session import get_session
+from app.db.session import SessionDep
+from app.schemas.common import CleanText
 from app.schemas.projects import ProjectDetail, ProjectListResponse
 from app.services.projects import (
     get_published_project,
@@ -17,15 +16,15 @@ from app.services.projects import (
 router = APIRouter(
     prefix="/projects",
     tags=["项目"],
-    dependencies=[Depends(get_current_user)],
+    dependencies=[Depends(require_reader("projects"))],
 )
 
 
 @router.get("", response_model=ProjectListResponse)
 def get_projects(
-    session: Annotated[Session, Depends(get_session)],
-    page: int = Query(1, ge=1),
-    page_size: int = Query(10, ge=1, le=50),
+    session: SessionDep,
+    page: PageParam = 1,
+    page_size: PageSizeParam = 10,
 ) -> ProjectListResponse:
     items, total = list_published_projects(session, page, page_size)
     return ProjectListResponse(
@@ -38,8 +37,8 @@ def get_projects(
 
 @router.get("/{slug}", response_model=ProjectDetail)
 def get_project(
-    slug: str,
-    session: Annotated[Session, Depends(get_session)],
+    slug: CleanText,
+    session: SessionDep,
 ) -> ProjectDetail:
     project = get_published_project(session, slug)
     if project is None:

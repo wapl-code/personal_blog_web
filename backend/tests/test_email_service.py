@@ -91,3 +91,16 @@ def test_smtp_sender_wraps_delivery_failures(monkeypatch):
 
     with pytest.raises(EmailDeliveryError):
         sender.send_code("user@example.com", "123456", EmailCodePurpose.REGISTER)
+
+
+def test_delivery_failure_reason_does_not_contain_the_recipient(monkeypatch):
+    class RefusingSMTP(FakeSMTP):
+        def send_message(self, message):
+            raise smtplib.SMTPDataError(550, b"user@example.com does not exist")
+
+    monkeypatch.setattr(smtplib, "SMTP", RefusingSMTP)
+    sender = SmtpEmailSender(smtp_settings())
+
+    with pytest.raises(EmailDeliveryError) as caught:
+        sender.send_code("user@example.com", "123456", EmailCodePurpose.LOGIN)
+    assert str(caught.value) == "SMTPDataError 550"

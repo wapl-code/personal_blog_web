@@ -1,26 +1,17 @@
-from datetime import UTC, datetime
+from datetime import datetime
+from typing import Annotated
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field
+
+from app.schemas.common import DbInt, StrippedText, UtcDatetime
 
 
 class MomentUpsert(BaseModel):
-    content: str = Field(default="", max_length=5000)
-    media_ids: list[int] = Field(default_factory=list)
-    published_at: datetime | None = None
-
-    @field_validator("content")
-    @classmethod
-    def strip_content(cls, value: str) -> str:
-        return value.strip()
-
-    @field_validator("published_at")
-    @classmethod
-    def normalize_published_at(cls, value: datetime | None) -> datetime | None:
-        if value is None:
-            return None
-        if value.tzinfo is None:
-            return value.replace(tzinfo=UTC)
-        return value.astimezone(UTC)
+    content: Annotated[StrippedText, Field(max_length=5000)] = ""
+    media_ids: list[DbInt] = Field(default_factory=list)
+    published_at: UtcDatetime | None = None
+    # 编辑器读到的 updated_at；传入后与当前值不一致就拒绝保存。
+    expected_updated_at: UtcDatetime | None = None
 
 
 class MomentImageSummary(BaseModel):

@@ -5,7 +5,12 @@ from enum import StrEnum
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from app.core.security import hash_password, normalize_email, verify_password
+from app.core.security import (
+    hash_password,
+    normalize_email,
+    verify_dummy_password,
+    verify_password,
+)
 from app.models import EmailCode
 
 EMAIL_CODE_TTL_MINUTES = 10
@@ -79,6 +84,7 @@ def verify_email_code(
         or email_code.expires_at <= now
         or email_code.attempts >= EMAIL_CODE_MAX_ATTEMPTS
     ):
+        verify_dummy_password(code)
         return False
 
     if not verify_password(code, email_code.code_hash):

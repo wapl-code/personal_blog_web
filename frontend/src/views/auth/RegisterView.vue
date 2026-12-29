@@ -1,5 +1,15 @@
 <template>
-  <div>
+  <div v-if="closed">
+    <h1 class="auth-title">暂时不开放注册</h1>
+    <p class="auth-intro">站长目前关闭了新账号注册，已有账号仍可以正常登录。</p>
+    <RouterLink class="auth-secondary" :to="{ name: 'login', query: redirectQuery }">
+      去登录
+    </RouterLink>
+    <div v-if="siteStore.canRead('any')" class="auth-links">
+      <RouterLink class="auth-text-link" to="/">先随便看看</RouterLink>
+    </div>
+  </div>
+  <div v-else>
     <h1 class="auth-title">登记一个小站账号</h1>
     <p class="auth-subtitle">先确认邮箱，再留下暗号。</p>
 
@@ -104,6 +114,7 @@ import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useEmailCode } from '../../composables/useEmailCode.js'
 import { useAuthStore } from '../../stores/auth.js'
+import { useSiteStore } from '../../stores/site.js'
 import { safeRedirect } from '../../utils/redirect.js'
 import {
   MAX_PASSWORD_LENGTH,
@@ -115,6 +126,7 @@ import {
 const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
+const siteStore = useSiteStore()
 
 const email = ref('')
 const code = ref('')
@@ -123,23 +135,32 @@ const password = ref('')
 const confirmPassword = ref('')
 const loading = ref(false)
 const formError = ref('')
+const closedByServer = ref(false)
+const closed = computed(
+  () => closedByServer.value || !siteStore.publicInfo.registration_enabled
+)
+
+// 页面打开后注册才被关闭时，以服务器的答复为准。
+function checkClosed(error) {
+  if (error?.code === 'REGISTRATION_CLOSED') closedByServer.value = true
+  throw error
+}
 
 const {
   sending,
   sent,
   countdown,
   error: codeError,
+  buttonText: codeButtonText,
   send
-} = useEmailCode((value) => authStore.sendRegisterCode(value))
+} = useEmailCode(
+  (value) => authStore.sendRegisterCode(value).catch(checkClosed),
+  { email }
+)
 
 const redirectQuery = computed(() => {
   const redirect = route.query.redirect
   return typeof redirect === 'string' ? { redirect } : {}
-})
-const codeButtonText = computed(() => {
-  if (sending.value) return '发送中…'
-  if (countdown.value > 0) return `${countdown.value}s 后重发`
-  return sent.value ? '重新发送' : '获取验证码'
 })
 const displayError = computed(() => formError.value || codeError.value)
 
@@ -186,7 +207,7 @@ async function submit() {
 
   loading.value = true
   try {
-    await authStore.register(payload)
+    await authStore.register(payload).catch(checkClosed)
     await router.replace(safeRedirect(route.query.redirect) || '/')
   } catch (error) {
     formError.value = error?.message || '注册失败，请稍后再试'

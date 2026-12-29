@@ -15,12 +15,36 @@
 
 软件版本建议：
 
-- Python 3.14（与当前开发环境一致；如果先用 3.12，请先在测试环境跑通测试）；
+- Python 3.11 或更高；Ubuntu 24.04 自带的 Python 3.12 可以直接使用。项目依赖最低要求 Python 3.11，开发环境使用的 3.14 并非生产必需；
 - Node.js 22 LTS 或更高，用于构建前端；
 - PostgreSQL 17（如果从本机 PG17 转储恢复，生产最好保持同一大版本）；
 - Nginx、Certbot。
 
 > 当前工作区还有大量未提交改动。正式部署前，请先检查 `git status`、提交稳定版本，再在服务器拉取该提交，避免直接部署一份不可复现的工作区。
+
+## 0.1 备案未完成时先按 IP 部署
+
+如果服务器在中国大陆，域名备案还没下号，可以先部署并通过公网 IP 调试：
+
+- Nginx 使用 [deploy/nginx-ip.conf.example](../deploy/nginx-ip.conf.example)，只监听 `80`，不绑定域名、不申请证书；
+- 安全组先开放 `22` 和 `80`；
+- 访问地址为 `http://服务器公网IP`；
+- `backend/.env` 临时使用：
+
+```env
+ALLOWED_ORIGINS=http://服务器公网IP
+SESSION_COOKIE_SECURE=false
+```
+
+- HTTP 调试期间登录密码是明文传输，只用于自己测试，不要长期公开使用；
+- 备案通过后再改为：
+
+```env
+ALLOWED_ORIGINS=https://你的域名
+SESSION_COOKIE_SECURE=true
+```
+
+并切换为带域名的 HTTPS Nginx 配置（[deploy/nginx.conf.example](../deploy/nginx.conf.example)），重新申请证书并重启后端。
 
 ## 1. 安装基础软件
 
@@ -32,7 +56,7 @@ sudo apt install -y nginx git curl postgresql postgresql-contrib certbot python3
 按需要安装 Node.js 22 LTS、Python 3.14 和 PostgreSQL 17。Python 建议用发行版或 `uv` 管理，并确认：
 
 ```bash
-python3.14 --version
+python3 --version
 pg_config --version
 node --version
 npm --version
@@ -94,7 +118,7 @@ postgresql+psycopg://wapl:URL_ENCODED_PASSWORD@127.0.0.1:5432/wapl_blog
 
 ```bash
 cd /srv/wapl-blog/backend
-python3.14 -m venv .venv
+python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 cp .env.production.example .env
 # 编辑 .env

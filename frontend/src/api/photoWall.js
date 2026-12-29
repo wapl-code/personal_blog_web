@@ -8,9 +8,10 @@ export function listAdminPhotoWall() {
   return apiRequest('/api/admin/photo-wall')
 }
 
-export function savePhotoWall(mediaIds) {
+/** expectedMediaIds 是修改前看到的列表，服务器发现不一致时返回 409。 */
+export function savePhotoWall(mediaIds, expectedMediaIds) {
   return apiRequest('/api/admin/photo-wall', {
     method: 'PUT',
-    body: { media_ids: mediaIds }
+    body: { media_ids: mediaIds, expected_media_ids: expectedMediaIds }
   })
 }

@@ -1,20 +1,32 @@
 import logging
+import os
+import threading
+from glob import escape
 from pathlib import Path
 from uuid import uuid4
 
-from PIL import Image, ImageOps
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
-from app.models import HomeSlide, Media, MomentImage, PhotoWallItem, Post, Project
+from app.models import Media
 from app.schemas.media import MediaSummary
+from app.services.images import (
+    displayed_width,
+    prepare_upload,
+    render_thumbnail,
+)
+from app.services.media_refs import find_media_usages
 
 logger = logging.getLogger(__name__)
 
+# 只生成这些宽度，避免每个数值都留下一份缓存；前端用到的宽度都在其中。
+THUMBNAIL_WIDTHS = (160, 320, 400, 512, 600, 800, 1000, 1280, 1600, 2000, 2400)
 
-class MediaTypeInvalid(Exception):
-    pass
+# 缩放大图耗内存也耗 CPU，同时最多处理两张；排队过久就先返回原图。
+_render_slots = threading.BoundedSemaphore(2)
+_RENDER_WAIT_SECONDS = 10
 
 
 class MediaTooLarge(Exception):
@@ -26,32 +38,28 @@ class MediaNotFound(Exception):
 
 
 class MediaInUse(Exception):
-    pass
+    def __init__(self, usages: list[str]) -> None:
+        super().__init__()
+        self.usages = usages
 
 
-_IMAGE_TYPES = (
-    (b"\xff\xd8\xff", "image/jpeg", ".jpg"),
-    (b"\x89PNG\r\n\x1a\n", "image/png", ".png"),
-    (b"GIF87a", "image/gif", ".gif"),
-    (b"GIF89a", "image/gif", ".gif"),
-)
+class ThumbnailUnavailable(Exception):
+    """暂时无法生成缩略图，应改用原图，且不要让浏览器长期缓存。"""
 
 
-def detect_image_type(data: bytes) -> tuple[str, str] | None:
-    for signature, content_type, extension in _IMAGE_TYPES:
-        if data.startswith(signature):
-            return content_type, extension
-    if (
-        len(data) >= 12
-        and data[0:4] == b"RIFF"
-        and data[8:12] == b"WEBP"
-    ):
-        return "image/webp", ".webp"
-    return None
+def lock_until_commit(session: Session, name: str) -> None:
+    """同名操作排队执行，事务结束时自动释放。"""
+    session.execute(select(func.pg_advisory_xact_lock(func.hashtext(name))))
 
 
-def _media_root(settings: Settings) -> Path:
+def media_root(settings: Settings) -> Path:
     root = Path(settings.upload_dir) / "media"
+    root.mkdir(parents=True, exist_ok=True)
+    return root
+
+
+def thumbnail_root(settings: Settings) -> Path:
+    root = Path(settings.upload_dir) / "cache" / "media"
     root.mkdir(parents=True, exist_ok=True)
     return root
 
@@ -65,42 +73,78 @@ def _clean_original_name(name: str | None) -> str:
 
 
 def media_file_path(settings: Settings, media: Media) -> Path:
-    root = _media_root(settings).resolve()
+    root = media_root(settings).resolve()
     path = (root / media.stored_name).resolve()
-    if root != path and root not in path.parents:
+    if root not in path.parents:
         raise MediaNotFound()
     return path
 
 
+def write_new_file(path: Path, data: bytes) -> None:
+    """写入并落盘；失败时不留下半个文件。"""
+    try:
+        with path.open("xb") as file:
+            file.write(data)
+            file.flush()
+            os.fsync(file.fileno())
+    except Exception:
+        path.unlink(missing_ok=True)
+        raise
+
+
 def media_thumbnail_path(settings: Settings, media: Media, width: int) -> Path | None:
-    source = media_file_path(settings, media)
-    cache_dir = Path(settings.upload_dir) / "cache" / "media"
-    cache_dir.mkdir(parents=True, exist_ok=True)
-    target = cache_dir / f"{media.id}-{width}.webp"
+    """返回不小于请求宽度的缩略图；动图返回 None，应直接使用原图。"""
+    cache_dir = thumbnail_root(settings)
+    step = _ladder_step(width)
+    # 缓存按 stored_name 命名：编号会在恢复数据库后重复使用，文件名不会。
+    target = _thumbnail_target(cache_dir, media, step)
     if target.is_file():
         return target
 
+    source = media_file_path(settings, media)
     try:
-        with Image.open(source) as image:
-            if getattr(image, "is_animated", False):
-                return None
-            image = ImageOps.exif_transpose(image)
-            if image.width > width:
-                height = max(1, round(image.height * width / image.width))
-                image = image.resize((width, height), Image.Resampling.LANCZOS)
-            if image.mode not in ("RGB", "RGBA"):
-                has_alpha = "A" in image.getbands() or "transparency" in image.info
-                image = image.convert("RGBA" if has_alpha else "RGB")
-            temp = cache_dir / f".{media.id}-{width}.{uuid4().hex}.tmp"
-            try:
-                image.save(temp, "WEBP", quality=82, method=4)
-                temp.replace(target)
-            finally:
-                temp.unlink(missing_ok=True)
-        return target
-    except (OSError, ValueError):
-        logger.warning("生成媒体缩略图失败：media=%s width=%s", media.id, width)
-        return None
+        original_width = displayed_width(source)
+        if original_width is None:
+            return None
+        # 超过原图宽度的请求共用同一个文件，不放大。
+        step = min(step, _ladder_step(original_width))
+        target = _thumbnail_target(cache_dir, media, step)
+        if target.is_file():
+            return target
+        if not _render_slots.acquire(timeout=_RENDER_WAIT_SECONDS):
+            raise ThumbnailUnavailable("排队超时")
+        try:
+            if not target.is_file():
+                _store_thumbnail(target, render_thumbnail(source, step))
+        finally:
+            _render_slots.release()
+    except ThumbnailUnavailable:
+        raise
+    except Exception as exc:
+        # 旧文件可能损坏或超过现在的像素上限，仍然可以查看原图。
+        raise ThumbnailUnavailable(type(exc).__name__) from exc
+    return target
+
+
+def _ladder_step(width: int) -> int:
+    return next((step for step in THUMBNAIL_WIDTHS if step >= width), THUMBNAIL_WIDTHS[-1])
+
+
+def _thumbnail_target(cache_dir: Path, media: Media, step: int) -> Path:
+    return cache_dir / f"{Path(media.stored_name).stem}-{step}.webp"
+
+
+def _store_thumbnail(target: Path, data: bytes) -> None:
+    temp = target.with_name(f".{target.stem}.{uuid4().hex}.tmp")
+    try:
+        temp.write_bytes(data)
+        temp.replace(target)
+    except PermissionError:
+        # Windows 不能替换正在读取的文件；此时另一个请求已经生成好了。
+        if not target.is_file():
+            raise
+    finally:
+        temp.unlink(missing_ok=True)
 
 
 def get_media(session: Session, media_id: int) -> Media | None:
@@ -126,20 +170,18 @@ def create_media(
     original_name: str | None,
     data: bytes,
 ) -> Media:
+    """图片无效时抛出 images 模块的 ImageInvalid 或 ImageTooLarge。"""
     if len(data) > settings.max_upload_bytes:
         raise MediaTooLarge()
-    detected = detect_image_type(data)
-    if detected is None:
-        raise MediaTypeInvalid()
-    content_type, extension = detected
-    stored_name = f"{uuid4().hex}{extension}"
-    path = _media_root(settings) / stored_name
-    path.write_bytes(data)
+    image = prepare_upload(data)
+    stored_name = f"{uuid4().hex}{image.extension}"
+    path = media_root(settings) / stored_name
+    write_new_file(path, image.data)
     media = Media(
         stored_name=stored_name,
         original_name=_clean_original_name(original_name),
-        content_type=content_type,
-        size=len(data),
+        content_type=image.content_type,
+        size=len(image.data),
     )
     session.add(media)
     try:
@@ -156,53 +198,37 @@ def delete_media(session: Session, settings: Settings, media_id: int) -> None:
     media = get_media(session, media_id)
     if media is None:
         raise MediaNotFound()
-    if (
-        session.scalar(
-            select(HomeSlide.id).where(HomeSlide.media_id == media_id)
-        )
-        is not None
-    ):
-        raise MediaInUse()
-    media_url = f"/api/media/{media_id}"
-    if session.scalar(
-        select(Post.id).where(
-            or_(
-                Post.cover_url == media_url,
-                Post.content_md.contains(media_url),
-            )
-        )
-    ) is not None:
-        raise MediaInUse()
-    if session.scalar(
-        select(Project.id).where(
-            or_(
-                Project.cover_url == media_url,
-                Project.description_md.contains(media_url),
-            )
-        )
-    ) is not None:
-        raise MediaInUse()
-    if session.scalar(
-        select(PhotoWallItem.id).where(PhotoWallItem.media_id == media_id)
-    ) is not None:
-        raise MediaInUse()
-    if session.scalar(
-        select(MomentImage.id).where(MomentImage.media_id == media_id)
-    ) is not None:
-        raise MediaInUse()
+    usages = find_media_usages(session, media_id)
+    if usages:
+        raise MediaInUse(usages)
     path = media_file_path(settings, media)
+    stored_name = media.stored_name
     session.delete(media)
-    session.commit()
+    try:
+        session.commit()
+    except IntegrityError as exc:
+        # 检查之后图片刚好被轮播、照片墙或动态选用。
+        session.rollback()
+        raise MediaInUse(find_media_usages(session, media_id)) from exc
+    remove_file(path)
+    remove_thumbnails(settings, stored_name)
+    # 早期版本按编号命名的缓存。
+    remove_thumbnails(settings, str(media_id))
+
+
+def remove_thumbnails(settings: Settings, stored_name: str) -> None:
+    pattern = f"{escape(Path(stored_name).stem)}-*.webp"
+    for variant in thumbnail_root(settings).glob(pattern):
+        remove_file(variant)
+
+
+def remove_file(path: Path) -> bool:
     try:
         path.unlink(missing_ok=True)
     except OSError:
-        logger.warning("删除媒体文件失败：%s", path)
-    cache_dir = Path(settings.upload_dir) / "cache" / "media"
-    for variant in cache_dir.glob(f"{media.id}-*.webp"):
-        try:
-            variant.unlink(missing_ok=True)
-        except OSError:
-            logger.warning("删除媒体缩略图失败：%s", variant)
+        logger.warning("删除文件失败：%s", path.name)
+        return False
+    return True
 
 
 def to_media_summary(media: Media) -> MediaSummary:

@@ -1,5 +1,4 @@
 import logging
-import mimetypes
 from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
@@ -10,9 +9,18 @@ from sqlalchemy.orm import Session
 from app.core.config import Settings
 from app.core.security import hash_password, verify_password
 from app.models import AuthSession, User
-from app.services.media import detect_image_type
+from app.services.images import ImageInvalid, ImageTooLarge, prepare_avatar
 
 logger = logging.getLogger(__name__)
+
+# 不使用 mimetypes：它的结果取决于 Python 版本和服务器上的系统文件。
+_AVATAR_MEDIA_TYPES = {
+    ".webp": "image/webp",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".png": "image/png",
+    ".gif": "image/gif",
+}
 
 
 class AccountNameEmpty(Exception):
@@ -28,6 +36,10 @@ class PasswordUnchanged(Exception):
 
 
 class AvatarTooLarge(Exception):
+    pass
+
+
+class AvatarPixelsTooLarge(Exception):
     pass
 
 
@@ -96,11 +108,17 @@ def avatar_file_path(settings: Settings, user: User) -> Path:
 
 
 def avatar_media_type(user: User) -> str:
-    if user.avatar_stored_name:
-        guessed, _ = mimetypes.guess_type(user.avatar_stored_name)
-        if guessed:
-            return guessed
-    return "application/octet-stream"
+    extension = Path(user.avatar_stored_name or "").suffix.lower()
+    return _AVATAR_MEDIA_TYPES.get(extension, "application/octet-stream")
+
+
+def _delete_avatar_file(settings: Settings, stored_name: str | None) -> None:
+    if not stored_name:
+        return
+    try:
+        _avatar_path(settings, stored_name).unlink(missing_ok=True)
+    except (AvatarNotFound, OSError):
+        logger.warning("清理旧头像失败：%s", stored_name)
 
 
 def save_avatar(
@@ -111,38 +129,37 @@ def save_avatar(
 ) -> User:
     if len(data) > settings.max_upload_bytes:
         raise AvatarTooLarge()
-    detected = detect_image_type(data)
-    if detected is None:
-        raise AvatarTypeInvalid()
-    _, extension = detected
-    stored_name = f"{user.id}-{uuid4().hex}{extension}"
-    path = _avatar_root(settings) / stored_name
-    path.write_bytes(data)
-    previous_name = user.avatar_stored_name
-    user.avatar_stored_name = stored_name
+    # 图片处理较慢，放在访问数据库之前，避免一直占用连接。
     try:
+        avatar = prepare_avatar(data)
+    except ImageInvalid as exc:
+        raise AvatarTypeInvalid() from exc
+    except ImageTooLarge as exc:
+        raise AvatarPixelsTooLarge() from exc
+
+    # 锁定后再读旧文件名，避免两次同时上传时留下没人引用的文件。
+    session.refresh(user, with_for_update=True)
+    previous_name = user.avatar_stored_name
+    stored_name = f"{user.id}-{uuid4().hex}{avatar.extension}"
+    path = _avatar_root(settings) / stored_name
+    try:
+        path.write_bytes(avatar.data)
+        user.avatar_stored_name = stored_name
         session.commit()
     except Exception:
         session.rollback()
         path.unlink(missing_ok=True)
         raise
     session.refresh(user)
-    if previous_name:
-        try:
-            _avatar_path(settings, previous_name).unlink(missing_ok=True)
-        except (AvatarNotFound, OSError):
-            logger.warning("清理旧头像失败：%s", previous_name)
+    _delete_avatar_file(settings, previous_name)
     return user
 
 
 def remove_avatar(session: Session, settings: Settings, user: User) -> User:
+    session.refresh(user, with_for_update=True)
     previous_name = user.avatar_stored_name
     user.avatar_stored_name = None
     session.commit()
     session.refresh(user)
-    if previous_name:
-        try:
-            _avatar_path(settings, previous_name).unlink(missing_ok=True)
-        except (AvatarNotFound, OSError):
-            logger.warning("清理旧头像失败：%s", previous_name)
+    _delete_avatar_file(settings, previous_name)
     return user
