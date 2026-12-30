@@ -338,3 +338,25 @@ def test_waiting_callers_are_limited(upstream, monkeypatch):
             rejected[0].result()
         release.set()
         assert first.result()[0].title == "一首歌"
+
+
+def test_tracks_carry_configured_video_and_bad_entries_are_ignored():
+    settings = Settings(
+        _env_file=None,
+        database_url="postgresql://unused",
+        music_videos="1: BV1V9dABuEQ4 ,2:javascript,坏的,",
+    )
+    assert settings.music_video_map == {"1": "BV1V9dABuEQ4"}
+    assert any("MUSIC_VIDEOS" in item for item in settings.configuration_warnings())
+
+    tracks = _normalize_tracks(
+        [*PLAYLIST, {"name": "另一首", "url": "https://m.example/?id=2"}],
+        settings.music_video_map,
+    )
+    assert [track.video_id for track in tracks] == ["BV1V9dABuEQ4", ""]
+
+
+def test_default_music_videos_are_valid():
+    settings = Settings(_env_file=None, database_url="postgresql://unused")
+    assert len(settings.music_video_map) == 2
+    assert not any("MUSIC_VIDEOS" in item for item in settings.configuration_warnings())

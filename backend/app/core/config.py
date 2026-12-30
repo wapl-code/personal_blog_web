@@ -1,9 +1,12 @@
+import re
 from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
 
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_MUSIC_VIDEO_PATTERN = re.compile(r"\s*(\d+)\s*:\s*(BV[0-9A-Za-z]{10})\s*", re.ASCII)
 
 
 class Settings(BaseSettings):
@@ -45,6 +48,8 @@ class Settings(BaseSettings):
     music_playlist_id: str = "17943739323"
     music_fetch_timeout_seconds: float = Field(default=10.0, gt=0, le=60)
     music_cache_seconds: int = Field(default=300, ge=0, le=3600)
+    # 只能试听的歌曲对应的 B 站视频：歌曲 ID:BV 号，多个用逗号分隔。
+    music_videos: str = "2082229673:BV1V9dABuEQ4,101820:BV1modgBJEEN"
 
     @property
     def allowed_origin_set(self) -> set[str]:
@@ -53,6 +58,12 @@ class Settings(BaseSettings):
             for origin in self.allowed_origins.split(",")
             if origin.strip()
         }
+
+    @property
+    def music_video_map(self) -> dict[str, str]:
+        """歌曲 ID 到 BV 号；格式不对的项直接忽略。"""
+        matches = map(_MUSIC_VIDEO_PATTERN.fullmatch, self.music_videos.split(","))
+        return {match[1]: match[2] for match in matches if match}
 
     def configuration_warnings(self) -> list[str]:
         """列出不安全或容易漏改的配置；只说明问题，不包含配置的值。"""
@@ -79,6 +90,9 @@ class Settings(BaseSettings):
                 warnings.append("ALLOWED_ORIGINS 包含本机地址，正式环境应只保留站点域名")
             if not origins:
                 warnings.append("ALLOWED_ORIGINS 为空，浏览器中的登录和保存都会被拒绝")
+        entries = [item for item in self.music_videos.split(",") if item.strip()]
+        if not all(map(_MUSIC_VIDEO_PATTERN.fullmatch, entries)):
+            warnings.append("MUSIC_VIDEOS 中有格式不对的项，应为 歌曲ID:BV号")
         if self.smtp_ssl and self.smtp_starttls:
             warnings.append("SMTP_SSL 与 SMTP_STARTTLS 不能同时启用，验证码邮件会发送失败")
         return warnings

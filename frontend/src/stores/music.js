@@ -7,6 +7,8 @@ import { findLyricIndex, parseLrc } from '../utils/lrc.js'
 const PREFERENCES_KEY = 'wapl:music'
 const MAX_CONSECUTIVE_FAILURES = 3
 const FAILURE_TTL = 10 * 60 * 1000
+// 歌词比音频长出这么多秒，说明上游只给了试听片段。
+const PREVIEW_GAP = 20
 const NETWORK_ERROR = '网络异常，点击重试'
 const INTERACTIVE =
   'a, button, input, textarea, select, label, summary, [contenteditable]'
@@ -65,6 +67,9 @@ export const useMusicStore = defineStore('music', () => {
   const lyricState = ref('idle')
   const lyricError = ref('')
   const failedTrackIds = reactive(new Set())
+  const previewTrackIds = reactive(new Set())
+  // 正在弹窗里看的视频所属的歌曲。
+  const videoTrack = ref(null)
 
   const audio = typeof Audio !== 'undefined' ? new Audio() : null
   const failureTimers = new Map()
@@ -100,6 +105,19 @@ export const useMusicStore = defineStore('music', () => {
 
   function isTrackAvailable(track) {
     return Boolean(track?.audio_url) && !failedTrackIds.has(track?.id)
+  }
+
+  function isPreview(track) {
+    return Boolean(track) && previewTrackIds.has(track.id)
+  }
+
+  // 时长和歌词先后到达，两边到齐后才能判断。
+  function detectPreview() {
+    const lastLine = lyricLines.value.at(-1)
+    if (!currentTrackId.value || !duration.value || !lastLine) return
+    if (lastLine.time - duration.value > PREVIEW_GAP) {
+      previewTrackIds.add(currentTrackId.value)
+    }
   }
 
   function updateLyricIndex() {
@@ -224,6 +242,7 @@ export const useMusicStore = defineStore('music', () => {
         pendingSeek = 0
       }
     }
+    detectPreview()
     updateLyricIndex()
   }
 
@@ -317,6 +336,7 @@ export const useMusicStore = defineStore('music', () => {
       const lines = parseLrc(text)
       lyricLines.value = lines
       lyricState.value = lines.length ? 'ready' : 'empty'
+      detectPreview()
       updateLyricIndex()
     } catch {
       if (requestId !== lyricRequestId) return
@@ -504,9 +524,22 @@ export const useMusicStore = defineStore('music', () => {
     audio?.pause()
   }
 
+  /** 看视频时先停下音乐，避免两边同时出声。 */
+  function openVideo(track) {
+    if (!track?.video_id) return
+    stop()
+    videoTrack.value = track
+  }
+
+  function closeVideo() {
+    videoTrack.value = null
+  }
+
   /** 清空全部播放状态，登录状态变化时调用；进行中的歌单请求作废。 */
   function reset() {
     stop()
+    closeVideo()
+    previewTrackIds.clear()
     playlistRequestId += 1
     isLoading.value = false
     tracks.value = []
@@ -650,6 +683,7 @@ export const useMusicStore = defineStore('music', () => {
     lyricState,
     lyricError,
     failedTrackIds,
+    videoTrack,
     initialize,
     reload,
     retry,
@@ -663,6 +697,9 @@ export const useMusicStore = defineStore('music', () => {
     playTrack,
     seek,
     seekBy,
-    isTrackAvailable
+    isTrackAvailable,
+    isPreview,
+    openVideo,
+    closeVideo
   }
 })

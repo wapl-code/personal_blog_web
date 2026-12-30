@@ -15,6 +15,19 @@
         <div class="now-text">
           <h3 class="clamp-2" :title="music.currentTrack.title">{{ music.currentTrack.title }}</h3>
           <p class="clamp-1" :title="music.currentTrack.artist">{{ music.currentTrack.artist }}</p>
+          <p v-if="isPreview || music.currentTrack.video_id" class="full-version">
+            <span v-if="isPreview" class="tag">试听片段</span>
+            <button
+              v-if="music.currentTrack.video_id"
+              type="button"
+              class="btn btn-secondary btn-sm"
+              aria-haspopup="dialog"
+              @click="music.openVideo(music.currentTrack)"
+            >
+              <AppIcon name="video" :size="16" />
+              听完整版
+            </button>
+          </p>
         </div>
       </div>
 
@@ -147,6 +160,8 @@ const coverSrc = computed(() => {
   return music.currentTrack?.cover_url || FALLBACK_COVER
 })
 
+const isPreview = computed(() => music.isPreview(music.currentTrack))
+
 const loading = computed(
   () => music.isLoading || (!music.initialized && !music.error)
 )
@@ -222,6 +237,13 @@ onMounted(() => {
   margin-top: 2px;
   color: var(--text-2);
   font-size: 14px;
+}
+.now-text .full-version {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-top: var(--sp-2);
 }
 .retry {
   margin-top: var(--sp-3);

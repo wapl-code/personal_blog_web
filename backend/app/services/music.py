@@ -119,7 +119,7 @@ def _wait_for_refresh(playlist: _Playlist, settings: Settings) -> None:
 
 def _refresh(playlist: _Playlist, settings: Settings) -> list[MusicTrack]:
     try:
-        tracks = _normalize_tracks(_fetch_payload(settings))
+        tracks = _normalize_tracks(_fetch_payload(settings), settings.music_video_map)
     except (MusicFetchFailed, MusicRateLimited) as exc:
         error = exc
     except Exception:
@@ -165,7 +165,9 @@ def _normalize_artist(value: object) -> str:
     return str(value or "").strip()
 
 
-def _normalize_tracks(payload: object) -> list[MusicTrack]:
+def _normalize_tracks(
+    payload: object, videos: dict[str, str] | None = None
+) -> list[MusicTrack]:
     if isinstance(payload, dict):
         error = payload.get("error")
         if error:
@@ -185,6 +187,7 @@ def _normalize_tracks(payload: object) -> list[MusicTrack]:
         cover_url = _to_https(item.get("pic") or item.get("cover"))
         raw_id = _track_id(audio_url) or _track_id(lyric_url)
         track_id = str(item.get("id") or raw_id or f"track-{index + 1}")
+        video_id = (videos or {}).get(track_id, "")
         if track_id in seen_ids:
             track_id = f"{track_id}-{index + 1}"
         seen_ids.add(track_id)
@@ -198,6 +201,7 @@ def _normalize_tracks(payload: object) -> list[MusicTrack]:
                 cover_url=cover_url,
                 audio_url=audio_url,
                 lyric_url=lyric_url,
+                video_id=video_id,
             )
         )
     return tracks

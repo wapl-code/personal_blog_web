@@ -36,17 +36,20 @@
         <RouterView />
       </main>
     </div>
+    <TrackVideo v-if="musicStore.videoTrack" />
   </div>
 </template>
 
 <script setup>
-import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { defineAsyncComponent, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import Sidebar from '../components/Sidebar.vue'
 import AppIcon from '../components/ui/AppIcon.vue'
 import { useAuthStore } from '../stores/auth.js'
 import { useMusicStore } from '../stores/music.js'
 import { useSiteStore } from '../stores/site.js'
+
+const TrackVideo = defineAsyncComponent(() => import('../components/TrackVideo.vue'))
 
 const route = useRoute()
 const authStore = useAuthStore()

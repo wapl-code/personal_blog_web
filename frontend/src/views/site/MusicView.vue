@@ -99,47 +99,59 @@
           {{ music.error || '歌单里暂时没有歌曲' }}
         </p>
         <div v-else ref="trackList" class="track-list">
-          <button
-            v-for="(track, index) in music.tracks"
-            :key="track.id"
-            type="button"
-            class="track-item"
-            :class="{ active: track.id === music.currentTrackId }"
-            :disabled="!track.audio_url"
-            :aria-current="track.id === music.currentTrackId ? 'true' : undefined"
-            @click="music.playTrack(track.id)"
-          >
-            <span class="track-index">
-              <span
-                v-if="track.id === music.currentTrackId"
-                class="track-wave"
-                :class="{ paused: !music.isPlaying }"
-                aria-hidden="true"
-              >
-                <i></i><i></i><i></i>
+          <div v-for="(track, index) in music.tracks" :key="track.id" class="track-row">
+            <button
+              type="button"
+              class="track-item"
+              :class="{ active: track.id === music.currentTrackId }"
+              :disabled="!track.audio_url"
+              :aria-current="track.id === music.currentTrackId ? 'true' : undefined"
+              @click="music.playTrack(track.id)"
+            >
+              <span class="track-index">
+                <span
+                  v-if="track.id === music.currentTrackId"
+                  class="track-wave"
+                  :class="{ paused: !music.isPlaying }"
+                  aria-hidden="true"
+                >
+                  <i></i><i></i><i></i>
+                </span>
+                <template v-else>{{ index + 1 }}</template>
               </span>
-              <template v-else>{{ index + 1 }}</template>
-            </span>
-            <span class="frame track-cover">
-              <img
-                v-if="track.cover_url && !brokenCovers.has(track.id)"
-                :src="track.cover_url"
-                alt=""
-                loading="lazy"
-                decoding="async"
-                referrerpolicy="no-referrer"
-                @error="markCoverBroken(track.id)"
-              />
-              <AppIcon v-else name="music" />
-            </span>
-            <span class="track-meta">
-              <strong :title="track.title">{{ track.title }}</strong>
-              <span>{{ track.artist }}</span>
-            </span>
-            <span v-if="!music.isTrackAvailable(track)" class="track-flag">
-              {{ track.audio_url ? '播放失败，点击重试' : '无音源' }}
-            </span>
-          </button>
+              <span class="frame track-cover">
+                <img
+                  v-if="track.cover_url && !brokenCovers.has(track.id)"
+                  :src="track.cover_url"
+                  alt=""
+                  loading="lazy"
+                  decoding="async"
+                  referrerpolicy="no-referrer"
+                  @error="markCoverBroken(track.id)"
+                />
+                <AppIcon v-else name="music" />
+              </span>
+              <span class="track-meta">
+                <strong :title="track.title">{{ track.title }}</strong>
+                <span>{{ track.artist }}</span>
+              </span>
+              <span v-if="!music.isTrackAvailable(track)" class="track-flag">
+                {{ track.audio_url ? '播放失败，点击重试' : '无音源' }}
+              </span>
+              <span v-else-if="music.isPreview(track)" class="track-flag">试听片段</span>
+            </button>
+            <button
+              v-if="track.video_id"
+              type="button"
+              class="icon-btn track-video"
+              title="听完整版（B 站视频）"
+              :aria-label="`听完整版：${track.title}`"
+              aria-haspopup="dialog"
+              @click="music.openVideo(track)"
+            >
+              <AppIcon name="video" />
+            </button>
+          </div>
         </div>
       </section>
     </div>
@@ -332,15 +344,25 @@ watch(
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+.track-row {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+}
+.track-video {
+  flex: none;
+  color: var(--text-2);
+}
 .track-item {
   display: flex;
+  flex: 1;
   align-items: center;
   gap: var(--sp-4);
   width: 100%;
+  min-width: 0;
   min-height: 64px;
   padding: var(--sp-2) var(--sp-3) var(--sp-2) 0;
   border: none;
-  border-bottom: 1px solid var(--line);
   background: transparent;
   color: var(--text-1);
   text-align: left;

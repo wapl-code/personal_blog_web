@@ -216,6 +216,7 @@ python -m app.cli promote-admin --email existing@example.com
 | `MUSIC_PLAYLIST_ID` | `17943739323` | 音乐歌单 ID，请替换为自己的歌单 |
 | `MUSIC_FETCH_TIMEOUT_SECONDS` | `10` | 音乐接口请求超时时间 |
 | `MUSIC_CACHE_SECONDS` | `300` | 歌单缓存时间；设为 0 可关闭缓存 |
+| `MUSIC_VIDEOS` | 默认歌单中两首试听歌曲 | 试听歌曲对应的 B 站视频，格式 `歌曲ID:BV号`，多个用逗号分隔 |
 
 ## 生产部署
 
