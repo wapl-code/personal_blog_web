@@ -9,9 +9,9 @@
       <span class="frame is-zoom lead-cover">
         <img
           v-if="lead.cover_url && !broken.has(lead.id)"
-          :src="mediaUrl(lead.cover_url, 1000)"
           alt=""
           decoding="async"
+          v-bind="mediaImage(lead.cover_url, { desktop: 480, phone: 90 })"
           @error="broken.add(lead.id)"
         />
         <span v-else class="frame-fallback" aria-hidden="true">{{ initial(lead.title) }}</span>
@@ -59,7 +59,7 @@
 import { computed, reactive } from 'vue'
 import { morphCover } from '../router/viewTransition.js'
 import { formatDate } from '../utils/date.js'
-import { mediaUrl } from '../utils/media.js'
+import { mediaImage, mediaUrl } from '../utils/media.js'
 import { isPlainClick } from '../utils/preview.js'
 
 const props = defineProps({

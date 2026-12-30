@@ -104,7 +104,6 @@ import AppIcon from './ui/AppIcon.vue'
 import EmptyState from './ui/EmptyState.vue'
 import { useAuthStore } from '../stores/auth.js'
 import { useSiteStore } from '../stores/site.js'
-import { mediaUrl } from '../utils/media.js'
 
 // 一篇头条加三篇列表，更早的内容去文章列表看。
 const ARTICLE_COUNT = 4
@@ -154,7 +153,7 @@ const photoWall = useRequest(listPhotoWall, '照片墙加载失败，请稍后�
 const articles = computed(() => posts.data?.items || [])
 const gallerySlides = computed(() =>
   (slides.data?.items || []).map((slide) => ({
-    url: mediaUrl(slide.url, 1000),
+    url: slide.url,
     alt: slide.original_name || '首页轮播图'
   }))
 )
@@ -213,7 +212,7 @@ loadWhenOpen(canUseMembers, slides, photoWall)
 .page {
   --page-x: 32px;
   --page-y: 16px;
-  padding-bottom: 16px;
+  padding-bottom: calc(16px + var(--dock-space, 0px));
 }
 .home {
   display: flex;

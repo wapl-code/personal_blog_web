@@ -68,8 +68,10 @@ const renderImage = markdown.renderer.rules.image
 markdown.renderer.rules.image = (tokens, index, options, env, self) => {
   const token = tokens[index]
   const src = token.attrGet('src')
-  // 图库原图可能有几千像素宽，正文里用缩小后的版本。
-  if (/^\/api\/media\/\d+$/.test(src)) token.attrSet('src', mediaUrl(src, 1600))
+  // 图库原图可能有几千像素宽，正文里用缩小后的版本；点开大图时再加载更清楚的。
+  if (/^\/api\/media\/\d+$/.test(src)) {
+    token.attrSet('src', mediaUrl(src, window.innerWidth <= 900 ? 1000 : 1600))
+  }
   token.attrSet('loading', 'lazy')
   token.attrSet('decoding', 'async')
   return renderImage(tokens, index, options, env, self)

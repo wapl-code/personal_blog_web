@@ -42,7 +42,7 @@ describe('preview', () => {
     vi.useFakeTimers()
     const post = { slug: 'a', title: 'A' }
     rememberPreview('post', post)
-    expect(readPreview('post', 'a')).toBe(post)
+    expect(readPreview('post', 'a')).toMatchObject(post)
     expect(readPreview('post', 'b')).toBeNull()
     expect(readPreview('project', 'a')).toBeNull()
     vi.advanceTimersByTime(11000)

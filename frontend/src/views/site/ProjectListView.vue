@@ -39,10 +39,10 @@
           <div v-if="hasCovers" class="frame is-zoom project-cover">
             <img
               v-if="showsCover(project)"
-              :src="mediaUrl(project.cover_url, 1000)"
               alt=""
               :loading="index < 4 ? 'eager' : 'lazy'"
               decoding="async"
+              v-bind="mediaImage(project.cover_url, { desktop: 560, phone: 92 })"
               @error="brokenCovers.add(project.id)"
             />
             <span v-else class="frame-fallback" aria-hidden="true">
@@ -120,7 +120,7 @@ import { usePagedList } from '../../composables/usePagedList.js'
 import { useScrollMemory } from '../../composables/useScrollMemory.js'
 import { morphCover } from '../../router/viewTransition.js'
 import { safeHref } from '../../utils/links.js'
-import { mediaUrl } from '../../utils/media.js'
+import { mediaImage } from '../../utils/media.js'
 import { isPlainClick, rememberPreview } from '../../utils/preview.js'
 
 const VISIBLE_TECH = 4
@@ -162,8 +162,9 @@ function linksOf(project) {
 
 function openProject(event, project) {
   if (!isPlainClick(event)) return
-  rememberPreview('project', project)
-  morphCover(event.currentTarget.closest('.project').querySelector('.project-cover img'))
+  const cover = event.currentTarget.closest('.project').querySelector('.project-cover img')
+  rememberPreview('project', project, cover)
+  morphCover(cover)
 }
 
 watch(loading, (busy) => {

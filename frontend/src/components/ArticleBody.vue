@@ -1,17 +1,32 @@
 <template>
   <div class="article-body">
     <!-- html 只能来自 utils/markdown.js，已经过 DOMPurify 清洗。 -->
-    <div ref="body" class="markdown-body" @click="onClick" v-html="html"></div>
+    <div
+      ref="body"
+      class="markdown-body"
+      @click="onClick"
+      @keydown.enter="onImageKey"
+      @keydown.space="onImageKey"
+      v-html="html"
+    ></div>
     <p class="visually-hidden" role="status">{{ status }}</p>
+    <PhotoViewer
+      v-if="viewer.photos.length"
+      v-model:index="viewer.index"
+      :photos="viewer.photos"
+      :origin="viewer.origin"
+    />
   </div>
 </template>
 
 <script setup>
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { defineAsyncComponent, onBeforeUnmount, onMounted, ref, shallowReactive, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { copyText } from '../utils/clipboard.js'
 import { highlightCodeBlocks } from '../utils/highlight.js'
 import { prefersReducedMotion } from '../utils/motion.js'
+
+const PhotoViewer = defineAsyncComponent(() => import('./community/PhotoViewer.vue'))
 
 const props = defineProps({
   html: { type: String, required: true },
@@ -24,6 +39,7 @@ const router = useRouter()
 const body = ref(null)
 const status = ref('')
 const resetTimers = new Map()
+const viewer = shallowReactive({ photos: [], index: -1, origin: null })
 
 function findHeading(hash) {
   let id = hash
@@ -98,7 +114,43 @@ function followLink(event, link) {
   router.push(target.fullPath)
 }
 
+/** 带链接的图片仍然打开链接，其余的可以点开放大，键盘也能操作。 */
+function zoomableImages() {
+  return [...(body.value?.querySelectorAll('img') || [])].filter((image) => !image.closest('a'))
+}
+
+function prepareImages() {
+  for (const image of zoomableImages()) {
+    image.dataset.zoom = ''
+    image.tabIndex = 0
+    image.setAttribute('role', 'button')
+    image.setAttribute('aria-label', image.alt ? `放大图片：${image.alt}` : '放大图片')
+  }
+}
+
+function openImage(target) {
+  const images = zoomableImages()
+  viewer.photos = images.map((image, id) => ({
+    id,
+    // 去掉正文用的缩小宽度，看图时由查看器决定大小。
+    url: image.getAttribute('src').replace(/^(\/api\/media\/\d+)\?w=\d+$/, '$1'),
+    alt: image.alt
+  }))
+  viewer.origin = target.getBoundingClientRect()
+  viewer.index = images.indexOf(target)
+}
+
+function onImageKey(event) {
+  if (!event.target.matches('img[data-zoom]')) return
+  event.preventDefault()
+  openImage(event.target)
+}
+
 function onClick(event) {
+  if (event.target.matches('img[data-zoom]')) {
+    openImage(event.target)
+    return
+  }
   const button = event.target.closest('.code-copy')
   if (button) {
     copyCode(button)
@@ -108,12 +160,14 @@ function onClick(event) {
   if (link) followLink(event, link)
 }
 
-function highlight() {
-  if (body.value) void highlightCodeBlocks(body.value)
+function enhance() {
+  if (!body.value) return
+  void highlightCodeBlocks(body.value)
+  prepareImages()
 }
 
-onMounted(highlight)
-watch(() => props.html, highlight, { flush: 'post' })
+onMounted(enhance)
+watch(() => props.html, enhance, { flush: 'post' })
 onBeforeUnmount(() => resetTimers.forEach((timer) => clearTimeout(timer)))
 
 defineExpose({ goToHeading })

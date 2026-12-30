@@ -53,6 +53,9 @@
   margin: 0.4em 0;
   border-radius: var(--r-md);
 }
+.markdown-body img[data-zoom] {
+  cursor: zoom-in;
+}
 .markdown-body :is(ul, ol) {
   margin: 0 0 1.15em;
   padding-left: 1.4em;

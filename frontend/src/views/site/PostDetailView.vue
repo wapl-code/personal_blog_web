@@ -48,9 +48,9 @@
                 :style="coverStyle"
               >
                 <img
-                  :src="mediaUrl(shown.cover_url, 1600)"
                   alt=""
                   decoding="async"
+                  v-bind="mediaImage(shown.cover_url, { desktop: 760, phone: 92 })"
                   @error="coverFailed = true"
                 />
               </div>
@@ -129,7 +129,7 @@ import { useScrollMemory } from '../../composables/useScrollMemory.js'
 import { useSiteStore } from '../../stores/site.js'
 import { formatDate } from '../../utils/date.js'
 import { renderMarkdownWithToc } from '../../utils/markdown.js'
-import { mediaUrl } from '../../utils/media.js'
+import { mediaImage } from '../../utils/media.js'
 import { readPreview } from '../../utils/preview.js'
 import '../../styles/reading.css'
 
@@ -153,8 +153,8 @@ const preview = ref(null)
 const shown = computed(() => post.value || (loading.value ? preview.value : null))
 // 列表里的小图已经在缓存中，大图到达前先垫在下面。
 const coverStyle = computed(() =>
-  preview.value?.cover_url
-    ? { backgroundImage: `url(${JSON.stringify(mediaUrl(preview.value.cover_url, 800))})` }
+  preview.value?.shownCover
+    ? { backgroundImage: `url(${JSON.stringify(preview.value.shownCover)})` }
     : null
 )
 let requestId = 0

@@ -27,10 +27,10 @@
       <img
         :key="activeSlide.url"
         class="gallery-image"
-        :src="activeSlide.url"
         :alt="activeSlide.alt || '精选图片'"
         draggable="false"
         decoding="async"
+        v-bind="mediaImage(activeSlide.url, IMAGE_SIZE)"
         @error="markBroken(activeSlide.url)"
       />
     </Transition>
@@ -58,12 +58,15 @@
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { mediaImage } from '../utils/media.js'
 import { motionReduced } from '../utils/motion.js'
 import AppIcon from './ui/AppIcon.vue'
 import EmptyState from './ui/EmptyState.vue'
 import LoadError from './LoadError.vue'
 
 const ROTATE_INTERVAL = 5000
+
+const IMAGE_SIZE = { desktop: 600, phone: 100 }
 
 const props = defineProps({
   slides: { type: Array, default: () => [] },
@@ -142,7 +145,8 @@ function show(url) {
     if (requestedUrl === url) requestedUrl = ''
     scheduleNext()
   }
-  image.src = url
+  // 和页面上的图片用同一组尺寸，切换时才能直接用缓存。
+  Object.assign(image, mediaImage(url, IMAGE_SIZE))
 }
 
 function step(offset) {

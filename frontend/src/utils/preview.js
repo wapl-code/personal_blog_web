@@ -3,8 +3,11 @@
 const MAX_AGE = 10000
 let latest = null
 
-export function rememberPreview(kind, item) {
-  latest = item?.slug ? { kind, item, at: Date.now() } : null
+/** cover 是列表里的封面图元素：记下浏览器实际加载的那张，详情页可以直接用缓存。 */
+export function rememberPreview(kind, item, cover = null) {
+  latest = item?.slug
+    ? { kind, item: { ...item, shownCover: cover?.currentSrc || '' }, at: Date.now() }
+    : null
 }
 
 export function readPreview(kind, slug) {

@@ -71,10 +71,10 @@
                   <AppIcon v-if="brokenImages.has(image.id)" name="photo" :size="24" />
                   <img
                     v-else
-                    :src="mediaUrl(image.url, moment.images.length < 4 ? 1000 : 600)"
                     alt=""
                     loading="lazy"
                     decoding="async"
+                    v-bind="mediaImage(image.url, moment.images.length < 4 ? LARGE : SMALL)"
                     @error="brokenImages.add(image.id)"
                   />
                 </a>
@@ -113,8 +113,11 @@ import { usePagedList } from '../../composables/usePagedList.js'
 import { useScrollMemory } from '../../composables/useScrollMemory.js'
 import { useAuthStore } from '../../stores/auth.js'
 import { formatDate, formatDateTime } from '../../utils/date.js'
-import { mediaUrl } from '../../utils/media.js'
+import { mediaImage } from '../../utils/media.js'
 
+// 三张以内占得宽，四张起是小方格。
+const LARGE = { desktop: 760, phone: 90 }
+const SMALL = { desktop: 400, phone: 45 }
 const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
 
 const authStore = useAuthStore()

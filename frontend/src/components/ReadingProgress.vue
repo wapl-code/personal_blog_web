@@ -104,7 +104,7 @@ onBeforeUnmount(() => {
   --liquid-blur: 4px;
   position: absolute;
   right: var(--sp-5);
-  bottom: var(--sp-5);
+  bottom: calc(var(--sp-5) + var(--dock-space, 0px));
   z-index: 5;
   width: 48px;
   height: 48px;
@@ -129,7 +129,7 @@ onBeforeUnmount(() => {
 @media (max-width: 600px) {
   .to-top {
     right: var(--sp-4);
-    bottom: var(--sp-4);
+    bottom: calc(var(--sp-4) + var(--dock-space, 0px));
   }
 }
 @media (prefers-reduced-motion: reduce) {

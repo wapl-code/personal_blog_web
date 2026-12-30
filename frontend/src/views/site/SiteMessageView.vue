@@ -45,7 +45,7 @@ const canGoBack = Boolean(window.history.state?.back)
 <style scoped>
 .message-page {
   display: grid;
-  padding-bottom: var(--page-y);
+  padding-bottom: calc(var(--page-y) + var(--dock-space, 0px));
 }
 .message {
   display: grid;

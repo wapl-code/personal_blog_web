@@ -40,10 +40,10 @@
             <span class="frame is-zoom">
               <img
                 v-if="!broken.has(photos[tile.index].id)"
-                :src="mediaUrl(photos[tile.index].url, TILE_WIDTH[tile.shape[0]])"
                 alt=""
                 :loading="tile.index < 5 ? 'eager' : 'lazy'"
                 decoding="async"
+                v-bind="mediaImage(photos[tile.index].url, TILE_SIZE[tile.shape[0]])"
                 @error="broken.add(photos[tile.index].id)"
               />
               <span v-else class="tile-broken"><AppIcon name="photo" :size="24" /></span>
@@ -71,10 +71,16 @@ import AppIcon from '../../components/ui/AppIcon.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import PageHeader from '../../components/ui/PageHeader.vue'
 import { useAuthStore } from '../../stores/auth.js'
-import { mediaUrl } from '../../utils/media.js'
+import { mediaImage } from '../../utils/media.js'
 
 const MAX_TILES = 18
-const TILE_WIDTH = { wide: 1600, big: 1200, tall: 600, small: 600 }
+// 横图放进方格会裁掉两侧，所以比格子本身宽一些。
+const TILE_SIZE = {
+  wide: { desktop: 1120, phone: 100 },
+  big: { desktop: 760, phone: 100 },
+  tall: { desktop: 400, phone: 50 },
+  small: { desktop: 400, phone: 50 }
+}
 // 每一块占满 4 列 2 行（窄屏 2 列 4 行），任意张数拼出来都是完整的矩形。
 const BLOCKS = {
   1: ['wide'],

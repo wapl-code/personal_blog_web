@@ -171,6 +171,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useDialogFocus } from '../composables/useDialogFocus.js'
+import { useNavItems } from '../composables/useNavItems.js'
 import { useAuthStore } from '../stores/auth.js'
 import { useMusicStore } from '../stores/music.js'
 import { useSiteStore } from '../stores/site.js'
@@ -192,24 +193,7 @@ const authStore = useAuthStore()
 const siteStore = useSiteStore()
 const music = useMusicStore()
 
-// section 对应可公开的栏目；没有 section 的只对登录用户显示。
-const allItems = [
-  { label: '首页', to: '/', icon: 'home', section: 'any' },
-  { label: '文章', to: '/posts', icon: 'post', section: 'posts' },
-  { label: '项目', to: '/projects', icon: 'project', section: 'projects' },
-  { label: '动态', to: '/moments', icon: 'moment' },
-  { label: '音乐', to: '/music', icon: 'music' },
-  { label: '照片墙', to: '/photos', icon: 'photo' },
-  { label: '关于', to: '/about', icon: 'user', section: 'about' },
-  { label: '留言', to: '/guestbook', icon: 'message' },
-  { label: '设置', to: '/settings', icon: 'settings' }
-]
-const items = computed(() =>
-  allItems.filter(
-    (item) =>
-      authStore.isAuthenticated || (item.section && siteStore.canRead(item.section))
-  )
-)
+const { items, isActive } = useNavItems()
 
 const panel = ref(null)
 const collapsed = ref(false)
@@ -233,11 +217,6 @@ useDialogFocus(() => props.narrow && props.mobileOpen, panel, {
 })
 
 const accountName = computed(() => user.value?.display_name || '未命名')
-
-function isActive(item) {
-  if (item.to === '/') return route.path === '/'
-  return route.path === item.to || route.path.startsWith(`${item.to}/`)
-}
 
 const activeIndex = computed(() => items.value.findIndex(isActive))
 

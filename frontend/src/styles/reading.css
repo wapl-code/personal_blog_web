@@ -8,7 +8,7 @@
   overflow-y: auto;
   /* 正文加载前后都给滚动条留位，内容不左右移动。 */
   scrollbar-gutter: stable;
-  padding: var(--page-y) var(--page-x) var(--sp-9);
+  padding: var(--page-y) var(--page-x) calc(var(--sp-9) + var(--dock-space, 0px));
   outline: none;
   container: reading / inline-size;
 }
@@ -115,6 +115,9 @@
   }
 }
 @media (max-width: 900px) {
+  .reading-page {
+    padding-bottom: calc(var(--sp-6) + var(--dock-space, 0px));
+  }
   .reading-layout {
     padding: var(--sp-5);
   }

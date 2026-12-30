@@ -180,7 +180,7 @@ watch(activeTab, async () => {
 
 <style scoped>
 .music-page {
-  padding-bottom: var(--sp-5);
+  padding-bottom: calc(var(--sp-5) + var(--dock-space, 0px));
 }
 /* 整页占满一屏：播放器停在左侧，只有右侧的歌词和歌单滚动。矮屏时封面跟着缩小。 */
 .music-inner {
@@ -405,7 +405,7 @@ watch(activeTab, async () => {
 }
 @media (max-width: 600px) {
   .music-page {
-    padding-bottom: var(--page-x);
+    padding-bottom: calc(var(--page-x) + var(--dock-space, 0px));
   }
   .music-title {
     margin-bottom: var(--sp-4);

@@ -75,10 +75,10 @@
             <span class="frame is-zoom post-cover">
               <img
                 v-if="post.cover_url && !brokenCovers.has(post.id)"
-                :src="mediaUrl(post.cover_url, featured && index === 0 ? 1600 : 800)"
                 alt=""
                 :loading="index < 4 ? 'eager' : 'lazy'"
                 decoding="async"
+                v-bind="mediaImage(post.cover_url, { desktop: featured && index === 0 ? 760 : 560, phone: 92 })"
                 @error="markCoverBroken(post.id)"
               />
               <span v-else class="frame-fallback" aria-hidden="true">{{ initial(post.title) }}</span>
@@ -128,7 +128,7 @@ import { morphCover } from '../../router/viewTransition.js'
 import { useAuthStore } from '../../stores/auth.js'
 import { cardSpans } from '../../utils/cardGrid.js'
 import { formatDate } from '../../utils/date.js'
-import { mediaUrl } from '../../utils/media.js'
+import { mediaImage } from '../../utils/media.js'
 import { isPlainClick, rememberPreview } from '../../utils/preview.js'
 import '../../styles/card-grid.css'
 
@@ -191,8 +191,9 @@ function initial(title) {
 
 function openPost(event, post) {
   if (!isPlainClick(event)) return
-  rememberPreview('post', post)
-  morphCover(event.currentTarget.querySelector('.post-cover img'))
+  const cover = event.currentTarget.querySelector('.post-cover img')
+  rememberPreview('post', post, cover)
+  morphCover(cover)
 }
 
 async function loadTags() {

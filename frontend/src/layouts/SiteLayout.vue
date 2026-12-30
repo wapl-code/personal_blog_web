@@ -3,19 +3,10 @@
     <div class="site-sky" :class="{ 'is-dim': route.path !== '/' }" aria-hidden="true"></div>
     <div class="site-frame">
       <header class="mobile-topbar" :inert="drawerOpen">
-        <button
-          type="button"
-          class="icon-btn"
-          aria-label="打开导航"
-          aria-controls="site-sidebar"
-          :aria-expanded="drawerOpen"
-          @click="drawerOpen = true"
-        >
-          <AppIcon name="menu" :size="20" />
-        </button>
-        <span class="mobile-title">
-          {{ siteStore.siteTitle }}
-        </span>
+        <RouterLink class="mobile-brand" to="/" title="回到首页">
+          <img src="/dafeiyu-160.webp" alt="" width="32" height="32" decoding="async" />
+          <strong>{{ siteStore.siteTitle }}</strong>
+        </RouterLink>
       </header>
       <Transition name="backdrop">
         <div
@@ -35,6 +26,7 @@
       <main ref="main" class="site-main" tabindex="-1" :inert="drawerOpen">
         <RouterView />
       </main>
+      <MobileDock v-if="narrow" :open="drawerOpen" :inert="drawerOpen" @more="drawerOpen = true" />
     </div>
     <TrackVideo v-if="musicStore.videoTrack" />
   </div>
@@ -43,8 +35,8 @@
 <script setup>
 import { defineAsyncComponent, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import MobileDock from '../components/MobileDock.vue'
 import Sidebar from '../components/Sidebar.vue'
-import AppIcon from '../components/ui/AppIcon.vue'
 import { useAuthStore } from '../stores/auth.js'
 import { useMusicStore } from '../stores/music.js'
 import { useSiteStore } from '../stores/site.js'
@@ -140,18 +132,28 @@ watch(
     display: flex;
     flex: none;
     align-items: center;
-    gap: var(--sp-1);
     height: 56px;
-    padding: 0 var(--sp-4) 0 var(--sp-2);
+    padding: 0 var(--sp-4);
     border-bottom: 1px solid var(--line);
     background: rgba(12, 18, 36, 0.62);
     -webkit-backdrop-filter: blur(18px);
     backdrop-filter: blur(18px);
   }
-  .mobile-title {
+  .mobile-brand {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-3);
     min-width: 0;
+    min-height: 44px;
+    color: var(--text-1);
+    text-decoration: none;
+  }
+  .mobile-brand img {
+    flex: none;
+    border-radius: var(--r-md);
+  }
+  .mobile-brand strong {
     overflow: hidden;
-    font-weight: 600;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -172,6 +174,8 @@ watch(
   }
   .site-main {
     min-height: 0;
+    /* 底部停靠栏盖住的高度，页面底部要多留这么多。 */
+    --dock-space: calc(76px + env(safe-area-inset-bottom));
   }
 }
 @media (prefers-reduced-motion: reduce) {

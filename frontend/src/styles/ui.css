@@ -4,8 +4,13 @@
 .page {
   height: 100%;
   overflow-y: auto;
-  padding: var(--page-y) var(--page-x) var(--sp-8);
+  padding: var(--page-y) var(--page-x) calc(var(--sp-8) + var(--dock-space, 0px));
   outline: none;
+}
+@media (max-width: 900px) {
+  .page {
+    padding-bottom: calc(var(--sp-5) + var(--dock-space, 0px));
+  }
 }
 .page-inner {
   max-width: 1120px;
