@@ -100,7 +100,7 @@ watch(
 .site-sky::after {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(10, 16, 36, 0.3), rgba(10, 16, 36, 0.56));
+  background: linear-gradient(180deg, rgba(10, 16, 36, 0.46), rgba(10, 16, 36, 0.6));
   content: '';
   opacity: 0;
   transition: opacity var(--dur-3) ease;

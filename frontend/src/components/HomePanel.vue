@@ -247,7 +247,7 @@ loadWhenOpen(canUseMembers, slides, photoWall)
 /* 播放器靠下，露出上方的彗星。 */
 .home-player {
   --liquid-blur: 3px;
-  --liquid-tone: brightness(0.52) saturate(1.45);
+  --liquid-tone: brightness(0.44) saturate(1.45);
   position: relative;
   align-self: end;
   border-radius: var(--r-lg);
