@@ -60,20 +60,7 @@
           {{ music.lyricError || '歌词加载失败' }}
         </p>
         <p v-else-if="!music.lyricLines.length" class="panel-state">这首歌暂时没有歌词</p>
-        <div v-else ref="lyricsContainer" class="lyrics-list">
-          <p
-            v-for="(line, index) in music.lyricLines"
-            :key="`${index}-${line.time}`"
-            :ref="(element) => setLyricElement(element, index)"
-            class="lyric-line"
-            :class="{ active: index === music.currentLyricIndex }"
-            :style="{ '--distance': lyricDistance(index) }"
-            :title="music.duration ? '点击跳到这一句' : undefined"
-            @click="seekToLine(line)"
-          >
-            {{ line.text }}
-          </p>
-        </div>
+        <LyricsCarousel v-else />
       </section>
 
       <section
@@ -160,22 +147,16 @@
 
 <script setup>
 import { computed, nextTick, reactive, ref, watch } from 'vue'
+import LyricsCarousel from '../../components/LyricsCarousel.vue'
 import MusicPlayer from '../../components/MusicPlayer.vue'
 import AppIcon from '../../components/ui/AppIcon.vue'
 import PageHeader from '../../components/ui/PageHeader.vue'
-import { prefersReducedMotion } from '../../utils/motion.js'
 import { useMusicStore } from '../../stores/music.js'
 
 const music = useMusicStore()
 const activeTab = ref('lyrics')
 const brokenCovers = reactive(new Set())
-const lyricsContainer = ref(null)
 const trackList = ref(null)
-const lyricElements = []
-// 超过这个距离的歌词不再继续变淡。
-const MAX_DISTANCE = 5
-// 当前句停在歌词区域偏上的位置，下面留给还没唱到的内容。
-const FOCUS_RATIO = 0.3
 
 const loading = computed(
   () => music.isLoading || (!music.initialized && !music.error)
@@ -185,62 +166,16 @@ function markCoverBroken(trackId) {
   brokenCovers.add(trackId)
 }
 
-function setLyricElement(element, index) {
-  lyricElements[index] = element || null
-}
-
-function lyricDistance(index) {
-  const current = Math.max(0, music.currentLyricIndex)
-  return Math.min(MAX_DISTANCE, Math.abs(index - current))
-}
-
-function seekToLine(line) {
-  if (!music.duration) return
-  music.seek((line.time / music.duration) * 100)
-}
-
 function showCurrentTrack() {
   const list = trackList.value
   const row = list?.querySelector('.track-item.active')
   if (row) list.scrollTop = row.offsetTop - (list.clientHeight - row.offsetHeight) / 2
 }
 
-function scrollBehavior() {
-  return prefersReducedMotion() ? 'auto' : 'smooth'
-}
-
-function scrollToLyric(index) {
-  const container = lyricsContainer.value
-  const element = lyricElements[index]
-  if (!container || !element) return
-  const top =
-    element.offsetTop - container.clientHeight * FOCUS_RATIO
-  container.scrollTo({
-    top: Math.max(0, top),
-    behavior: scrollBehavior()
-  })
-}
-
-watch(
-  [
-    activeTab,
-    () => music.currentLyricIndex,
-    () => music.currentTrackId,
-    () => music.lyricLines.length
-  ],
-  async ([tab], [previousTab] = []) => {
-    await nextTick()
-    const container = lyricsContainer.value
-    if (activeTab.value === 'playlist' && tab !== previousTab) showCurrentTrack()
-    if (activeTab.value !== 'lyrics' || !container) return
-    if (music.currentLyricIndex < 0) {
-      container.scrollTo({ top: 0, behavior: scrollBehavior() })
-      return
-    }
-    scrollToLyric(music.currentLyricIndex)
-  },
-  { immediate: true }
-)
+watch(activeTab, async () => {
+  await nextTick()
+  showCurrentTrack()
+})
 </script>
 
 <style scoped>
@@ -317,53 +252,6 @@ watch(
 .lyrics-skeleton .skeleton {
   height: 28px;
 }
-.lyrics-list {
-  position: relative;
-  height: 100%;
-  /* 底部留白让最后一句也能停在焦点位置。 */
-  padding: var(--sp-2) 0 65cqh;
-  overflow: hidden auto;
-  overscroll-behavior: contain;
-  scrollbar-width: none;
-  mask-image: linear-gradient(transparent, #000 var(--sp-5), #000 68%, transparent);
-}
-.lyrics-list::-webkit-scrollbar {
-  display: none;
-}
-/* 离当前句越远越淡、越小、越靠后；只用变换，换句时不会重新排版。 */
-.lyric-line {
-  width: fit-content;
-  max-width: 90%;
-  padding: var(--sp-3) 0;
-  color: var(--text-2);
-  cursor: pointer;
-  font-size: var(--fs-xl);
-  font-weight: 600;
-  line-height: 1.45;
-  opacity: calc(0.86 - var(--distance) * 0.05);
-  overflow-wrap: anywhere;
-  transform: translateX(calc(var(--distance) * 7px)) scale(calc(1 - var(--distance) * 0.045));
-  transform-origin: left center;
-  transition:
-    color var(--dur-3) ease,
-    opacity var(--dur-3) ease,
-    transform 480ms var(--ease);
-}
-/* 手动浏览歌词时不再变淡。 */
-.lyrics-list:hover .lyric-line:not(.active) {
-  opacity: 0.8;
-}
-.lyrics-list .lyric-line:not(.active):hover {
-  color: var(--text-1);
-  opacity: 1;
-}
-.lyric-line.active {
-  color: var(--accent);
-  opacity: 1;
-  text-shadow: 0 10px 22px rgba(6, 10, 26, 0.55);
-  transform: scale(1.1);
-}
-
 .track-list {
   position: relative;
   height: 100%;
@@ -522,10 +410,6 @@ watch(
   .music-title {
     margin-bottom: var(--sp-4);
   }
-  .lyric-line {
-    padding: var(--sp-2) 0;
-    font-size: var(--fs-lg);
-  }
   .track-item {
     gap: var(--sp-3);
     padding-right: 0;
@@ -541,7 +425,6 @@ watch(
   .track-wave i:nth-child(odd) {
     transform: scaleY(0.6);
   }
-  .lyric-line,
   .track-item {
     transition: none;
   }

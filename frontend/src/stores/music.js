@@ -634,17 +634,19 @@ export const useMusicStore = defineStore('music', () => {
     await switchToTrack(trackId, { playAfter: true })
   }
 
-  function seek(percent) {
+  function seekTo(seconds) {
     if (!audio || !duration.value) return
-    const value = Math.min(100, Math.max(0, Number(percent) || 0))
-    audio.currentTime = (value / 100) * duration.value
+    audio.currentTime = Math.min(duration.value, Math.max(0, seconds))
     currentTime.value = audio.currentTime
     updateLyricIndex()
   }
 
+  function seek(percent) {
+    seekTo(((Number(percent) || 0) / 100) * duration.value)
+  }
+
   function seekBy(seconds) {
-    if (!duration.value) return
-    seek(((currentTime.value + seconds) / duration.value) * 100)
+    seekTo(currentTime.value + seconds)
   }
 
   if (audio) {
@@ -696,6 +698,7 @@ export const useMusicStore = defineStore('music', () => {
     setAutoplay,
     playTrack,
     seek,
+    seekTo,
     seekBy,
     isTrackAvailable,
     isPreview,

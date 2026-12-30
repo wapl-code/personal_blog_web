@@ -141,6 +141,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import { useMusicStore } from '../stores/music.js'
+import { formatTime } from '../utils/format.js'
 import LyricsDisplay from './LyricsDisplay.vue'
 import AppIcon from './ui/AppIcon.vue'
 
@@ -174,12 +175,6 @@ const notice = computed(() => {
   if (music.error) return music.error
   return music.autoplayBlocked ? '点击页面空白处开始播放' : ''
 })
-
-function formatTime(value) {
-  if (!Number.isFinite(value) || value <= 0) return '00:00'
-  const total = Math.floor(value)
-  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
-}
 
 watch(
   () => music.currentTrackId,

@@ -49,7 +49,7 @@ const visibleLines = computed(() => {
 
 <style scoped>
 .lyrics {
-  --row: 30px;
+  --row: 32px;
   position: relative;
   height: calc(var(--row) * 3);
 }
@@ -78,13 +78,14 @@ const visibleLines = computed(() => {
   height: var(--row);
   overflow: hidden;
   color: var(--text-2);
-  font-size: 15px;
+  /* 按当前句的大小排版，上下两句用变换缩小。 */
+  font-size: 19px;
   line-height: var(--row);
   text-overflow: ellipsis;
   white-space: nowrap;
   transform: perspective(260px)
     rotateX(calc((var(--row-index) - var(--focus)) * -26deg))
-    scale(calc(1 - 0.06 * max(var(--row-index) - var(--focus), var(--focus) - var(--row-index))));
+    scale(calc(1 - 0.24 * min(1, max(var(--row-index) - var(--focus), var(--focus) - var(--row-index)))));
   transform-origin: left center;
   transition: color var(--dur-3) ease, transform 480ms var(--ease);
 }
