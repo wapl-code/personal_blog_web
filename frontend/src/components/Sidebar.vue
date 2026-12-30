@@ -21,27 +21,35 @@
         </button>
       </div>
 
-      <div class="nav-list" :style="{ '--active-index': activeIndex }">
-        <span
-          v-if="activeIndex >= 0"
-          v-liquid="{ edge: 8, strength: 20 }"
-          class="nav-pill liquid"
-          aria-hidden="true"
-        ></span>
-        <RouterLink
-          v-for="item in items"
-          :key="item.to"
-          :to="item.to"
-          class="nav-item"
-          :class="{ active: isActive(item), 'starts-group': item.group }"
-          :title="isCollapsed ? item.label : undefined"
-          :aria-label="isCollapsed ? item.label : undefined"
-          :aria-current="isActive(item) ? 'page' : undefined"
-          @click="emit('navigate')"
+      <div class="dock">
+        <span v-liquid="{ edge: 18, strength: 60 }" class="dock-glass liquid" aria-hidden="true"></span>
+        <div
+          v-dock="'.nav-item'"
+          v-fluid="'.nav-item:not(.active)'"
+          class="nav-list has-fluid"
+          :style="{ '--active-index': activeIndex }"
+          @pointerover="showTip"
+          @pointerleave="tip = null"
+          @focusin="showTip"
+          @focusout="tip = null"
+          @scroll="tip = null"
         >
-          <AppIcon :name="item.icon" :size="19" />
-          <span class="label">{{ item.label }}</span>
-        </RouterLink>
+          <span v-if="activeIndex >= 0" ref="pill" class="nav-pill" aria-hidden="true"></span>
+          <RouterLink
+            v-for="item in items"
+            :key="item.to"
+            :to="item.to"
+            class="nav-item"
+            :class="{ active: isActive(item) }"
+            :data-label="item.label"
+            :aria-label="isCollapsed ? item.label : undefined"
+            :aria-current="isActive(item) ? 'page' : undefined"
+            @click="emit('navigate')"
+          >
+            <span class="nav-icon"><AppIcon :name="item.icon" :size="18" /></span>
+            <span class="label">{{ item.label }}</span>
+          </RouterLink>
+        </div>
       </div>
 
       <div v-if="showNowPlaying" class="now-playing">
@@ -138,9 +146,17 @@
       </div>
     </nav>
 
+    <!-- 收起后只剩图标，名称显示在停靠栏旁边。 -->
+    <Transition name="tip">
+      <span v-if="isCollapsed && tip" class="dock-tip" :style="{ top: `${tip.top}px` }" aria-hidden="true">
+        {{ tip.label }}
+      </span>
+    </Transition>
+
     <button
       type="button"
       class="toggle"
+      data-magnetic
       :title="collapsed ? '展开侧边栏' : '收起侧边栏'"
       :aria-label="collapsed ? '展开侧边栏' : '收起侧边栏'"
       :aria-expanded="!collapsed"
@@ -152,13 +168,13 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useDialogFocus } from '../composables/useDialogFocus.js'
 import { useAuthStore } from '../stores/auth.js'
 import { useMusicStore } from '../stores/music.js'
 import { useSiteStore } from '../stores/site.js'
-import { motionChoice, motionReduced, setMotion } from '../utils/motion.js'
+import { motionChoice, motionReduced, prefersReducedMotion, setMotion } from '../utils/motion.js'
 import AppIcon from './ui/AppIcon.vue'
 import InitialAvatar from './ui/InitialAvatar.vue'
 
@@ -179,12 +195,12 @@ const music = useMusicStore()
 // section 对应可公开的栏目；没有 section 的只对登录用户显示。
 const allItems = [
   { label: '首页', to: '/', icon: 'home', section: 'any' },
-  { label: '文章', to: '/posts', icon: 'post', section: 'posts', group: true },
+  { label: '文章', to: '/posts', icon: 'post', section: 'posts' },
   { label: '项目', to: '/projects', icon: 'project', section: 'projects' },
   { label: '动态', to: '/moments', icon: 'moment' },
-  { label: '音乐', to: '/music', icon: 'music', group: true },
+  { label: '音乐', to: '/music', icon: 'music' },
   { label: '照片墙', to: '/photos', icon: 'photo' },
-  { label: '关于', to: '/about', icon: 'user', section: 'about', group: true },
+  { label: '关于', to: '/about', icon: 'user', section: 'about' },
   { label: '留言', to: '/guestbook', icon: 'message' },
   { label: '设置', to: '/settings', icon: 'settings' }
 ]
@@ -224,6 +240,36 @@ function isActive(item) {
 }
 
 const activeIndex = computed(() => items.value.findIndex(isActive))
+
+// 换页时玻璃片像水滴一样拉长、滑过去、再收回；最终位置由样式决定。
+const pill = ref(null)
+watch(
+  activeIndex,
+  (index, previous) => {
+    if (index < 0 || previous < 0 || !pill.value || prefersReducedMotion()) return
+    const step = pill.value.offsetHeight + 2
+    const stretch = Math.min(2.2, 1 + Math.abs(index - previous) * 0.4)
+    const at = (position, scale) => ({ transform: `translateY(${position * step}px) scale(${scale})` })
+    pill.value.animate?.(
+      [at(previous, '1, 1'), at((index + previous) / 2, `0.95, ${stretch}`), at(index, '1.02, 0.9'), at(index, '1, 1')],
+      { duration: 460, easing: 'cubic-bezier(0.3, 0.7, 0.3, 1)' }
+    )
+  },
+  { flush: 'post' }
+)
+
+const tip = ref(null)
+
+function showTip(event) {
+  const item = event.target.closest('.nav-item')
+  if (!item || !isCollapsed.value) {
+    tip.value = null
+    return
+  }
+  const { top, height } = item.getBoundingClientRect()
+  const wrap = item.closest('.sidebar-wrap').getBoundingClientRect()
+  tip.value = { label: item.dataset.label, top: top - wrap.top + height / 2 }
+}
 
 async function handleLogout() {
   if (loggingOut.value) return
@@ -315,9 +361,6 @@ async function handleLogout() {
   text-decoration: none;
   white-space: nowrap;
   transition: background var(--dur-1) ease, color var(--dur-1) ease;
-}
-.nav-item.starts-group {
-  margin-top: var(--sp-4);
 }
 .nav-item:hover {
   background: rgba(255, 255, 255, 0.05);
@@ -541,9 +584,6 @@ async function handleLogout() {
   .nav-item {
     height: 34px;
   }
-  .nav-item.starts-group {
-    margin-top: var(--sp-2);
-  }
 }
 @media (max-width: 900px) {
   .sidebar-wrap {
@@ -583,8 +623,6 @@ async function handleLogout() {
   .sidebar-wrap,
   .sidebar-wrap.mobile-open,
   .nav-item,
-  .nav-item .app-icon,
-  .nav-pill,
   .toggle,
   .account-link,
   .motion-switch,
@@ -645,58 +683,136 @@ async function handleLogout() {
 .collapsed .sidebar-art::after {
   background: rgba(255, 255, 255, 0.5);
 }
+/* 玻璃停靠栏：浮在插画上的一整块玻璃，高度跟着菜单走，下面露出鸭子。 */
+.dock {
+  position: relative;
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  margin: 0 -2px auto;
+}
+.dock-glass {
+  /* 几乎不模糊，隔着玻璃仍看得清鸭子；左侧稍白，托住文字。 */
+  --liquid-blur: 0.6px;
+  --liquid-tone: brightness(1.04) saturate(1.2);
+  position: absolute;
+  inset: 0;
+  border-color: rgba(255, 255, 255, 0.75);
+  border-radius: 22px;
+  background: linear-gradient(
+    100deg,
+    rgba(255, 255, 255, 0.46),
+    rgba(255, 255, 255, 0.2) 50%,
+    rgba(255, 255, 255, 0.06) 78%
+  );
+  box-shadow:
+    inset 0 1px 0 #fff,
+    inset 0 -12px 20px -16px #fff,
+    0 12px 28px rgba(20, 38, 63, 0.2);
+  pointer-events: none;
+}
 .nav-list {
   --row: 42px;
+  --fluid-radius: 14px;
+  --fluid-tone: linear-gradient(110deg, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.2));
+  flex: 0 1 auto;
+  margin: 0;
+  padding: 8px 6px;
+  scrollbar-width: none;
 }
 /* 当前项的玻璃片：换页时滑到新位置；右侧更透，鸭子仍然看得见。 */
 .nav-pill {
   position: absolute;
-  top: 2px;
-  right: var(--sp-1);
-  left: var(--sp-1);
+  top: 8px;
+  right: 6px;
+  left: 6px;
+  z-index: -1;
   height: var(--row);
+  border: 1px solid;
   border-color: rgba(255, 255, 255, 0.8);
-  border-radius: var(--r-md);
+  border-radius: 14px;
   background: linear-gradient(
     100deg,
-    rgba(255, 255, 255, 0.66),
-    rgba(255, 255, 255, 0.34) 45%,
-    rgba(255, 255, 255, 0.06) 75%
+    rgba(255, 255, 255, 0.86),
+    rgba(255, 255, 255, 0.5) 55%,
+    rgba(255, 255, 255, 0.3)
   );
   box-shadow:
     inset 0 1px 0 #fff,
     inset 0 -8px 14px -12px #fff,
     0 4px 14px rgba(20, 38, 63, 0.14);
   transform: translateY(calc(var(--active-index) * (var(--row) + 2px)));
-  transition: transform var(--dur-3) var(--ease);
-  --liquid-blur: 0.6px;
-  --liquid-tone: brightness(1.05) saturate(1.2);
 }
 .nav-item {
+  gap: 10px;
   height: var(--row);
+  padding: 0 6px;
+  border-radius: 14px;
   font-size: 15px;
   text-shadow: 0 0 8px rgba(255, 255, 255, 0.95), 0 0 3px rgba(255, 255, 255, 0.8);
 }
-.nav-item.starts-group {
-  margin-top: 0;
+/* 图标坐在小玻璃块上；鼠标经过时放大，上下相邻的让开一点。 */
+.nav-icon {
+  display: grid;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  border-radius: 10px;
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.28));
+  box-shadow:
+    0 calc(2px + var(--dock, 0) * 6px) calc(6px + var(--dock, 0) * 12px)
+      rgba(20, 38, 63, calc(0.12 + var(--dock, 0) * 0.16));
+  transform: translateY(calc(var(--dock-push, 0) * 7px)) scale(calc(1 + var(--dock, 0) * 0.36));
 }
-.nav-item .app-icon {
-  transition: transform var(--dur-2) var(--ease);
+.nav-item .label {
+  transform: translate(calc(var(--dock, 0) * 9px), calc(var(--dock-push, 0) * 7px))
+    scale(calc(1 + var(--dock, 0) * 0.08));
+  transform-origin: left center;
 }
 .nav-item:hover {
-  background: rgba(255, 255, 255, 0.36);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55);
+  background: none;
 }
-.nav-item:hover .app-icon {
-  transform: translateX(2px);
-}
-.nav-item:active {
-  background: rgba(255, 255, 255, 0.55);
+.nav-item:active .nav-icon {
+  background: #fff;
 }
 .nav-item.active {
   background: none;
-  box-shadow: none;
   font-weight: 600;
+}
+.nav-item.active .nav-icon {
+  background: linear-gradient(150deg, #fff, rgba(255, 255, 255, 0.7));
+}
+.collapsed .nav-icon {
+  width: 34px;
+  height: 34px;
+}
+.dock-tip {
+  position: absolute;
+  left: calc(100% + 14px);
+  z-index: 6;
+  padding: 5px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  border-radius: 10px;
+  background: rgba(240, 246, 253, 0.96);
+  box-shadow: 0 8px 22px rgba(6, 10, 26, 0.34);
+  color: #14263f;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  pointer-events: none;
+  transform: translateY(-50%);
+  white-space: nowrap;
+}
+.tip-enter-active,
+.tip-leave-active {
+  transition: opacity var(--dur-1) ease, translate var(--dur-2) var(--ease);
+}
+.tip-enter-from,
+.tip-leave-to {
+  opacity: 0;
+  translate: -8px 0;
 }
 .now-playing {
   border-color: rgba(255, 255, 255, 0.6);
@@ -771,8 +887,9 @@ async function handleLogout() {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .nav-item:hover .app-icon {
-    transform: none;
+  .tip-enter-active,
+  .tip-leave-active {
+    transition: none;
   }
 }
 </style>

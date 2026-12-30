@@ -2,8 +2,8 @@
   <section class="lyrics" aria-label="歌词">
     <p v-if="message" class="lyrics-message">{{ message }}</p>
     <div v-else class="lyrics-window">
-      <!-- 每行按序号固定位置，换行时只移动整条轨道，因此能平滑滑动。 -->
-      <div class="lyrics-track" :style="{ '--row-index': focusIndex }">
+      <!-- 每行按序号固定位置，换行时移动整条轨道，同时各行绕着滚筒转过去。 -->
+      <div class="lyrics-track" :style="{ '--focus': focusIndex }">
         <p
           v-for="line in visibleLines"
           :key="line.index"
@@ -49,22 +49,26 @@ const visibleLines = computed(() => {
 
 <style scoped>
 .lyrics {
-  --row: 28px;
+  --row: 30px;
   position: relative;
-  height: calc(var(--row) * 2);
-  overflow: hidden;
+  height: calc(var(--row) * 3);
 }
+/* 整体侧过来，左近右远。 */
 .lyrics-window {
   height: 100%;
-  mask-image: linear-gradient(#000 60%, rgba(0, 0, 0, 0.6));
+  overflow: hidden;
+  mask-image: linear-gradient(rgba(0, 0, 0, 0.35), #000 34%, #000 66%, rgba(0, 0, 0, 0.35));
+  transform: perspective(380px) rotateY(24deg);
+  transform-origin: left center;
 }
 .lyrics-track {
   position: absolute;
   top: 0;
   right: 0;
   left: 0;
-  transform: translateY(calc(var(--row) * var(--row-index) * -1));
-  transition: transform var(--dur-3) var(--ease);
+  /* 当前句停在中间一行。 */
+  transform: translateY(calc(var(--row) * (1 - var(--focus))));
+  transition: transform 480ms var(--ease);
 }
 .lyrics-track p {
   position: absolute;
@@ -73,16 +77,20 @@ const visibleLines = computed(() => {
   left: 0;
   height: var(--row);
   overflow: hidden;
-  color: var(--text-3);
-  font-size: 14px;
+  color: var(--text-2);
+  font-size: 15px;
   line-height: var(--row);
   text-overflow: ellipsis;
   white-space: nowrap;
-  transition: color var(--dur-3) ease;
+  transform: perspective(260px)
+    rotateX(calc((var(--row-index) - var(--focus)) * -26deg))
+    scale(calc(1 - 0.06 * max(var(--row-index) - var(--focus), var(--focus) - var(--row-index))));
+  transform-origin: left center;
+  transition: color var(--dur-3) ease, transform 480ms var(--ease);
 }
 .lyrics-track p.active {
   color: var(--accent);
-  font-weight: 500;
+  font-weight: 600;
 }
 .lyrics-message {
   display: flex;

@@ -1,9 +1,11 @@
-/* 3D 倾斜、跟随光斑与液态玻璃。行为在 directives/tilt.js 和 directives/liquid.js。 */
+/* 3D 倾斜、追光、流体高亮、磁吸与液态玻璃。行为在 directives/ 和 utils/magnet.js。 */
 
 /* ---------- 倾斜 ---------- */
 [data-tilt] {
-  --light-x: calc((var(--tilt-x) + 0.5) * 100%);
-  --light-y: calc((var(--tilt-y) + 0.5) * 100%);
+  --light-x: calc((var(--glow-x) + 0.5) * 100%);
+  --light-y: calc((var(--glow-y) + 0.5) * 100%);
+  --tail-x: calc((var(--trail-x) + 0.5) * 100%);
+  --tail-y: calc((var(--trail-y) + 0.5) * 100%);
 }
 [data-tilt='on'] {
   z-index: 2;
@@ -34,15 +36,33 @@
   opacity: var(--tilt-light);
   pointer-events: none;
 }
+/* 头、身、尾三团光：移动时拉成一道流光，停下后叠成一团。 */
 [data-tilt]::before {
-  background: radial-gradient(
-    300px circle at var(--light-x) var(--light-y),
-    rgba(255, 255, 255, 0.16),
-    transparent 70%
-  );
+  background:
+    radial-gradient(
+      230px circle at var(--light-x) var(--light-y),
+      rgba(255, 255, 255, 0.1),
+      transparent 70%
+    ),
+    radial-gradient(
+      260px circle at calc((var(--light-x) + var(--tail-x)) / 2)
+        calc((var(--light-y) + var(--tail-y)) / 2),
+      rgba(255, 238, 220, 0.05),
+      transparent 70%
+    ),
+    radial-gradient(
+      320px circle at var(--tail-x) var(--tail-y),
+      rgba(255, 206, 160, 0.06),
+      transparent 70%
+    );
 }
+[data-tilt='near']::before {
+  content: none;
+}
+/* 鼠标还在外面时，靠近的那条边先亮。 */
 [data-tilt]::after {
   padding: 1.5px;
+  opacity: max(var(--tilt-light), var(--tilt-near));
   background: radial-gradient(
     260px circle at var(--light-x) var(--light-y),
     rgba(255, 255, 255, 0.95),
@@ -52,6 +72,45 @@
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+
+/* ---------- 流体高亮 ---------- */
+/* v-fluid 的容器要加 has-fluid：高亮在内容后面流动，不挡文字和点击。 */
+.has-fluid {
+  position: relative;
+  isolation: isolate;
+}
+.fluid {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  border-radius: var(--fluid-radius, var(--r-md));
+  background: var(
+    --fluid-tone,
+    linear-gradient(
+      120deg,
+      rgba(255, 255, 255, 0.14),
+      rgba(255, 255, 255, 0.05) 60%,
+      rgba(255, 206, 160, 0.1)
+    )
+  );
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-2) ease;
+}
+.fluid.is-shown {
+  opacity: 1;
+}
+
+/* ---------- 磁吸按钮 ---------- */
+[data-magnet] {
+  translate: var(--magnet-x) var(--magnet-y);
+}
+/* 图标多走半步，和按钮底面拉开一点距离。 */
+[data-magnet] > .app-icon {
+  translate: calc(var(--magnet-x) * 0.5) calc(var(--magnet-y) * 0.5);
 }
 
 /* ---------- 液态玻璃 ---------- */

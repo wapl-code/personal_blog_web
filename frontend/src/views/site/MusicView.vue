@@ -98,7 +98,7 @@
         <p v-else-if="!music.tracks.length" class="panel-state">
           {{ music.error || '歌单里暂时没有歌曲' }}
         </p>
-        <div v-else ref="trackList" class="track-list">
+        <div v-else ref="trackList" v-fluid="'.track-item'" class="track-list has-fluid">
           <div v-for="(track, index) in music.tracks" :key="track.id" class="track-row">
             <button
               type="button"
@@ -288,8 +288,27 @@ watch(
   color: var(--danger);
 }
 
+/* 歌词面板侧过来：左边近、右边远，鼠标移动时角度跟着变一点。 */
 .lyrics-view {
+  --turn: 16deg;
   container-type: size;
+  transform: perspective(1100px) rotateY(calc(var(--turn) - var(--tilt-x, 0) * 9deg))
+    rotateX(calc(var(--tilt-y, 0) * -5deg));
+  transform-origin: left center;
+  /* 近处一侧露出玻璃的厚度。 */
+  box-shadow:
+    var(--highlight),
+    -1px 0 0 rgba(255, 255, 255, 0.5),
+    -3px 1px 0 rgba(196, 212, 244, 0.3),
+    -6px 2px 0 rgba(150, 172, 220, 0.18),
+    -22px 26px 60px rgba(6, 10, 26, 0.42);
+  animation: swing-in 700ms var(--ease);
+}
+@keyframes swing-in {
+  from {
+    opacity: 0;
+    transform: perspective(1100px) rotateY(0deg);
+  }
 }
 .lyrics-skeleton {
   display: grid;
@@ -311,10 +330,10 @@ watch(
 .lyrics-list::-webkit-scrollbar {
   display: none;
 }
-/* 离当前句越远越淡；字号始终一致，换句时不会重新排版。 */
+/* 离当前句越远越淡、越小、越靠后；只用变换，换句时不会重新排版。 */
 .lyric-line {
   width: fit-content;
-  max-width: 100%;
+  max-width: 90%;
   padding: var(--sp-3) 0;
   color: var(--text-2);
   cursor: pointer;
@@ -323,7 +342,12 @@ watch(
   line-height: 1.45;
   opacity: calc(0.86 - var(--distance) * 0.05);
   overflow-wrap: anywhere;
-  transition: color var(--dur-3) ease, opacity var(--dur-3) ease;
+  transform: translateX(calc(var(--distance) * 7px)) scale(calc(1 - var(--distance) * 0.045));
+  transform-origin: left center;
+  transition:
+    color var(--dur-3) ease,
+    opacity var(--dur-3) ease,
+    transform 480ms var(--ease);
 }
 /* 手动浏览歌词时不再变淡。 */
 .lyrics-list:hover .lyric-line:not(.active) {
@@ -336,6 +360,8 @@ watch(
 .lyric-line.active {
   color: var(--accent);
   opacity: 1;
+  text-shadow: 0 10px 22px rgba(6, 10, 26, 0.55);
+  transform: scale(1.1);
 }
 
 .track-list {
@@ -367,9 +393,6 @@ watch(
   color: var(--text-1);
   text-align: left;
   transition: background var(--dur-1) ease;
-}
-button.track-item:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.06);
 }
 .track-item:focus-visible {
   outline-offset: -2px;
@@ -469,6 +492,9 @@ button.track-item:hover:not(:disabled) {
   }
 }
 @media (max-width: 900px) {
+  .lyrics-view {
+    --turn: 10deg;
+  }
   .music-inner {
     grid-template-areas:
       'title'
@@ -518,6 +544,9 @@ button.track-item:hover:not(:disabled) {
   .lyric-line,
   .track-item {
     transition: none;
+  }
+  .lyrics-view {
+    animation: none;
   }
 }
 </style>

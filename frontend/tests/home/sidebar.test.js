@@ -18,7 +18,7 @@ describe('Sidebar', () => {
     })
     await router.push(path)
     const wrapper = mount(Sidebar, {
-      global: { plugins: [router], directives: { tilt: {}, liquid: {} } }
+      global: { plugins: [router], directives: { tilt: {}, liquid: {}, dock: {}, fluid: {} } }
     })
     return { router, wrapper }
   }

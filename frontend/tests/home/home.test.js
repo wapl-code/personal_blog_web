@@ -7,7 +7,7 @@ import { morphCover } from '../../src/router/viewTransition.js'
 
 vi.mock('../../src/router/viewTransition.js', () => ({ morphCover: vi.fn() }))
 
-config.global.directives = { tilt: {}, liquid: {} }
+config.global.directives = { tilt: {}, liquid: {}, fluid: {} }
 
 afterEach(() => {
   vi.unstubAllGlobals()

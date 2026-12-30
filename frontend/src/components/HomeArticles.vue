@@ -1,5 +1,5 @@
 <template>
-  <div class="articles">
+  <div v-fluid="'.row'" class="articles has-fluid">
     <RouterLink
       v-tilt="5"
       class="lead zoom-parent"
@@ -133,8 +133,7 @@ function flyCover(event) {
   text-decoration: none;
   transition: background var(--dur-2) ease;
 }
-.lead:hover,
-.row:hover {
+.lead:hover {
   background: rgba(255, 255, 255, 0.05);
 }
 /* 光斑会照亮底色，元信息跟着提亮才看得清。 */
