@@ -221,7 +221,7 @@ onMounted(loadTags)
 .posts-result {
   min-height: 1.75em;
   margin: calc(-1 * var(--sp-3)) 0 var(--sp-4);
-  color: var(--text-3);
+  color: var(--text-1);
   font-size: var(--fs-sm);
 }
 /* 卡片按自己所占的宽度决定版式：整行宽时封面在左、文字在右，否则上下排列。 */

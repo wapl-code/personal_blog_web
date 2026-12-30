@@ -27,42 +27,51 @@
       </button>
     </form>
 
-    <div
-      v-if="chips.length"
-      ref="chipRow"
-      class="post-tags"
-      role="group"
-      aria-label="按标签筛选"
-    >
-      <button type="button" class="chip" :aria-pressed="!tag" @click="emit('tag', '')">
-        全部
-      </button>
-      <button
-        v-for="item in visibleChips"
-        :key="item.name"
-        type="button"
-        class="chip"
-        :aria-pressed="isActive(item)"
-        @click="emit('tag', isActive(item) ? '' : item.name)"
+    <div v-if="chips.length || loading" class="tag-dock">
+      <span v-liquid="{ edge: 14, strength: 60 }" class="tag-glass liquid" aria-hidden="true"></span>
+      <div
+        v-if="chips.length"
+        ref="chipRow"
+        v-dock:x="'.chip'"
+        v-fluid="{ items: '.chip', rest: '[aria-pressed=\'true\']' }"
+        class="post-tags has-fluid"
+        role="group"
+        aria-label="按标签筛选"
       >
-        <span class="post-tag-name">{{ item.name }}</span>
-        <span v-if="item.count" class="post-tag-count">{{ item.count }}</span>
-      </button>
-      <button
-        v-if="chips.length > VISIBLE_TAGS"
-        type="button"
-        class="chip"
-        :aria-expanded="expanded"
-        @click="expanded = !expanded"
-      >
-        {{ expanded ? '收起' : `更多标签（${chips.length - VISIBLE_TAGS}）` }}
-        <AppIcon :name="expanded ? 'chevron-up' : 'chevron-down'" :size="14" />
-      </button>
-    </div>
-    <div v-else-if="loading" class="post-tags" aria-hidden="true">
-      <i v-for="width in [52, 76, 64, 88]" :key="width" class="chip" :style="{ width: `${width}px` }">
-        <i class="skeleton post-tag-skeleton"></i>
-      </i>
+        <button type="button" class="chip" :aria-pressed="!tag" @click="emit('tag', '')">
+          <span class="chip-face">全部</span>
+        </button>
+        <button
+          v-for="item in visibleChips"
+          :key="item.name"
+          type="button"
+          class="chip"
+          :aria-pressed="isActive(item)"
+          @click="emit('tag', isActive(item) ? '' : item.name)"
+        >
+          <span class="chip-face">
+            <span class="post-tag-name">{{ item.name }}</span>
+            <span v-if="item.count" class="post-tag-count">{{ item.count }}</span>
+          </span>
+        </button>
+        <button
+          v-if="chips.length > VISIBLE_TAGS"
+          type="button"
+          class="chip"
+          :aria-expanded="expanded"
+          @click="expanded = !expanded"
+        >
+          <span class="chip-face">
+            {{ expanded ? '收起' : `更多标签（${chips.length - VISIBLE_TAGS}）` }}
+            <AppIcon :name="expanded ? 'chevron-up' : 'chevron-down'" :size="14" />
+          </span>
+        </button>
+      </div>
+      <div v-else class="post-tags" aria-hidden="true">
+        <i v-for="width in [52, 76, 64, 88]" :key="width" class="chip" :style="{ width: `${width}px` }">
+          <i class="skeleton post-tag-skeleton"></i>
+        </i>
+      </div>
     </div>
   </div>
 </template>
@@ -156,12 +165,22 @@ onBeforeUnmount(() => clearTimeout(timer))
 
 <style scoped>
 .post-tags .chip {
-  padding: 0 10px;
+  padding: 0 11px;
+  border-radius: 11px;
+  /* 底面由流动的高亮负责，按钮自己不画。 */
+  background: none;
   color: var(--text-1);
 }
 .post-tags .chip[aria-pressed='true'] {
-  background: rgba(255, 255, 255, 0.1);
   color: var(--accent);
+}
+/* 放大的是里面的文字，按钮的点击范围不变。 */
+.chip-face {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transform: translate(calc(var(--dock-push, 0) * 9px), calc(var(--dock, 0) * -2px))
+    scale(calc(1 + var(--dock, 0) * 0.22));
 }
 .post-filters {
   display: flex;
@@ -175,6 +194,7 @@ onBeforeUnmount(() => clearTimeout(timer))
 }
 .post-search .input {
   --liquid-blur: 5px;
+  border-radius: 14px;
   padding-right: 44px;
   padding-left: 42px;
 }
@@ -197,18 +217,35 @@ onBeforeUnmount(() => clearTimeout(timer))
 .post-search-icon {
   z-index: 1;
 }
-/* 标签放在一条雾面玻璃上，第一行与搜索框等高。 */
+/* 标签放在横向的玻璃停靠栏上，第一行与搜索框等高。 */
+.tag-dock {
+  position: relative;
+  min-width: 0;
+}
+.tag-glass {
+  --liquid-tone: brightness(0.44) saturate(1.4);
+  --liquid-blur: 5px;
+  position: absolute;
+  inset: 0;
+  border-radius: 14px;
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.02) 42%, rgba(255, 255, 255, 0.08));
+  pointer-events: none;
+}
 .post-tags {
+  --fluid-radius: 11px;
+  --fluid-tone: linear-gradient(160deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.05));
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   gap: var(--sp-1);
-  min-width: 0;
-  padding: 4px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-md);
-  background: rgba(255, 255, 255, 0.05);
-  -webkit-backdrop-filter: var(--glass-filter);
-  backdrop-filter: var(--glass-filter);
+  padding: 5px 7px;
+}
+/* 鼠标在停靠栏里时，高亮跟着文字一起变大。 */
+.post-tags :deep(.fluid) {
+  transition: opacity var(--dur-2) ease, scale var(--dur-2) var(--ease);
+}
+.post-tags:hover :deep(.fluid) {
+  scale: 1.06 1.08;
 }
 .post-tag-name {
   max-width: 14em;
@@ -241,16 +278,11 @@ onBeforeUnmount(() => clearTimeout(timer))
   .post-search {
     width: 100%;
   }
-  /* 标签单行横向滚动，伸到屏幕两侧，右端渐隐提示后面还有。 */
+  /* 标签单行，在玻璃里横向滚动，右端渐隐提示后面还有。 */
   .post-tags {
-    position: relative;
     flex-wrap: nowrap;
-    margin: 0 calc(-1 * var(--page-x));
-    padding: 2px var(--sp-7) 2px var(--page-x);
-    border: none;
-    background: none;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
+    padding: 2px var(--sp-7) 2px 4px;
+    border-radius: 14px;
     overflow-x: auto;
     overscroll-behavior-x: contain;
     scrollbar-width: none;
@@ -259,13 +291,14 @@ onBeforeUnmount(() => clearTimeout(timer))
   }
   .post-tags .chip {
     min-height: 44px;
-    text-shadow: var(--sky-shadow);
-  }
-  .post-tags .chip[aria-pressed='true'] {
-    background: var(--overlay);
   }
   .post-tags .chip:focus-visible {
     outline-offset: -2px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .post-tags :deep(.fluid) {
+    transition: none;
   }
 }
 </style>

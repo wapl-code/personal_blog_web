@@ -94,10 +94,54 @@ it('流体高亮：停在鼠标所在的项上，离开后隐藏', () => {
   second.dispatchEvent(pointer('pointerover'))
   settle()
   expect(blob.classes()).toContain('is-shown')
-  expect(blob.element.style.transform).toBe('translate(0.0px, 50.0px)')
+  expect(blob.element.style.translate).toBe('0.0px 50.0px')
   expect(blob.element.style.height).toBe('40px')
   wrapper.element.dispatchEvent(pointer('pointerleave'))
   expect(blob.classes()).not.toContain('is-shown')
+})
+
+it('流体高亮：有选中项时，离开后回到选中项，选中项变化时跟着走', async () => {
+  const offsetTop = vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get')
+  offsetTop.mockImplementation(function () {
+    return [...this.parentNode.children].indexOf(this) * 50
+  })
+  const wrapper = mount(
+    {
+      props: ['selected'],
+      template: `<div v-fluid="{ items: 'button', rest: '.on' }">
+        <button v-for="n in 3" :key="n" :class="{ on: n === selected }">{{ n }}</button></div>`
+    },
+    { props: { selected: 1 }, global: { directives: { fluid } } }
+  )
+  const top = () => wrapper.get('.fluid').element.style.translate
+  expect(top()).toBe('0.0px 0.0px')
+  wrapper.findAll('button')[2].element.dispatchEvent(pointer('pointerover'))
+  settle()
+  expect(top()).toBe('0.0px 100.0px')
+  wrapper.element.dispatchEvent(pointer('pointerleave'))
+  settle()
+  expect(top()).toBe('0.0px 0.0px')
+  await wrapper.setProps({ selected: 2 })
+  settle()
+  expect(top()).toBe('0.0px 50.0px')
+})
+
+it('横向停靠栏：换行后另一行不受影响', () => {
+  const wrapper = mount(
+    { template: `<div v-dock:x="'a'"><a>甲</a><a>乙</a><a>丙</a></div>` },
+    { global: { directives: { dock } } }
+  )
+  const items = wrapper.findAll('a').map((item) => item.element)
+  items[0].getBoundingClientRect = box(0, 0, 60, 34)
+  items[1].getBoundingClientRect = box(64, 0, 60, 34)
+  items[2].getBoundingClientRect = box(0, 38, 60, 34)
+  wrapper.element.dispatchEvent(pointer('pointermove', 30, 10))
+  settle()
+  const [first, beside, below] = items.map((item) => Number(item.style.getPropertyValue('--dock')))
+  expect(first).toBe(1)
+  expect(beside).toBeGreaterThan(0.2)
+  expect(Number(items[1].style.getPropertyValue('--dock-push'))).toBeGreaterThan(0)
+  expect(below).toBeLessThan(0.05)
 })
 
 it('停靠栏：离鼠标最近的项最大，减少动效时不放大', () => {

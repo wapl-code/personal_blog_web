@@ -18,10 +18,13 @@ function placeOf(item, host) {
 
 /**
  * v-fluid="'选择器'"：鼠标在匹配的子项之间移动时，一块高亮跟着流过去。
+ * v-fluid="{ items: '选择器', rest: '选中项的选择器' }"：离开后不消失，流回选中的那一项。
  * 子项的文字颜色等仍由自己的 :hover 决定；键盘焦点使用原有的焦点框。
  */
 export const fluid = {
-  mounted(host, { value: selector }) {
+  mounted(host, { value }) {
+    const { items: selector, rest: restSelector = '' } =
+      typeof value === 'string' ? { items: value } : value
     const blob = document.createElement('span')
     blob.className = 'fluid'
     blob.setAttribute('aria-hidden', 'true')
@@ -30,10 +33,12 @@ export const fluid = {
     let frame = 0
     let current = null
     let target = null
+    let item = null
+    let hovering = false
 
     function draw() {
       const { top, left, bottom, right } = current
-      blob.style.transform = `translate(${left.toFixed(1)}px, ${top.toFixed(1)}px)`
+      blob.style.translate = `${left.toFixed(1)}px ${top.toFixed(1)}px`
       blob.style.width = `${(right - left).toFixed(1)}px`
       blob.style.height = `${(bottom - top).toFixed(1)}px`
     }
@@ -55,21 +60,12 @@ export const fluid = {
       if (moving) frame = requestAnimationFrame(step)
     }
 
-    function hide() {
-      blob.classList.remove('is-shown')
-    }
-
-    function onOver(event) {
-      if (event.pointerType === 'touch') return
-      const item = event.target.closest(selector)
-      if (!item || !host.contains(item) || item.disabled) {
-        hide()
-        return
-      }
+    function flowTo(next, { instant = false } = {}) {
+      item = next
       const appearing = !blob.classList.contains('is-shown')
       target = placeOf(item, host)
       blob.classList.add('is-shown')
-      if (appearing || prefersReducedMotion()) {
+      if (appearing || instant || prefersReducedMotion()) {
         cancelAnimationFrame(frame)
         frame = 0
         current = { ...target }
@@ -79,17 +75,55 @@ export const fluid = {
       frame ||= requestAnimationFrame(step)
     }
 
-    host.addEventListener('pointerover', onOver)
-    host.addEventListener('pointerleave', hide)
-    host.__removeFluid = () => {
-      cancelAnimationFrame(frame)
-      host.removeEventListener('pointerover', onOver)
-      host.removeEventListener('pointerleave', hide)
-      blob.remove()
+    function goHome() {
+      hovering = false
+      const home = restSelector && host.querySelector(restSelector)
+      if (home) flowTo(home)
+      else blob.classList.remove('is-shown')
     }
+
+    function onOver(event) {
+      if (event.pointerType === 'touch') return
+      const next = event.target.closest(selector)
+      if (next && host.contains(next) && !next.disabled) {
+        hovering = true
+        flowTo(next)
+      } else if (!restSelector) {
+        goHome()
+      }
+      // 有选中项时，经过缝隙不来回跳，留在原处。
+    }
+
+    // 换行、展开或字体加载后位置会变。
+    const observer =
+      restSelector && typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => {
+            if (item?.isConnected) flowTo(item, { instant: true })
+          })
+        : null
+    observer?.observe(host)
+
+    host.addEventListener('pointerover', onOver)
+    host.addEventListener('pointerleave', goHome)
+    host.__fluid = {
+      refresh() {
+        if (!hovering || !item?.isConnected) goHome()
+      },
+      remove() {
+        cancelAnimationFrame(frame)
+        observer?.disconnect()
+        host.removeEventListener('pointerover', onOver)
+        host.removeEventListener('pointerleave', goHome)
+        blob.remove()
+      }
+    }
+    goHome()
+  },
+  updated(host) {
+    host.__fluid?.refresh()
   },
   beforeUnmount(host) {
-    host.__removeFluid?.()
-    delete host.__removeFluid
+    host.__fluid?.remove()
+    delete host.__fluid
   }
 }
