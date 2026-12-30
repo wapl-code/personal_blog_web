@@ -44,6 +44,9 @@ class Settings(BaseSettings):
     max_upload_bytes: int = Field(
         default=8 * 1024 * 1024, ge=1024, le=50 * 1024 * 1024
     )
+    # 歌单、歌词和播放地址优先直连网易云。
+    music_netease_base_url: str = "https://music.163.com"
+    # 直连失败时使用的 Meting 兼容接口，留空表示不用备用接口。
     music_api_base_url: str = "https://api.injahow.cn/meting/"
     music_playlist_id: str = "17943739323"
     music_fetch_timeout_seconds: float = Field(default=10.0, gt=0, le=60)

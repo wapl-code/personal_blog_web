@@ -170,7 +170,9 @@ chmod 600 .env
 - `ALLOWED_ORIGINS=https://你的域名`：写请求会校验 Origin，前后端必须同源；
 - `UPLOAD_DIR`：持久化上传目录；
 - `SMTP_*`：真实邮件服务商配置。QQ 邮箱示例见 `.env.production.example`；
-- `MUSIC_API_BASE_URL`、`MUSIC_PLAYLIST_ID`：外部音乐接口，确认服务器能访问。
+- `MUSIC_PLAYLIST_ID`：网易云歌单。上线后确认服务器能直连网易云：
+  `curl -s "https://music.163.com/api/v6/playlist/detail?id=歌单ID" | head -c 200`，
+  返回内容里有 `"code":200` 即可；连不上时会自动改用 `MUSIC_API_BASE_URL` 备用接口。
 
 当前项目没有配置通用 CORS 中间件，推荐让前端和 `/api` 使用同一个域名，通过 Nginx 反代到后端；不要把前后端部署成两个不同源后再期待写请求正常。
 

@@ -163,7 +163,7 @@ def test_reader_access_does_not_depend_on_public_sections(world, db_engine, open
             assert response.status_code == 403, f"{method} {path}"
         else:
             assert response.status_code not in (401, 403), f"{method} {path}"
-        assert response.status_code < 500 or path == "/api/music", f"{method} {path}"
+        assert response.status_code < 500 or path.startswith("/api/music"), f"{method} {path}"
         if path != MEDIA:
             assert SECRET not in response.text, f"{method} {path} 泄露了草稿"
         if method == "get" and path in BY_SECTION:

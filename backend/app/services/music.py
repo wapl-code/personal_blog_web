@@ -1,30 +1,49 @@
-import json
+"""音乐歌单、播放地址和歌词：依次使用内存缓存、网易云、备用接口和本地副本。"""
+
 import logging
+import re
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from urllib.parse import parse_qs, urlparse
 
 import httpx
 
 from app.core.config import Settings
 from app.schemas.music import MusicTrack
+from app.services import music_sources as sources
+from app.services import music_store as store
+from app.services.music_sources import MusicFetchFailed, MusicRateLimited
+
+__all__ = [
+    "FAILURE_CACHE_SECONDS",
+    "MusicFetchFailed",
+    "MusicRateLimited",
+    "MusicTrackNotFound",
+    "clear_music_cache",
+    "fetch_music_playlist",
+    "get_track_audio",
+    "get_track_lyric",
+]
 
 logger = logging.getLogger(__name__)
 
 # 上游失败后先等一会儿再重试，避免每个访客都重新等待一次超时。
 FAILURE_CACHE_SECONDS = 30
+# 播放地址约 20 分钟失效，提前换新，保证拿到手的还能放完一首歌。
+AUDIO_CACHE_SECONDS = 600
+NO_AUDIO_CACHE_SECONDS = 300
+# 备用接口提示次数用完后，这段时间内不再请求。
+BACKUP_PAUSE_SECONDS = 1800
 # 没有旧歌单可用时才需要等待；限制人数，避免占满处理请求的线程。
 _MAX_WAITERS = 8
-_MAX_RESPONSE_BYTES = 5 * 1024 * 1024
+# 同时取播放地址和歌词的请求数。
+_MAX_LOOKUPS = 6
+_NETEASE_ID = re.compile(r"\d{1,20}", re.ASCII)
 
 
-class MusicFetchFailed(Exception):
-    pass
-
-
-class MusicRateLimited(Exception):
-    pass
+class MusicTrackNotFound(Exception):
+    """歌曲不在歌单里，或者暂时没有可用的音源。"""
 
 
 @dataclass
@@ -37,24 +56,44 @@ class _Playlist:
         default_factory=lambda: threading.Semaphore(_MAX_WAITERS)
     )
     tracks: list[MusicTrack] | None = None
-    stored_at: float = 0.0
+    stored_at: float = float("-inf")
     error: MusicFetchFailed | MusicRateLimited | None = None
     failed_at: float = 0.0
 
 
-_cache: dict[tuple[str, str], _Playlist] = {}
+_cache: dict[tuple[str, ...], _Playlist] = {}
 _cache_lock = threading.Lock()
+# 歌曲 ID -> (播放地址, 过期时间)；空地址表示没有音源。
+_audio: dict[str, tuple[str, float]] = {}
+_lookups = threading.BoundedSemaphore(_MAX_LOOKUPS)
+_backup_paused_until = float("-inf")
 
 
 def clear_music_cache() -> None:
+    global _backup_paused_until
     with _cache_lock:
         _cache.clear()
+        _audio.clear()
+        _backup_paused_until = float("-inf")
+
+
+def _create_client(settings: Settings) -> httpx.Client:
+    return sources.create_client(settings)
 
 
 def _playlist(settings: Settings) -> _Playlist:
-    key = (settings.music_api_base_url, settings.music_playlist_id)
+    key = (
+        settings.music_netease_base_url,
+        settings.music_api_base_url,
+        settings.music_playlist_id,
+        str(settings.upload_dir),
+    )
     with _cache_lock:
-        return _cache.setdefault(key, _Playlist())
+        playlist = _cache.get(key)
+        if playlist is None:
+            # 重启后先用本地副本垫底，刷新失败时仍有歌单可用。
+            playlist = _cache[key] = _Playlist(tracks=store.load_playlist(settings))
+        return playlist
 
 
 def _copy(tracks: list[MusicTrack]) -> list[MusicTrack]:
@@ -109,17 +148,54 @@ def _wait_for_refresh(playlist: _Playlist, settings: Settings) -> None:
     if not playlist.waiters.acquire(blocking=False):
         raise MusicFetchFailed("音乐歌单正在加载，请稍后再试")
     try:
+        # 直连和备用接口可能先后各等一次超时。
         if not playlist.refreshing.acquire(
-            timeout=settings.music_fetch_timeout_seconds + 1
+            timeout=settings.music_fetch_timeout_seconds * 2 + 1
         ):
             raise MusicFetchFailed("音乐接口请求超时，请稍后再试")
     finally:
         playlist.waiters.release()
 
 
+def _load_from_sources(settings: Settings) -> list[MusicTrack]:
+    videos = settings.music_video_map
+    with _create_client(settings) as client:
+        try:
+            return sources.netease_playlist(client, settings, videos)
+        except (MusicFetchFailed, MusicRateLimited):
+            if not settings.music_api_base_url:
+                raise
+            logger.warning("直连网易云失败，改用备用音乐接口")
+        except (KeyError, TypeError, AttributeError, ValueError):
+            if not settings.music_api_base_url:
+                raise
+            logger.exception("网易云返回的数据无法识别，改用备用音乐接口")
+        return sources.backup_playlist(client, settings, videos)
+
+
+def _with_local_urls(track: MusicTrack) -> MusicTrack:
+    """播放和歌词改走站内地址，由后端挑选可用的来源。"""
+    if not _NETEASE_ID.fullmatch(track.id):
+        return track
+    base = f"/api/music/tracks/{track.id}"
+    return track.model_copy(
+        update={
+            "audio_url": f"{base}/audio" if track.audio_url else "",
+            "lyric_url": f"{base}/lyric" if track.lyric_url else "",
+        }
+    )
+
+
+def _keep_details(tracks: list[MusicTrack], known: list[MusicTrack] | None) -> list[MusicTrack]:
+    """备用接口没有时长和会员标记，封面也不稳定；已有直连数据的歌曲沿用原来的。"""
+    detailed = {track.id: track for track in known or [] if track.duration}
+    return [track if track.duration else detailed.get(track.id, track) for track in tracks]
+
+
 def _refresh(playlist: _Playlist, settings: Settings) -> list[MusicTrack]:
     try:
-        tracks = _normalize_tracks(_fetch_payload(settings), settings.music_video_map)
+        tracks = [_with_local_urls(track) for track in _load_from_sources(settings)]
+        tracks = _keep_details(tracks, playlist.tracks)
     except (MusicFetchFailed, MusicRateLimited) as exc:
         error = exc
     except Exception:
@@ -127,9 +203,12 @@ def _refresh(playlist: _Playlist, settings: Settings) -> list[MusicTrack]:
         error = MusicFetchFailed("音乐接口返回的数据格式不正确")
     else:
         with playlist.lock:
+            changed = playlist.tracks != tracks
             playlist.tracks = _copy(tracks)
             playlist.stored_at = time.monotonic()
             playlist.error = None
+        if changed and tracks:
+            store.save_playlist(settings, tracks)
         return tracks
 
     with playlist.lock:
@@ -142,111 +221,71 @@ def _refresh(playlist: _Playlist, settings: Settings) -> list[MusicTrack]:
     return _copy(previous)
 
 
-def _to_https(value: object) -> str:
-    url = str(value or "").strip()
-    if url.startswith("http://"):
-        return "https://" + url[7:]
+def _require_track(settings: Settings, track_id: str) -> None:
+    """只为歌单里的歌曲取地址，避免被当成通用的音乐代理。"""
+    if not any(track.id == track_id for track in fetch_music_playlist(settings)):
+        raise MusicTrackNotFound()
+
+
+def _lookup(
+    settings: Settings,
+    track_id: str,
+    direct: Callable[[httpx.Client, Settings, str], str],
+    backup: Callable[[httpx.Client, Settings, str], str],
+) -> str:
+    """先直连，没有结果再用备用接口；两边都连不上时抛出错误。"""
+    global _backup_paused_until
+    if not _lookups.acquire(timeout=settings.music_fetch_timeout_seconds):
+        raise MusicFetchFailed("音乐请求过多，请稍后再试")
+    try:
+        failure = None
+        with _create_client(settings) as client:
+            try:
+                if found := direct(client, settings, track_id):
+                    return found
+            except (MusicFetchFailed, MusicRateLimited) as exc:
+                failure = exc
+            except (KeyError, TypeError, AttributeError, ValueError, IndexError):
+                logger.exception("网易云返回的数据无法识别")
+                failure = MusicFetchFailed("音乐接口返回的数据格式不正确")
+            if settings.music_api_base_url and time.monotonic() >= _backup_paused_until:
+                try:
+                    return backup(client, settings, track_id)
+                except MusicRateLimited:
+                    logger.warning("备用音乐接口次数用完，暂停使用 %s 秒", BACKUP_PAUSE_SECONDS)
+                    _backup_paused_until = time.monotonic() + BACKUP_PAUSE_SECONDS
+                except MusicFetchFailed:
+                    logger.warning("备用音乐接口也没有取到结果")
+        if failure is not None:
+            raise failure
+        return ""
+    finally:
+        _lookups.release()
+
+
+def get_track_audio(settings: Settings, track_id: str) -> str:
+    """歌曲当前可用的播放地址；会员歌曲可能只有试听片段，或者没有。"""
+    _require_track(settings, track_id)
+    now = time.monotonic()
+    with _cache_lock:
+        url, expires_at = _audio.get(track_id, ("", float("-inf")))
+    if now >= expires_at:
+        url = _lookup(settings, track_id, sources.netease_audio, sources.backup_audio)
+        lifetime = AUDIO_CACHE_SECONDS if url else NO_AUDIO_CACHE_SECONDS
+        with _cache_lock:
+            _audio[track_id] = (url, now + lifetime)
+    if not url:
+        raise MusicTrackNotFound()
     return url
 
 
-def _track_id(value: object) -> str:
-    if value is None:
-        return ""
-    url = str(value)
-    try:
-        return (parse_qs(urlparse(url).query).get("id") or [""])[0]
-    except ValueError:
-        return str(value)
-
-
-def _normalize_artist(value: object) -> str:
-    if isinstance(value, list):
-        return ", ".join(str(item) for item in value if item)
-    return str(value or "").strip()
-
-
-def _normalize_tracks(
-    payload: object, videos: dict[str, str] | None = None
-) -> list[MusicTrack]:
-    if isinstance(payload, dict):
-        error = payload.get("error")
-        if error:
-            logger.warning("外部音乐歌单不可用：%.200r", error)
-            raise MusicFetchFailed("音乐歌单不存在或暂时无法读取")
-        raise MusicFetchFailed("音乐接口返回的数据格式不正确")
-    if not isinstance(payload, list):
-        raise MusicFetchFailed("音乐接口返回的数据格式不正确")
-
-    tracks: list[MusicTrack] = []
-    seen_ids: set[str] = set()
-    for index, item in enumerate(payload):
-        if not isinstance(item, dict):
-            continue
-        audio_url = _to_https(item.get("url") or item.get("src"))
-        lyric_url = _to_https(item.get("lrc") or item.get("lyric"))
-        cover_url = _to_https(item.get("pic") or item.get("cover"))
-        raw_id = _track_id(audio_url) or _track_id(lyric_url)
-        track_id = str(item.get("id") or raw_id or f"track-{index + 1}")
-        video_id = (videos or {}).get(track_id, "")
-        if track_id in seen_ids:
-            track_id = f"{track_id}-{index + 1}"
-        seen_ids.add(track_id)
-        title = str(item.get("name") or item.get("title") or "").strip()
-        artist = _normalize_artist(item.get("artist") or item.get("author"))
-        tracks.append(
-            MusicTrack(
-                id=track_id,
-                title=title or "未知歌曲",
-                artist=artist or "未知歌手",
-                cover_url=cover_url,
-                audio_url=audio_url,
-                lyric_url=lyric_url,
-                video_id=video_id,
-            )
-        )
-    return tracks
-
-
-def _create_client(settings: Settings) -> httpx.Client:
-    return httpx.Client(
-        timeout=settings.music_fetch_timeout_seconds,
-        follow_redirects=True,
-        headers={"User-Agent": "wapl-blog/1.0"},
-    )
-
-
-def _fetch_payload(settings: Settings) -> object:
-    params = {
-        "server": "netease",
-        "type": "playlist",
-        "id": settings.music_playlist_id,
-    }
-    # httpx 的超时只针对单次读写，这里再限制总时长，防止上游一点点地返回数据。
-    deadline = time.monotonic() + settings.music_fetch_timeout_seconds
-    body = bytearray()
-    try:
-        with (
-            _create_client(settings) as client,
-            client.stream("GET", settings.music_api_base_url, params=params) as response,
-        ):
-            if response.status_code == 429:
-                raise MusicRateLimited()
-            if response.status_code >= 400:
-                logger.warning("外部音乐接口返回状态码 %s", response.status_code)
-                raise MusicFetchFailed("音乐接口返回异常，请稍后再试")
-            for chunk in response.iter_bytes():
-                body += chunk
-                if len(body) > _MAX_RESPONSE_BYTES:
-                    raise MusicFetchFailed("音乐接口返回的数据过大")
-                if time.monotonic() > deadline:
-                    raise MusicFetchFailed("音乐接口请求超时，请稍后再试")
-    except httpx.TimeoutException as exc:
-        raise MusicFetchFailed("音乐接口请求超时，请稍后再试") from exc
-    except (httpx.HTTPError, httpx.InvalidURL) as exc:
-        logger.warning("请求外部音乐接口失败：%s", type(exc).__name__)
-        raise MusicFetchFailed("无法连接音乐接口，请稍后再试") from exc
-
-    try:
-        return json.loads(bytes(body))
-    except ValueError as exc:
-        raise MusicFetchFailed("音乐接口返回了无法解析的数据") from exc
+def get_track_lyric(settings: Settings, track_id: str) -> str:
+    """歌词很少变化，取到一次后一直使用本地副本；没有歌词时返回空字符串。"""
+    _require_track(settings, track_id)
+    saved = store.load_lyric(settings, track_id)
+    if saved is not None:
+        return saved
+    text = _lookup(settings, track_id, sources.netease_lyric, sources.backup_lyric)
+    if text.strip():
+        store.save_lyric(settings, track_id, text)
+    return text

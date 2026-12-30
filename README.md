@@ -212,7 +212,8 @@ python -m app.cli promote-admin --email existing@example.com
 | `SMTP_STARTTLS` | `false` | 是否使用 STARTTLS；不能与 `SMTP_SSL` 同时开启 |
 | `SMTP_SSL` | `false` | 是否使用 SMTP over SSL |
 | `SMTP_TIMEOUT_SECONDS` | `10` | SMTP 超时时间 |
-| `MUSIC_API_BASE_URL` | `https://api.injahow.cn/meting/` | Meting 兼容接口地址 |
+| `MUSIC_NETEASE_BASE_URL` | `https://music.163.com` | 网易云地址，歌单、歌词和播放地址优先从这里直接获取 |
+| `MUSIC_API_BASE_URL` | `https://api.injahow.cn/meting/` | 直连失败时的备用接口（Meting 兼容），留空则不使用 |
 | `MUSIC_PLAYLIST_ID` | `17943739323` | 音乐歌单 ID，请替换为自己的歌单 |
 | `MUSIC_FETCH_TIMEOUT_SECONDS` | `10` | 音乐接口请求超时时间 |
 | `MUSIC_CACHE_SECONDS` | `300` | 歌单缓存时间；设为 0 可关闭缓存 |
@@ -284,7 +285,7 @@ Remove-Item Env:RUN_DB_TESTS
 - 不要把 `.env`、`backend/uploads/`、`backend/data/`、`frontend/node_modules/`、`frontend/dist/` 提交到 Git。
 - 定期备份 PostgreSQL 和上传目录；上线前实际验证一次恢复流程。
 - 图片上传仅用于站点内容，请限制上传大小并关注磁盘占用；需要更高安全性时可在上传后重新编码图片。
-- 音乐功能依赖第三方 Meting 接口，接口不可用时可替换为自建服务或修改 `MUSIC_API_BASE_URL`。
+- 音乐由后端直连网易云获取，歌单和歌词会在 `uploads/cache/music` 保留副本；直连失败时使用 `MUSIC_API_BASE_URL` 指定的备用接口。这些都不是官方开放接口，规则变化时可能需要调整。
 - 邮箱验证码、登录和验证码发送已有基础频率限制；如果站点公开到公网，建议结合反向代理 / 网关增加全局限流和监控。
 
 ## 贡献

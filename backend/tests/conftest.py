@@ -43,6 +43,7 @@ os.environ.update(
     SMTP_PORT="1",
     SMTP_USERNAME="",
     SMTP_PASSWORD="",
+    MUSIC_NETEASE_BASE_URL="http://127.0.0.1:1",
     MUSIC_API_BASE_URL="http://127.0.0.1:1/",
     SESSION_COOKIE_SECURE="false",
     ALLOWED_ORIGINS="http://127.0.0.1:5173",

@@ -7,7 +7,7 @@ import { findLyricIndex, parseLrc } from '../utils/lrc.js'
 const PREFERENCES_KEY = 'wapl:music'
 const MAX_CONSECUTIVE_FAILURES = 3
 const FAILURE_TTL = 10 * 60 * 1000
-// 歌词比音频长出这么多秒，说明上游只给了试听片段。
+// 完整时长（或歌词）比音频长出这么多秒，说明上游只给了试听片段。
 const PREVIEW_GAP = 20
 const NETWORK_ERROR = '网络异常，点击重试'
 const INTERACTIVE =
@@ -83,6 +83,8 @@ export const useMusicStore = defineStore('music', () => {
   // 访客是否希望正在播放；加载失败换歌时沿用，暂停状态不会突然出声。
   let playRequested = false
   let pendingSeek = 0
+  // 上次因播放地址失效而续播的位置，同一处再失败就不再重试。
+  let resumedAt = -1
   let stopped = false
 
   const currentTrack = computed(
@@ -111,11 +113,11 @@ export const useMusicStore = defineStore('music', () => {
     return Boolean(track) && previewTrackIds.has(track.id)
   }
 
-  // 时长和歌词先后到达，两边到齐后才能判断。
+  // 接口没有给完整时长时，用最后一句歌词的时间代替；时长和歌词先后到达。
   function detectPreview() {
-    const lastLine = lyricLines.value.at(-1)
-    if (!currentTrackId.value || !duration.value || !lastLine) return
-    if (lastLine.time - duration.value > PREVIEW_GAP) {
+    const fullLength = currentTrack.value?.duration || lyricLines.value.at(-1)?.time
+    if (!duration.value || !fullLength) return
+    if (fullLength - duration.value > PREVIEW_GAP) {
       previewTrackIds.add(currentTrackId.value)
     }
   }
@@ -264,8 +266,16 @@ export const useMusicStore = defineStore('music', () => {
       waitForNetwork()
       return
     }
+    // 播放地址有时效，听到一半或暂停很久后会失效：重新取地址，从断开处继续。
+    const position = currentTime.value
+    if (duration.value && Math.abs(position - resumedAt) > 1) {
+      void switchToTrack(track.id, { playAfter: playRequested, startAt: position })
+      resumedAt = position
+      return
+    }
     markFailed(track.id)
-    consecutiveFailures += 1
+    // 会员歌曲没有音源属于正常情况，不算网络问题。
+    if (!track.vip) consecutiveFailures += 1
     if (
       consecutiveFailures >= MAX_CONSECUTIVE_FAILURES ||
       !playableTracks.value.length
@@ -421,6 +431,7 @@ export const useMusicStore = defineStore('music', () => {
     if (!isTrackAvailable(track)) return false
     loadId += 1
     loadFailed = false
+    resumedAt = -1
     networkError.value = false
     pendingSeek = startAt
     currentTrackId.value = trackId

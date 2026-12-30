@@ -123,7 +123,7 @@
                 <span>{{ track.artist }}</span>
               </span>
               <span v-if="!music.isTrackAvailable(track)" class="track-flag">
-                {{ track.audio_url ? '播放失败，点击重试' : '无音源' }}
+                {{ unavailableText(track) }}
               </span>
               <span v-else-if="music.isPreview(track)" class="track-flag">试听片段</span>
             </button>
@@ -164,6 +164,11 @@ const loading = computed(
 
 function markCoverBroken(trackId) {
   brokenCovers.add(trackId)
+}
+
+function unavailableText(track) {
+  if (track.vip) return '会员歌曲，暂无音源'
+  return track.audio_url ? '播放失败，点击重试' : '无音源'
 }
 
 function showCurrentTrack() {

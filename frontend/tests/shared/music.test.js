@@ -92,6 +92,44 @@ describe('试听片段', () => {
     setDuration(181)
     expect(full.isPreview(full.currentTrack)).toBe(false)
   })
+
+  it('没有歌词时用接口给出的完整时长判断', async () => {
+    stubNetwork('')
+    const music = useMusicStore()
+    await music.initialize()
+    await flushPromises()
+    music.tracks[0].duration = 180
+    setDuration(30)
+    expect(music.isPreview(music.currentTrack)).toBe(true)
+  })
+})
+
+describe('播放失败', () => {
+  it('播放地址过期时从断开处继续，同一处再失败才换歌', async () => {
+    stubNetwork('')
+    const music = useMusicStore()
+    await music.initialize()
+    await flushPromises()
+    await music.togglePlay()
+    const load = vi.spyOn(audio, 'load')
+    setDuration(200)
+    const listenTo = (seconds) => {
+      audio.currentTime = seconds
+      audio.dispatchEvent(new Event('timeupdate'))
+    }
+    listenTo(90)
+    audio.dispatchEvent(new Event('error'))
+    await flushPromises()
+    expect(load).toHaveBeenCalledTimes(1)
+    expect(music.isTrackAvailable(music.currentTrack)).toBe(true)
+    setDuration(200)
+    expect(audio.currentTime).toBe(90)
+
+    audio.dispatchEvent(new Event('error'))
+    await flushPromises()
+    expect(load).toHaveBeenCalledTimes(1)
+    expect(music.failedTrackIds.has('1')).toBe(true)
+  })
 })
 
 describe('完整版视频', () => {
