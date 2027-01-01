@@ -210,5 +210,22 @@ async function toggle(user) {
   .user-search {
     flex: 1 0 100%;
   }
+  /* 名字和邮箱占满整行，日期和按钮在下一行。 */
+  .admin-page .admin-list .admin-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .admin-page .user-main {
+    grid-column: 1 / -1;
+  }
+  .admin-page .admin-row .admin-row-dates {
+    grid-row: 2;
+    grid-column: 1;
+    padding-left: calc(var(--avatar-size, 36px) + var(--sp-3));
+  }
+  .admin-page .admin-row .admin-row-actions {
+    grid-row: 2;
+    grid-column: 2;
+    margin: 0;
+  }
 }
 </style>
