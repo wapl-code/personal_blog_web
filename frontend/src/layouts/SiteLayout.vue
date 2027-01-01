@@ -91,10 +91,17 @@ watch(
 .site-sky {
   position: absolute;
   inset: 0;
+  /* 换图请用 tools/set_background.py，会同时生成电脑版和手机版。 */
   background:
     linear-gradient(180deg, rgba(10, 16, 36, 0.1), rgba(10, 16, 36, 0.34)),
-    url('/home-bg-together.jpg') center / cover no-repeat;
+    var(--sky-image, url('/home-bg.webp')) center / cover no-repeat;
   pointer-events: none;
+}
+/* 竖屏只看得到画面中间，用裁好的小图；条件与 index.html 的预加载一致。 */
+@media (max-aspect-ratio: 3/4) {
+  .site-sky {
+    --sky-image: url('/home-bg-phone.webp');
+  }
 }
 /* 首页展示画面；其他页面以内容为主，背景退后。 */
 .site-sky::after {

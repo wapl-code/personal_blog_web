@@ -219,6 +219,15 @@ python -m app.cli promote-admin --email existing@example.com
 | `MUSIC_CACHE_SECONDS` | `300` | 歌单缓存时间；设为 0 可关闭缓存 |
 | `MUSIC_VIDEOS` | 默认歌单中两首试听歌曲 | 试听歌曲对应的 B 站视频，格式 `歌曲ID:BV号`，多个用逗号分隔 |
 
+## 更换背景图
+
+首页背景需要电脑版、手机版和分享图三个尺寸，用脚本一次生成（支持 JPG、PNG、WebP）：
+
+```bash
+backend/.venv/Scripts/python.exe tools/set_background.py 新图片的路径   # Windows
+backend/.venv/bin/python tools/set_background.py 新图片的路径           # Linux
+```
+
 ## 生产部署
 
 完整的 Nginx、systemd、HTTPS、备份与上线检查步骤见 [docs/deployment.md](docs/deployment.md)，`deploy/` 目录提供了可直接参考的示例文件。
