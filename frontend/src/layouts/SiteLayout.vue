@@ -7,6 +7,15 @@
           <img src="/dafeiyu-160.webp" alt="" width="32" height="32" decoding="async" />
           <strong>{{ siteStore.siteTitle }}</strong>
         </RouterLink>
+        <button
+          type="button"
+          class="icon-btn"
+          aria-label="搜索"
+          aria-haspopup="dialog"
+          @click="searchOpen = true"
+        >
+          <AppIcon name="search" :size="20" />
+        </button>
       </header>
       <Transition name="backdrop">
         <div
@@ -22,6 +31,7 @@
         :narrow="narrow"
         @close="drawerOpen = false"
         @navigate="closeAfterNavigation"
+        @search="searchOpen = true"
       />
       <main ref="main" class="site-main" tabindex="-1" :inert="drawerOpen">
         <RouterView />
@@ -29,6 +39,7 @@
       <MobileDock v-if="narrow" :open="drawerOpen" :inert="drawerOpen" @more="drawerOpen = true" />
     </div>
     <TrackVideo v-if="musicStore.videoTrack" />
+    <SearchPalette v-if="searchOpen" @close="searchOpen = false" />
   </div>
 </template>
 
@@ -37,10 +48,12 @@ import { defineAsyncComponent, nextTick, onBeforeUnmount, ref, watch } from 'vue
 import { useRoute } from 'vue-router'
 import MobileDock from '../components/MobileDock.vue'
 import Sidebar from '../components/Sidebar.vue'
+import AppIcon from '../components/ui/AppIcon.vue'
 import { useAuthStore } from '../stores/auth.js'
 import { useMusicStore } from '../stores/music.js'
 import { useSiteStore } from '../stores/site.js'
 
+const SearchPalette = defineAsyncComponent(() => import('../components/SearchPalette.vue'))
 const TrackVideo = defineAsyncComponent(() => import('../components/TrackVideo.vue'))
 
 const route = useRoute()
@@ -49,6 +62,7 @@ const musicStore = useMusicStore()
 const siteStore = useSiteStore()
 const main = ref(null)
 const drawerOpen = ref(false)
+const searchOpen = ref(false)
 
 // 与样式中的 900px 断点一致：窄屏时侧栏是抽屉，关闭后不能再获得焦点。
 const narrowQuery = window.matchMedia('(max-width: 900px)')
@@ -66,8 +80,26 @@ async function closeAfterNavigation() {
   main.value?.focus({ preventScroll: true })
 }
 
+// Ctrl+K（Mac 为 ⌘K）打开或关闭搜索；其他弹窗打开时不抢。
+function onKeydown(event) {
+  if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return
+  if (event.key.toLowerCase() !== 'k') return
+  event.preventDefault()
+  if (event.repeat) return
+  if (searchOpen.value) {
+    searchOpen.value = false
+  } else if (!document.querySelector('[aria-modal="true"]')) {
+    drawerOpen.value = false
+    searchOpen.value = true
+  }
+}
+
 narrowQuery.addEventListener('change', updateNarrow)
-onBeforeUnmount(() => narrowQuery.removeEventListener('change', updateNarrow))
+window.addEventListener('keydown', onKeydown)
+onBeforeUnmount(() => {
+  narrowQuery.removeEventListener('change', updateNarrow)
+  window.removeEventListener('keydown', onKeydown)
+})
 
 watch(() => route.fullPath, closeAfterNavigation)
 
@@ -139,6 +171,8 @@ watch(
     display: flex;
     flex: none;
     align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-3);
     height: 56px;
     padding: 0 var(--sp-4);
     border-bottom: 1px solid var(--line);

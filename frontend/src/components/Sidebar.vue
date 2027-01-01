@@ -1,7 +1,11 @@
 <template>
   <div
     class="sidebar-wrap"
-    :class="{ collapsed: isCollapsed, 'mobile-open': props.mobileOpen }"
+    :class="{
+      collapsed: isCollapsed,
+      'mobile-open': props.mobileOpen,
+      'is-night': route.path !== '/'
+    }"
     :inert="props.narrow && !props.mobileOpen"
   >
     <nav ref="panel" v-tilt="0" class="sidebar" tabindex="-1" aria-label="站点导航">
@@ -11,6 +15,18 @@
           <img src="/dafeiyu-160.webp" alt="" width="36" height="36" decoding="async" />
           <strong class="label">{{ siteStore.siteTitle }}</strong>
         </RouterLink>
+        <button
+          v-if="!props.narrow"
+          type="button"
+          class="icon-btn search-open"
+          title="搜索（Ctrl + K）"
+          aria-label="搜索"
+          aria-haspopup="dialog"
+          aria-keyshortcuts="Control+K Meta+K"
+          @click="emit('search')"
+        >
+          <AppIcon name="search" />
+        </button>
         <button
           type="button"
           class="icon-btn mobile-close"
@@ -184,8 +200,9 @@ const props = defineProps({
   // 窄屏时侧栏是抽屉：关闭后不可聚焦，也不使用收起状态。
   narrow: { type: Boolean, default: false }
 })
-// close 只关闭抽屉；navigate 表示点了链接，关闭后焦点应移到正文。
-const emit = defineEmits(['close', 'navigate'])
+// close 只关闭抽屉；navigate 表示点了链接，关闭后焦点应移到正文；
+// search 打开全站搜索。
+const emit = defineEmits(['close', 'navigate', 'search'])
 
 const route = useRoute()
 const router = useRouter()
@@ -356,7 +373,7 @@ async function handleLogout() {
   border-radius: var(--r-md);
   color: var(--text-2);
   font-size: 14px;
-  font-weight: 500;
+  font-weight: var(--fw-medium);
   text-decoration: none;
   white-space: nowrap;
   transition: background var(--dur-1) ease, color var(--dur-1) ease;
@@ -412,7 +429,7 @@ async function handleLogout() {
 }
 .now-text strong {
   font-size: var(--fs-sm);
-  font-weight: 500;
+  font-weight: var(--fw-medium);
 }
 .now-text span {
   color: var(--text-3);
@@ -483,7 +500,7 @@ async function handleLogout() {
   border-radius: var(--r-md);
   color: var(--text-1);
   font-size: 14px;
-  font-weight: 500;
+  font-weight: var(--fw-medium);
   text-decoration: none;
   transition: background var(--dur-1) ease;
   --avatar-size: 28px;
@@ -550,6 +567,9 @@ async function handleLogout() {
 .collapsed .now-playing {
   flex-direction: column;
   padding: var(--sp-1);
+}
+.collapsed .sidebar-head {
+  flex-direction: column;
 }
 .collapsed .account {
   flex-direction: column;
@@ -667,8 +687,10 @@ async function handleLogout() {
 }
 .sidebar-art::before {
   inset: -10px;
-  background: url('/cloud-600.webp') 50% 42% / cover no-repeat;
+  /* 由 tools/build_sidebar_art.py 生成，鸭子坐在菜单下面。 */
+  background: url('/sidebar-sky.webp') 50% 0 / cover no-repeat;
   content: '';
+  transition: filter var(--dur-3) ease;
 }
 .sidebar[data-tilt] .sidebar-art::before {
   translate: calc(var(--tilt-x) * -16px) calc(var(--tilt-y) * -16px);
@@ -779,7 +801,7 @@ async function handleLogout() {
 }
 .nav-item.active {
   background: none;
-  font-weight: 600;
+  font-weight: var(--fw-bold);
 }
 .nav-item.active .nav-icon {
   background: linear-gradient(150deg, #fff, rgba(255, 255, 255, 0.7));
@@ -799,7 +821,7 @@ async function handleLogout() {
   box-shadow: 0 8px 22px rgba(6, 10, 26, 0.34);
   color: #14263f;
   font-size: var(--fs-sm);
-  font-weight: 500;
+  font-weight: var(--fw-medium);
   pointer-events: none;
   transform: translateY(-50%);
   white-space: nowrap;
@@ -866,6 +888,81 @@ async function handleLogout() {
 .collapsed {
   width: 76px;
 }
+/* ---------- 入夜：首页以外云层变暗、文字反白，视线留给正文 ---------- */
+.is-night .sidebar {
+  --text-1: #f5f7fc;
+  --text-2: rgba(238, 242, 252, 0.9);
+  --text-3: rgba(232, 238, 252, 0.78);
+  --line: rgba(255, 255, 255, 0.16);
+  --accent: #ffc58f;
+  background: #141d38;
+}
+.is-night .sidebar-art::before {
+  filter: brightness(0.56) saturate(0.9);
+}
+.is-night .sidebar-art::after {
+  background: linear-gradient(
+    90deg,
+    rgba(16, 26, 66, 0.72),
+    rgba(20, 32, 80, 0.56) 50%,
+    rgba(24, 38, 92, 0.4)
+  );
+}
+.is-night .dock-glass {
+  --liquid-tone: brightness(0.86) saturate(1.2);
+  border-color: rgba(255, 255, 255, 0.2);
+  background: linear-gradient(
+    100deg,
+    rgba(255, 255, 255, 0.08),
+    rgba(255, 255, 255, 0.03) 60%,
+    rgba(255, 255, 255, 0.06)
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 12px 28px rgba(6, 10, 26, 0.3);
+}
+.is-night .nav-list {
+  --fluid-tone: rgba(255, 255, 255, 0.1);
+}
+.is-night .nav-pill {
+  border-color: rgba(255, 255, 255, 0.24);
+  background: linear-gradient(100deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.08));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    0 4px 14px rgba(6, 10, 26, 0.26);
+}
+.is-night .nav-item {
+  text-shadow: 0 0 8px rgba(8, 13, 32, 0.9), 0 0 3px rgba(8, 13, 32, 0.7);
+}
+.is-night .nav-icon,
+.is-night .nav-item.active .nav-icon {
+  border-color: rgba(255, 255, 255, 0.2);
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.07));
+}
+.is-night .nav-item:active .nav-icon {
+  background: rgba(255, 255, 255, 0.3);
+}
+.is-night :is(.now-playing, .sidebar-foot) {
+  border-color: rgba(255, 255, 255, 0.16);
+  background: rgba(12, 18, 38, 0.56);
+}
+.is-night .sidebar .btn-primary {
+  background: #f5f7fc;
+  color: #0f131a;
+}
+.is-night .sidebar .btn-primary:hover {
+  background: #fff;
+}
+.is-night .sidebar :is(.btn-ghost, .icon-btn):hover:not(:disabled),
+.is-night .account-link:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+.is-night .motion-track {
+  background: rgba(255, 255, 255, 0.26);
+}
+.is-night .motion-switch[aria-checked='true'] .motion-track {
+  background: var(--accent);
+}
 @media (max-height: 760px) {
   .nav-list {
     --row: 36px;
@@ -886,6 +983,7 @@ async function handleLogout() {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .sidebar-art::before,
   .tip-enter-active,
   .tip-leave-active {
     transition: none;
