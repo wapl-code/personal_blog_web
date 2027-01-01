@@ -9,6 +9,10 @@ const MAX_CONSECUTIVE_FAILURES = 3
 const FAILURE_TTL = 10 * 60 * 1000
 // 完整时长（或歌词）比音频长出这么多秒，说明上游只给了试听片段。
 const PREVIEW_GAP = 20
+// 播放中每隔这么久记一次位置（毫秒）。
+const SAVE_INTERVAL = 5000
+// 剩下不到这么多秒就算听完，下次从头开始。
+const NEAR_END = 10
 const NETWORK_ERROR = '网络异常，点击重试'
 const INTERACTIVE =
   'a, button, input, textarea, select, label, summary, [contenteditable]'
@@ -31,6 +35,13 @@ function savePreferences(changes) {
   } catch {
     // 存不下时本次访问内仍然有效。
   }
+}
+
+// 上次听的歌和位置；存储内容可能被改坏，位置不正常就从头开始。
+function readLastPlayed() {
+  const { last } = readPreferences()
+  const position = Number.isFinite(last?.position) ? last.position : 0
+  return { id: last?.id, position: Math.max(0, position) }
 }
 
 function isOffline() {
@@ -85,6 +96,9 @@ export const useMusicStore = defineStore('music', () => {
   let pendingSeek = 0
   // 上次因播放地址失效而续播的位置，同一处再失败就不再重试。
   let resumedAt = -1
+  // 这次加载后真正播放或拖动过才记位置，换歌、重置造成的 0 不会覆盖旧记录。
+  let positionKnown = false
+  let savedAt = 0
   let stopped = false
 
   const currentTrack = computed(
@@ -132,6 +146,15 @@ export const useMusicStore = defineStore('music', () => {
   function setPlayRequested(value, { remember = false } = {}) {
     playRequested = value
     if (remember) savePreferences({ paused: !value })
+  }
+
+  function savePosition() {
+    if (!positionKnown || !currentTrackId.value || !duration.value) return
+    savedAt = Date.now()
+    const nearEnd = duration.value - currentTime.value < NEAR_END
+    savePreferences({
+      last: { id: currentTrackId.value, position: nearEnd ? 0 : currentTime.value }
+    })
   }
 
   function forgetFailure(trackId) {
@@ -221,6 +244,7 @@ export const useMusicStore = defineStore('music', () => {
 
   function handlePause() {
     isPlaying.value = false
+    savePosition()
     // 播完时浏览器也会先触发 pause；其余情况（例如耳机按键）按访客暂停处理。
     if (playRequested && !audio.ended) {
       setPlayRequested(false, { remember: true })
@@ -231,6 +255,11 @@ export const useMusicStore = defineStore('music', () => {
     if (!audio) return
     currentTime.value = audio.currentTime || 0
     updateLyricIndex()
+    if (audio.paused || !duration.value) return
+    // 刚开始播的歌马上记下，之后隔几秒记一次。
+    const due = !positionKnown || Date.now() - savedAt >= SAVE_INTERVAL
+    positionKnown = true
+    if (due) savePosition()
   }
 
   function handleLoadedMetadata() {
@@ -239,7 +268,8 @@ export const useMusicStore = defineStore('music', () => {
     if (duration.value) {
       consecutiveFailures = 0
       if (pendingSeek) {
-        audio.currentTime = Math.min(pendingSeek, duration.value)
+        // 位置超出时长（音源变短或记录有误）时从头开始，免得一播就结束。
+        audio.currentTime = pendingSeek < duration.value ? pendingSeek : 0
         currentTime.value = audio.currentTime
         pendingSeek = 0
       }
@@ -290,7 +320,8 @@ export const useMusicStore = defineStore('music', () => {
     networkError.value = true
     error.value = NETWORK_ERROR
     isPlaying.value = false
-    pendingSeek = currentTime.value
+    // 还没跳到的位置要留着，此时 currentTime 仍是 0。
+    pendingSeek = pendingSeek || currentTime.value
     disarmAutoplay()
   }
 
@@ -432,6 +463,7 @@ export const useMusicStore = defineStore('music', () => {
     loadId += 1
     loadFailed = false
     resumedAt = -1
+    positionKnown = false
     networkError.value = false
     pendingSeek = startAt
     currentTrackId.value = trackId
@@ -462,6 +494,7 @@ export const useMusicStore = defineStore('music', () => {
     lyricRequestId += 1
     loadId += 1
     pendingSeek = 0
+    positionKnown = false
     setPlayRequested(false)
     disarmAutoplay()
     isPlaying.value = false
@@ -505,11 +538,23 @@ export const useMusicStore = defineStore('music', () => {
         return
       }
       const playableIds = playableTracks.value.map((track) => track.id)
-      queue.value = shuffleEnabled.value ? shuffleArray(playableIds) : playableIds
-      // 默认只准备好第一首，等访客自己点播放。
+      const last = readLastPlayed()
+      const resuming = playableIds.includes(last.id)
+      // 随机播放时上次的歌排在最前，其余打乱。
+      queue.value = shuffleEnabled.value
+        ? [
+            ...(resuming ? [last.id] : []),
+            ...shuffleArray(playableIds.filter((trackId) => trackId !== last.id))
+          ]
+        : playableIds
+      // 默认只准备好上次的歌（没有就第一首），等访客自己点播放。
       const autoplay =
         autoplayEnabled.value && !stopped && readPreferences().paused !== true
-      void switchToTrack(queue.value[0], { playAfter: autoplay, autoplay })
+      void switchToTrack(resuming ? last.id : queue.value[0], {
+        playAfter: autoplay,
+        autoplay,
+        startAt: resuming ? last.position : 0
+      })
     } catch (loadError) {
       if (requestId !== playlistRequestId) return
       error.value = errorMessage(loadError, '音乐歌单加载失败，请稍后再试')
@@ -548,6 +593,8 @@ export const useMusicStore = defineStore('music', () => {
 
   /** 清空全部播放状态，登录状态变化时调用；进行中的歌单请求作废。 */
   function reset() {
+    // 浏览器的 pause 事件来得晚，那时歌曲已清空，所以先记下位置。
+    savePosition()
     stop()
     closeVideo()
     previewTrackIds.clear()
@@ -649,6 +696,7 @@ export const useMusicStore = defineStore('music', () => {
     if (!audio || !duration.value) return
     audio.currentTime = Math.min(duration.value, Math.max(0, seconds))
     currentTime.value = audio.currentTime
+    positionKnown = true
     updateLyricIndex()
   }
 
@@ -671,6 +719,7 @@ export const useMusicStore = defineStore('music', () => {
     audio.addEventListener('ended', handleEnded)
     audio.addEventListener('error', handleAudioError)
     window.addEventListener('online', handleOnline)
+    window.addEventListener('pagehide', savePosition)
   }
 
   return {
