@@ -39,10 +39,11 @@ CSRF_HEADERS = {"X-Requested-With": "XMLHttpRequest"}
 
 
 @pytest.fixture
-def music_client(api_client):
+def music_client(request):
+    # 先判断再取 api_client：写成参数的话，跳过之前就会去连接数据库。
     if os.getenv("RUN_DB_TESTS") != "1":
         pytest.skip("需要本地 PostgreSQL")
-    return api_client()
+    return request.getfixturevalue("api_client")()
 
 
 def login(client):

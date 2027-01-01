@@ -38,7 +38,7 @@
 
 | 层次 | 技术 |
 | --- | --- |
-| 前端 | Vue 3、Vite 5、Vue Router 4、Pinia、markdown-it、DOMPurify |
+| 前端 | Vue 3、Vite 6、Vue Router 4、Pinia、markdown-it、DOMPurify |
 | 后端 | Python 3.11+、FastAPI、SQLAlchemy 2、Alembic、Pydantic v2 |
 | 数据库 | PostgreSQL 15+，驱动使用 `psycopg` 3 |
 | 认证 | Argon2 密码哈希、服务端 Session、邮箱验证码 |
@@ -252,16 +252,17 @@ source .venv/bin/activate
 pytest -q
 ```
 
-数据库集成测试会在配置的开发库中创建随机 schema，执行迁移、API 请求和回滚，然后清理该 schema：
+数据库集成测试需要一个专用的测试库，库名必须包含 `test`。测试不会读取 `backend/.env`，只在测试库中创建随机 schema，结束后删除：
 
 ```bash
 # macOS / Linux
-RUN_DB_TESTS=1 pytest -q
+RUN_DB_TESTS=1 TEST_DATABASE_URL=postgresql+psycopg://wapl:change_me@127.0.0.1:5432/wapl_test pytest -q
 
 # Windows PowerShell
 $env:RUN_DB_TESTS = "1"
+$env:TEST_DATABASE_URL = "postgresql+psycopg://wapl:change_me@127.0.0.1:5432/wapl_test"
 pytest -q
-Remove-Item Env:RUN_DB_TESTS
+Remove-Item Env:RUN_DB_TESTS, Env:TEST_DATABASE_URL
 ```
 
 请勿对生产数据库运行集成测试。
