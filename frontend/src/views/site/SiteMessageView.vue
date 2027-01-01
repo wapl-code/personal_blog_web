@@ -83,7 +83,7 @@ const canGoBack = Boolean(window.history.state?.back)
   margin-bottom: var(--sp-2);
   color: var(--text-3);
   font-size: var(--fs-md);
-  font-weight: 500;
+  font-weight: var(--fw-medium);
   font-variant-numeric: tabular-nums;
 }
 .message h1 {

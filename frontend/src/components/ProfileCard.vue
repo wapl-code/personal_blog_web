@@ -221,6 +221,16 @@ onBeforeUnmount(() => {
   .hero-main {
     gap: var(--sp-4);
   }
+  /* 按钮紧跟资料，下面整片留给画面里的人物。 */
+  .hero-body {
+    justify-content: flex-start;
+    gap: var(--sp-4);
+  }
+  .hero-side {
+    flex-flow: row-reverse wrap;
+    align-items: center;
+    justify-content: flex-end;
+  }
   .hero-avatar {
     --avatar-size: 70px;
   }

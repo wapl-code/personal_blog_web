@@ -236,7 +236,7 @@ watch(loading, (value) => {
   flex-direction: column;
   color: var(--text-1);
   font-size: var(--fs-sm);
-  font-weight: 400;
+  font-weight: var(--fw-regular);
   line-height: var(--lh-ui);
 }
 .moment + .moment {

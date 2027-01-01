@@ -43,7 +43,7 @@ const initial = computed(() => characters.value[0]?.toUpperCase() || '?')
   background: var(--surface-3);
   color: var(--text-1);
   font-size: calc(var(--avatar-size, 40px) * 0.4);
-  font-weight: 600;
+  font-weight: var(--fw-bold);
   line-height: 1;
   object-fit: cover;
 }

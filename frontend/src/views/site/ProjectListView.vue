@@ -45,9 +45,7 @@
               v-bind="mediaImage(project.cover_url, { desktop: 560, phone: 92 })"
               @error="brokenCovers.add(project.id)"
             />
-            <span v-else class="frame-fallback" aria-hidden="true">
-              {{ initial(project.title) }}
-            </span>
+            <CoverArt v-else :seed="project.title" />
           </div>
           <div class="project-text">
             <h2>
@@ -114,6 +112,7 @@ import { listProjects } from '../../api/projects.js'
 import ListPager from '../../components/ListPager.vue'
 import LoadError from '../../components/LoadError.vue'
 import AppIcon from '../../components/ui/AppIcon.vue'
+import CoverArt from '../../components/ui/CoverArt.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import PageHeader from '../../components/ui/PageHeader.vue'
 import { usePagedList } from '../../composables/usePagedList.js'
@@ -147,10 +146,6 @@ const hasCovers = computed(() => projects.value.some(showsCover))
 
 function showsCover(project) {
   return Boolean(project.cover_url) && !brokenCovers.has(project.id)
-}
-
-function initial(title) {
-  return [...String(title || '').trim()][0]?.toUpperCase() || '·'
 }
 
 function linksOf(project) {

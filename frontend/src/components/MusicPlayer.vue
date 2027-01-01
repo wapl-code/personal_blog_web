@@ -44,6 +44,7 @@
 
       <LyricsDisplay
         v-if="variant === 'compact'"
+        class="lyrics"
         :lines="music.lyricTexts"
         :current="music.currentLyricIndex"
         :loading="music.lyricState === 'loading'"
@@ -82,7 +83,7 @@
         </button>
         <button
           type="button"
-          class="icon-btn skip"
+          class="icon-btn skip previous"
           title="上一首"
           aria-label="上一首"
           @click="music.playPrevious()"
@@ -394,6 +395,42 @@ onMounted(() => {
   }
   .is-full .cover {
     width: 112px;
+  }
+}
+/* 手机首页只留一行，歌词和进度在音乐页看。 */
+@media (max-width: 600px) {
+  .is-compact {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--sp-2) var(--sp-3);
+    align-items: center;
+  }
+  .is-compact > * {
+    grid-column: 1 / -1;
+  }
+  .is-compact > .now:not(:only-child) {
+    grid-column: 1;
+  }
+  .is-compact > .controls {
+    grid-row: 1;
+    grid-column: 2;
+    gap: var(--sp-1);
+    margin: 0;
+  }
+  .is-compact
+    :is(.lyrics, .progress-row, .full-version, .previous, .controls .icon-btn:not(.skip)) {
+    display: none;
+  }
+  .is-compact .now {
+    gap: var(--sp-3);
+  }
+  .is-compact .cover {
+    width: 48px;
+    height: 48px;
+  }
+  .is-compact .play {
+    width: 44px;
+    height: 44px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

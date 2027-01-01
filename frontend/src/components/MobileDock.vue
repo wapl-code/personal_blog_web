@@ -132,7 +132,7 @@ const activeIndex = computed(() => {
   background: none;
   color: var(--text-1);
   font-size: var(--fs-xs);
-  font-weight: 500;
+  font-weight: var(--fw-medium);
   line-height: 1.2;
   text-decoration: none;
   -webkit-tap-highlight-color: transparent;

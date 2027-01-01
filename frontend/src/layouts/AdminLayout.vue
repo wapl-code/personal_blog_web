@@ -169,7 +169,7 @@ async function handleLogout() {
   border-radius: var(--r-md);
   color: var(--text-2);
   font-size: 14px;
-  font-weight: 500;
+  font-weight: var(--fw-medium);
   text-decoration: none;
   white-space: nowrap;
   transition: background var(--dur-1) ease, color var(--dur-1) ease;
@@ -229,7 +229,7 @@ async function handleLogout() {
   min-width: 0;
   overflow: hidden;
   font-size: 14px;
-  font-weight: 500;
+  font-weight: var(--fw-medium);
   text-overflow: ellipsis;
   white-space: nowrap;
 }

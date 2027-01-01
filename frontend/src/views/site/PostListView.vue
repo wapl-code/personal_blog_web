@@ -81,7 +81,7 @@
                 v-bind="mediaImage(post.cover_url, { desktop: featured && index === 0 ? 760 : 560, phone: 92 })"
                 @error="markCoverBroken(post.id)"
               />
-              <span v-else class="frame-fallback" aria-hidden="true">{{ initial(post.title) }}</span>
+              <CoverArt v-else :seed="post.title" />
             </span>
 
             <div class="post-text tilt-layer">
@@ -120,6 +120,7 @@ import { listPosts, listTags } from '../../api/posts.js'
 import ListPager from '../../components/ListPager.vue'
 import LoadError from '../../components/LoadError.vue'
 import PostFilters from '../../components/PostFilters.vue'
+import CoverArt from '../../components/ui/CoverArt.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import PageHeader from '../../components/ui/PageHeader.vue'
 import { usePagedList } from '../../composables/usePagedList.js'
@@ -183,10 +184,6 @@ watch(
 
 function markCoverBroken(postId) {
   brokenCovers.add(postId)
-}
-
-function initial(title) {
-  return [...String(title || '').trim()][0]?.toUpperCase() || '·'
 }
 
 function openPost(event, post) {

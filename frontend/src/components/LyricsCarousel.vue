@@ -226,7 +226,7 @@ onBeforeUnmount(() => {
   color: var(--text-2);
   cursor: pointer;
   font-size: clamp(24px, 5.6cqw, 36px);
-  font-weight: 600;
+  font-weight: var(--fw-bold);
   line-height: 1.4;
   opacity: calc(0.84 - var(--distance) * 0.05);
   overflow-wrap: anywhere;

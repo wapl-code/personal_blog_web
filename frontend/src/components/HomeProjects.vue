@@ -25,7 +25,7 @@
               decoding="async"
               @error="broken.add(project.id)"
             />
-            <span v-else class="frame-fallback" aria-hidden="true">{{ initial(project.title) }}</span>
+            <CoverArt v-else :seed="project.title" />
           </span>
           <span class="project-text tilt-layer">
             <strong class="clamp-1">{{ project.title }}</strong>
@@ -47,6 +47,7 @@ import { morphCover } from '../router/viewTransition.js'
 import { mediaUrl } from '../utils/media.js'
 import { isPlainClick } from '../utils/preview.js'
 import AppIcon from './ui/AppIcon.vue'
+import CoverArt from './ui/CoverArt.vue'
 
 const MAX_TAGS = 3
 
@@ -58,10 +59,6 @@ const broken = reactive(new Set())
 
 function flyCover(event) {
   if (isPlainClick(event)) morphCover(event.currentTarget.querySelector('.frame img'))
-}
-
-function initial(title) {
-  return [...String(title || '').trim()][0]?.toUpperCase() || '·'
 }
 
 function meta(project) {

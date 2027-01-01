@@ -91,7 +91,7 @@ const visibleLines = computed(() => {
 }
 .lyrics-track p.active {
   color: var(--accent);
-  font-weight: 600;
+  font-weight: var(--fw-bold);
 }
 .lyrics-message {
   display: flex;

@@ -32,7 +32,7 @@ defineProps({
 .empty-title {
   color: var(--text-1);
   font-size: var(--fs-md);
-  font-weight: 600;
+  font-weight: var(--fw-bold);
 }
 .empty-state p {
   max-width: 32em;

@@ -11,7 +11,7 @@
   </div>
   <div v-else>
     <h1 class="auth-title">登记一个小站账号</h1>
-    <p class="auth-lead">先确认邮箱，再留下暗号。</p>
+    <p class="auth-lead">登记后就能看到全部文章、照片和音乐，只需要一个邮箱。</p>
 
     <form class="auth-form" novalidate @submit.prevent="submit">
       <div class="field">
@@ -49,7 +49,7 @@
             {{ codeButtonText }}
           </button>
         </div>
-        <p v-if="sent" class="field-hint">验证码已发送，请查收邮箱。</p>
+        <p v-if="sent" class="field-hint">验证码已发送。没收到的话，看看垃圾邮件箱。</p>
       </div>
 
       <div class="field">

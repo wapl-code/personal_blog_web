@@ -59,7 +59,7 @@ describe('HomeArticles', () => {
     expect(wrapper.findAll('.row')).toHaveLength(3)
     expect(wrapper.findAll('.row-cover')).toHaveLength(2)
     await wrapper.get('.lead img').trigger('error')
-    expect(wrapper.get('.lead .frame-fallback').text()).toBe('文')
+    expect(wrapper.find('.lead .cover-art').exists()).toBe(true)
     expect(mountArticles(articles.slice(0, 1)).find('.rows').exists()).toBe(false)
   })
 

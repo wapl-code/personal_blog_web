@@ -289,6 +289,9 @@ loadWhenOpen(canUseMembers, slides, photoWall)
   .home-block {
     padding: var(--sp-4);
   }
+  .home-player {
+    padding: var(--sp-3);
+  }
   .home-gallery {
     aspect-ratio: 4 / 3;
   }

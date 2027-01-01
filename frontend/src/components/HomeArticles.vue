@@ -14,7 +14,7 @@
           v-bind="mediaImage(lead.cover_url, { desktop: 480, phone: 90 })"
           @error="broken.add(lead.id)"
         />
-        <span v-else class="frame-fallback" aria-hidden="true">{{ initial(lead.title) }}</span>
+        <CoverArt v-else :seed="lead.title" />
       </span>
       <span class="lead-text tilt-layer">
         <h3 class="clamp-2">{{ lead.title }}</h3>
@@ -61,6 +61,7 @@ import { morphCover } from '../router/viewTransition.js'
 import { formatDate } from '../utils/date.js'
 import { mediaImage, mediaUrl } from '../utils/media.js'
 import { isPlainClick } from '../utils/preview.js'
+import CoverArt from './ui/CoverArt.vue'
 
 const props = defineProps({
   articles: { type: Array, required: true }
@@ -69,10 +70,6 @@ const props = defineProps({
 const broken = reactive(new Set())
 const lead = computed(() => props.articles[0])
 const rest = computed(() => props.articles.slice(1))
-
-function initial(title) {
-  return [...String(title || '').trim()][0]?.toUpperCase() || '·'
-}
 
 // 封面飞到详情页；用新标签页打开时当前页面不动，不需要。
 function flyCover(event) {

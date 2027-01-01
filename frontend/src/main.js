@@ -69,4 +69,10 @@ watch(
 app.mount('#app')
 
 // 中文字体的规则表较大，单独加载，不阻塞首屏；失败时使用系统字体。
-import('misans/lib/Normal/MiSansVF.min.css').catch(() => {})
+import('misans/lib/Normal/MiSansVF.min.css')
+  .then(() => document.fonts.load("330 15px 'MiSans VF'", '的'))
+  .then((fonts) => {
+    // 字重按字体调整，见 styles/tokens.css。
+    if (fonts.length) document.documentElement.dataset.font = 'misans'
+  })
+  .catch(() => {})

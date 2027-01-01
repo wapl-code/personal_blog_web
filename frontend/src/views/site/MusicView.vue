@@ -324,7 +324,7 @@ watch(activeTab, async () => {
   white-space: nowrap;
 }
 .track-meta strong {
-  font-weight: 500;
+  font-weight: var(--fw-medium);
 }
 .track-meta span {
   color: var(--text-3);

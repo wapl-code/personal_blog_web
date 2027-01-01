@@ -161,7 +161,7 @@
   font-style: italic;
 }
 .markdown-body .hljs-strong {
-  font-weight: 600;
+  font-weight: var(--fw-bold);
 }
 .markdown-body hr {
   height: 1px;
@@ -188,7 +188,7 @@
 .markdown-body th {
   border-bottom-color: var(--line-strong);
   color: var(--text-1);
-  font-weight: 600;
+  font-weight: var(--fw-bold);
 }
 @media (prefers-reduced-motion: reduce) {
   .markdown-body a,

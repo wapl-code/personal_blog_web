@@ -60,7 +60,7 @@ const emit = defineEmits(['retry'])
 .is-error li strong {
   min-width: 0;
   color: var(--text-1);
-  font-weight: 500;
+  font-weight: var(--fw-medium);
 }
 .is-error .btn {
   margin-top: var(--sp-3);

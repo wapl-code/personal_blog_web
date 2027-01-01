@@ -44,7 +44,7 @@
   background: transparent;
   color: var(--text-1);
   font-size: 14px;
-  font-weight: 500;
+  font-weight: var(--fw-medium);
   line-height: 1.2;
   text-decoration: none;
   white-space: nowrap;
@@ -163,7 +163,7 @@
 .field-label {
   color: var(--text-2);
   font-size: var(--fs-sm);
-  font-weight: 500;
+  font-weight: var(--fw-medium);
   line-height: var(--lh-ui);
 }
 .input {
@@ -281,18 +281,6 @@ textarea.input {
 .zoom-parent:hover .frame.is-zoom > img {
   transform: scale(1.03);
 }
-/* 没有封面时的占位：标题首字压在素色底上。 */
-.frame-fallback {
-  display: grid;
-  width: 100%;
-  height: 100%;
-  place-items: center;
-  background: linear-gradient(160deg, var(--surface-3), var(--surface-1));
-  color: rgba(255, 255, 255, 0.24);
-  font-size: var(--fs-xl);
-  font-weight: 600;
-}
-
 /* 大段文字用的夜色纸，比玻璃卡片更实。 */
 .sheet {
   padding: var(--sp-7);
@@ -394,7 +382,7 @@ a.tag:hover {
   background: transparent;
   color: var(--text-2);
   font-size: 14px;
-  font-weight: 500;
+  font-weight: var(--fw-medium);
   transition: background var(--dur-1) ease, color var(--dur-1) ease;
 }
 .segmented > button:hover {

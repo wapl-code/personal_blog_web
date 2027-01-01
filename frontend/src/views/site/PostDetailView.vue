@@ -316,7 +316,7 @@ onBeforeUnmount(() => {
   transform: translateX(3px);
 }
 .post-sibling strong {
-  font-weight: 500;
+  font-weight: var(--fw-medium);
   line-height: 1.6;
 }
 @container reading (min-width: 900px) {

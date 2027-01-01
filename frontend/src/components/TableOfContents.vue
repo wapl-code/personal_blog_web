@@ -147,7 +147,7 @@ onBeforeUnmount(() => {
   border: none;
   background: transparent;
   color: var(--text-1);
-  font-weight: 500;
+  font-weight: var(--fw-medium);
   text-align: left;
 }
 .toc-toggle:focus-visible {
@@ -157,7 +157,7 @@ onBeforeUnmount(() => {
   margin-left: auto;
   color: var(--text-3);
   font-size: var(--fs-sm);
-  font-weight: 400;
+  font-weight: var(--fw-regular);
   font-variant-numeric: tabular-nums;
 }
 .toc-chevron {
