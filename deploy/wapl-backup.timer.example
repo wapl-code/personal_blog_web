@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily wapl blog backup
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+RandomizedDelaySec=10m
+# 到点时服务器关着，开机后补做。
+Persistent=true
+
+[Install]
+WantedBy=timers.target

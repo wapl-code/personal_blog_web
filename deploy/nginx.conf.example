@@ -18,10 +18,7 @@ server {
 
     client_max_body_size 12m;
 
-    add_header X-Content-Type-Options nosniff always;
-    add_header Referrer-Policy strict-origin-when-cross-origin always;
-    # HTTPS 稳定后再开启 HSTS：
-    # add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    include /etc/nginx/snippets/wapl-security-headers.conf;
 
     gzip on;
     gzip_vary on;
@@ -39,17 +36,19 @@ server {
         proxy_http_version 1.1;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-For $remote_addr;
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_read_timeout 120s;
     }
 
     location /assets/ {
         try_files $uri =404;
+        include /etc/nginx/snippets/wapl-security-headers.conf;
         add_header Cache-Control "public, max-age=31536000, immutable";
     }
 
     location = /index.html {
+        include /etc/nginx/snippets/wapl-security-headers.conf;
         add_header Cache-Control "no-cache";
     }
 

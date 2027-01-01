@@ -20,13 +20,13 @@
 - PostgreSQL 17（如果从本机 PG17 转储恢复，生产最好保持同一大版本）；
 - Nginx、Certbot。
 
-> 当前工作区还有大量未提交改动。正式部署前，请先检查 `git status`、提交稳定版本，再在服务器拉取该提交，避免直接部署一份不可复现的工作区。
+> 正式部署前，请先检查 `git status`、提交稳定版本，再在服务器拉取该提交，避免直接部署一份不可复现的工作区。
 
 ## 0.1 备案未完成时先按 IP 部署
 
 如果服务器在中国大陆，域名备案还没下号，可以先部署并通过公网 IP 调试：
 
-- Nginx 使用 [deploy/nginx-ip.conf.example](../deploy/nginx-ip.conf.example)，只监听 `80`，不绑定域名、不申请证书；
+- Nginx 使用 [deploy/nginx-ip.conf.example](../deploy/nginx-ip.conf.example)，只监听 `80`，不绑定域名、不申请证书；安全响应头文件同样要先复制，见第 7 节；
 - 安全组先开放 `22` 和 `80`；
 - 访问地址为 `http://服务器公网IP`；
 - `backend/.env` 临时使用：
@@ -170,6 +170,7 @@ chmod 600 .env
 - `ALLOWED_ORIGINS=https://你的域名`：写请求会校验 Origin，前后端必须同源；
 - `UPLOAD_DIR`：持久化上传目录；
 - `SMTP_*`：真实邮件服务商配置。QQ 邮箱示例见 `.env.production.example`；
+- `GUESTBOOK_NOTIFY_EMAIL`：可选，有新留言时通知的邮箱，每小时最多 6 封；
 - `MUSIC_PLAYLIST_ID`：网易云歌单。上线后确认服务器能直连网易云：
   `curl -s "https://music.163.com/api/v6/playlist/detail?id=歌单ID" | head -c 200`，
   返回内容里有 `"code":200` 即可；连不上时会自动改用 `MUSIC_API_BASE_URL` 备用接口。
@@ -211,6 +212,14 @@ curl http://127.0.0.1:8000/api/ready
 
 ## 7. Nginx 与 HTTPS
 
+先安装安全响应头，再启用站点配置：
+
+```bash
+sudo cp deploy/nginx-security-headers.conf /etc/nginx/snippets/wapl-security-headers.conf
+```
+
+其中的内容安全策略（CSP）只允许加载本站脚本。以后更新代码时，如果这个文件有变化，要重新复制并重载 Nginx。
+
 模板见 `deploy/nginx.conf.example`。主要要点：
 
 - 前端静态根目录指向 `/srv/wapl-blog/frontend/dist`；
@@ -233,7 +242,7 @@ sudo systemctl reload nginx
 
 ## 8. SMTP
 
-开发环境的 Mailpit 不能用于生产。正式环境需要：
+访客要注册才能看到内容，而注册依赖验证码邮件：**SMTP 没配好，就没有人能注册。** 开发环境的 Mailpit 不能用于生产。正式环境需要：
 
 - 邮件服务商提供的 SMTP host、端口、用户名、密码/授权码；
 - 根据服务商选择 STARTTLS 或 SSL；
@@ -265,7 +274,7 @@ sudo ufw enable
 
 不要对外暴露 PostgreSQL 的 `5432` 和 uvicorn 的 `8000`。
 
-## 10. 备份
+## 10. 备份与定期清理
 
 至少备份：
 
@@ -273,15 +282,38 @@ sudo ufw enable
 2. `backend/uploads/`：媒体和头像；
 3. 最好再保留 `backend/.env` 和 Nginx 配置的加密备份。
 
-示例备份命令：
+前两项用 `deploy/` 里的脚本每天自动完成，默认存到 `/var/backups/wapl`，保留 14 天。同时安装每天清理过期登录会话、验证码和限流记录的定时任务：
 
 ```bash
-sudo mkdir -p /var/backups/wapl
-sudo -u postgres pg_dump -Fc wapl_blog > /var/backups/wapl/wapl_blog-$(date +%F).dump
-sudo tar czf /var/backups/wapl/uploads-$(date +%F).tar.gz -C /srv/wapl-blog/backend uploads
+cd /srv/wapl-blog
+sudo install -m 700 deploy/backup.sh /usr/local/sbin/wapl-backup
+for name in wapl-backup wapl-cleanup; do
+  sudo cp deploy/$name.service.example /etc/systemd/system/$name.service
+  sudo cp deploy/$name.timer.example /etc/systemd/system/$name.timer
+done
+sudo systemctl daemon-reload
+sudo systemctl enable --now wapl-backup.timer wapl-cleanup.timer
 ```
 
-上线前要实际恢复一次备份，确认不是只生成了文件却无法还原。
+马上各运行一次，确认能成功：
+
+```bash
+sudo systemctl start wapl-backup.service wapl-cleanup.service
+sudo journalctl -u wapl-backup -u wapl-cleanup -n 20 --no-pager
+sudo ls -lh /var/backups/wapl
+systemctl list-timers 'wapl-*'
+```
+
+备份和网站在同一台服务器上，硬盘坏了会一起丢失，请定期下载一份到别处。
+
+上线前要实际恢复一次，确认不是只生成了文件却无法还原。下面恢复到一个临时库，不影响线上数据：
+
+```bash
+sudo -u postgres createdb wapl_restore_check
+sudo sh -c 'runuser -u postgres -- pg_restore --no-owner -d wapl_restore_check < "$(ls -t /var/backups/wapl/wapl_blog-*.dump | head -1)"'
+sudo -u postgres psql -d wapl_restore_check -c 'SELECT count(*) FROM posts'
+sudo -u postgres dropdb wapl_restore_check
+```
 
 ## 11. 上线验证清单
 
@@ -295,6 +327,8 @@ sudo tar czf /var/backups/wapl/uploads-$(date +%F).tar.gz -C /srv/wapl-blog/back
 - [ ] 留言提交、审核、回复
 - [ ] 服务器重启后 systemd 自动拉起后端
 - [ ] HTTPS 证书自动续期
+- [ ] `curl -sI https://你的域名/` 能看到 `Content-Security-Policy`
+- [ ] `systemctl list-timers 'wapl-*'` 列出备份和清理两个任务
 - [ ] 备份文件可恢复
 
 ## 12. 后续更新

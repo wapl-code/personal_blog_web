@@ -1,0 +1,11 @@
+[Unit]
+Description=Purge expired wapl blog sessions, codes and rate limits
+After=postgresql.service
+
+[Service]
+Type=oneshot
+User=waplblog
+Group=waplblog
+WorkingDirectory=/srv/wapl-blog/backend
+ExecStart=/srv/wapl-blog/backend/.venv/bin/python -m app.cli cleanup
+Nice=10

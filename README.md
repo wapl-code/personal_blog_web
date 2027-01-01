@@ -11,13 +11,14 @@
 ### 站点内容
 
 - **首页**：个人资料、状态标签、社交链接、文章卡片与首页轮播图
-- **文章**：Markdown 正文、标签、摘要、封面、草稿 / 发布状态
+- **文章**：Markdown 正文、标签、摘要、封面、草稿 / 定时 / 发布状态
 - **项目**：项目介绍、演示地址、仓库地址、封面、排序
 - **动态**：文字 + 最多 9 张图片，按发布时间展示
 - **照片墙**：最多 36 张图片，支持排序
 - **音乐**：通过 Meting 兼容接口读取歌单，支持歌词展示
 - **关于**：由后台维护的 Markdown 页面
-- **留言板**：登录用户提交留言，管理员审核与回复
+- **留言板**：登录用户提交留言，管理员审核与回复，可邮件提醒
+- **全站搜索**：`Ctrl + K` 搜索文章、项目和页面
 
 ### 账号与权限
 
@@ -28,10 +29,11 @@
 
 ### 管理后台
 
-- 文章、项目、动态的增删改查与发布状态
+- 文章、项目、动态的增删改查与发布状态；文章支持定时发布，保留最近 30 个历史版本
 - 媒体库：上传 JPG / PNG / WebP / GIF，自动生成 WebP 缩略图
 - 首页轮播图与照片墙管理
 - 留言审核、回复与删除
+- 用户列表、搜索、停用与启用
 - 站点设置：标题、简介、头像、社交链接、状态标签、关于页 Markdown
 
 ## 技术栈
@@ -212,6 +214,7 @@ python -m app.cli promote-admin --email existing@example.com
 | `SMTP_STARTTLS` | `false` | 是否使用 STARTTLS；不能与 `SMTP_SSL` 同时开启 |
 | `SMTP_SSL` | `false` | 是否使用 SMTP over SSL |
 | `SMTP_TIMEOUT_SECONDS` | `10` | SMTP 超时时间 |
+| `GUESTBOOK_NOTIFY_EMAIL` | 空 | 有新留言时通知的邮箱，每小时最多 6 封；留空不通知 |
 | `MUSIC_NETEASE_BASE_URL` | `https://music.163.com` | 网易云地址，歌单、歌词和播放地址优先从这里直接获取 |
 | `MUSIC_API_BASE_URL` | `https://api.injahow.cn/meting/` | 直连失败时的备用接口（Meting 兼容），留空则不使用 |
 | `MUSIC_PLAYLIST_ID` | `17943739323` | 音乐歌单 ID，请替换为自己的歌单 |
@@ -293,7 +296,7 @@ Remove-Item Env:RUN_DB_TESTS, Env:TEST_DATABASE_URL
 - 管理员账号只通过 CLI 创建或提升，不要把管理员注册开放给普通用户。
 - 生产环境务必使用 HTTPS、`SESSION_COOKIE_SECURE=true` 和精确的 `ALLOWED_ORIGINS`。
 - 不要把 `.env`、`backend/uploads/`、`backend/data/`、`frontend/node_modules/`、`frontend/dist/` 提交到 Git。
-- 定期备份 PostgreSQL 和上传目录；上线前实际验证一次恢复流程。
+- 定期备份 PostgreSQL 和上传目录（`deploy/` 提供每日备份和清理的定时任务）；上线前实际验证一次恢复流程。
 - 图片上传仅用于站点内容，请限制上传大小并关注磁盘占用；需要更高安全性时可在上传后重新编码图片。
 - 音乐由后端直连网易云获取，歌单和歌词会在 `uploads/cache/music` 保留副本；直连失败时使用 `MUSIC_API_BASE_URL` 指定的备用接口。这些都不是官方开放接口，规则变化时可能需要调整。
 - 邮箱验证码、登录和验证码发送已有基础频率限制；如果站点公开到公网，建议结合反向代理 / 网关增加全局限流和监控。
@@ -303,7 +306,7 @@ Remove-Item Env:RUN_DB_TESTS, Env:TEST_DATABASE_URL
 欢迎提交 Issue 和 Pull Request。建议：
 
 - 每个 PR 聚焦一个明确的问题；
-- 后端改动至少运行 `pytest -q`，前端改动运行 `npm run build` 确认可构建；
+- 后端改动至少运行 `pytest -q`，前端改动运行 `npm test` 和 `npm run build`；提交后 GitHub Actions 会运行全部测试，包括数据库测试；
 - 修改表结构时同时提交 Alembic 迁移；
 - 不要提交任何真实密码、密钥、邮箱或上传文件。
 

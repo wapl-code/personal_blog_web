@@ -1,0 +1,13 @@
+[Unit]
+Description=Back up wapl blog database and uploads
+After=postgresql.service
+
+[Service]
+Type=oneshot
+# 需要时取消注释并修改。
+# Environment=DB_NAME=wapl_blog
+# Environment=UPLOAD_DIR=/srv/wapl-blog/backend/uploads
+# Environment=BACKUP_DIR=/var/backups/wapl
+# Environment=KEEP_DAYS=14
+ExecStart=/bin/sh /usr/local/sbin/wapl-backup
+Nice=10
