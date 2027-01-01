@@ -195,8 +195,28 @@ const music = useMusicStore()
 
 const { items, isActive } = useNavItems()
 
+const COLLAPSED_KEY = 'wapl:sidebar'
+
+// 隐私模式下 localStorage 会抛错，此时只在本次访问内有效。
+function readCollapsed() {
+  try {
+    return window.localStorage.getItem(COLLAPSED_KEY) === 'collapsed'
+  } catch {
+    return false
+  }
+}
+
+function saveCollapsed(value) {
+  try {
+    window.localStorage.setItem(COLLAPSED_KEY, value ? 'collapsed' : 'open')
+  } catch {
+    // 存不下时不影响使用。
+  }
+}
+
 const panel = ref(null)
-const collapsed = ref(false)
+const collapsed = ref(readCollapsed())
+watch(collapsed, saveCollapsed)
 const isCollapsed = computed(() => collapsed.value && !props.narrow)
 const loggingOut = ref(false)
 const user = computed(() => authStore.user)

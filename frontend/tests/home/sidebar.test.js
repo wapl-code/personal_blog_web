@@ -35,6 +35,16 @@ describe('Sidebar', () => {
     expect(pillIndex(wrapper)).toBe(activeIndex(wrapper))
   })
 
+  it('记住收起状态，下次打开仍然收起', async () => {
+    const { wrapper } = await mountAt('/')
+    expect(wrapper.get('.sidebar-wrap').classes()).not.toContain('collapsed')
+    await wrapper.get('.toggle').trigger('click')
+    wrapper.unmount()
+    const again = await mountAt('/')
+    expect(again.wrapper.get('.sidebar-wrap').classes()).toContain('collapsed')
+    localStorage.clear()
+  })
+
   it('当前页不在导航里时不显示玻璃片', async () => {
     const { wrapper } = await mountAt('/nope')
     expect(wrapper.find('.nav-pill').exists()).toBe(false)
