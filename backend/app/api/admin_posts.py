@@ -8,7 +8,15 @@ from app.api.params import DbId, PageParam, PageSizeParam
 from app.core.errors import api_error
 from app.db.session import SessionDep
 from app.schemas.common import CleanText
-from app.schemas.posts import PostDetail, PostListResponse, PostStatus, PostUpsert
+from app.schemas.posts import (
+    PostDetail,
+    PostListResponse,
+    PostRevisionDetail,
+    PostRevisionListResponse,
+    PostStatus,
+    PostUpsert,
+)
+from app.services.post_revisions import get_revision, list_revisions
 from app.services.posts import (
     PostSlugConflict,
     PostStale,
@@ -48,6 +56,22 @@ def get_admin_post(
     if post is None:
         raise api_error(404, "POST_NOT_FOUND", "文章不存在")
     return to_post_detail(session, post)
+
+
+@router.get("/{post_id}/revisions", response_model=PostRevisionListResponse)
+def get_post_revisions(post_id: DbId, session: SessionDep) -> PostRevisionListResponse:
+    """最近被覆盖的版本，新的在前；文章不存在时为空。"""
+    return PostRevisionListResponse(items=list_revisions(session, post_id))
+
+
+@router.get("/{post_id}/revisions/{revision_id}", response_model=PostRevisionDetail)
+def get_post_revision(
+    post_id: DbId, revision_id: DbId, session: SessionDep
+) -> PostRevisionDetail:
+    revision = get_revision(session, post_id, revision_id)
+    if revision is None:
+        raise api_error(404, "REVISION_NOT_FOUND", "这个历史版本已经不在了")
+    return revision
 
 
 @router.post("", response_model=PostDetail, status_code=status.HTTP_201_CREATED)

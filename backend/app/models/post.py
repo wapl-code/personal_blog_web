@@ -77,6 +77,24 @@ class Post(Base):
     )
 
 
+class PostRevision(Base):
+    """保存文章时被覆盖的内容。"""
+
+    __tablename__ = "post_revisions"
+    __table_args__ = (Index("ix_post_revisions_post_id", "post_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    post_id: Mapped[int] = mapped_column(
+        ForeignKey("posts.id", name="fk_post_revisions_post_id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    summary: Mapped[str] = mapped_column(String(500), nullable=False)
+    content_md: Mapped[str] = mapped_column(Text, nullable=False)
+    # 这一版当时保存的时间。
+    saved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
 class Tag(Base):
     __tablename__ = "tags"
     __table_args__ = (UniqueConstraint("name", name="uq_tags_name"),)

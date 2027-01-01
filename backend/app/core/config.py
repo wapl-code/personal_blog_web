@@ -3,7 +3,8 @@ from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
 
-from pydantic import Field, SecretStr
+from email_validator import EmailNotValidError, validate_email
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _MUSIC_VIDEO_PATTERN = re.compile(r"\s*(\d+)\s*:\s*(BV[0-9A-Za-z]{10})\s*", re.ASCII)
@@ -40,6 +41,8 @@ class Settings(BaseSettings):
     smtp_starttls: bool = False
     smtp_ssl: bool = False
     smtp_timeout_seconds: float = Field(default=10.0, gt=0, le=60)
+    # 收到新留言时通知的邮箱，留空表示不通知。
+    guestbook_notify_email: str = ""
     upload_dir: Path = Path(__file__).resolve().parents[2] / "uploads"
     max_upload_bytes: int = Field(
         default=8 * 1024 * 1024, ge=1024, le=50 * 1024 * 1024
@@ -53,6 +56,17 @@ class Settings(BaseSettings):
     music_cache_seconds: int = Field(default=300, ge=0, le=3600)
     # 只能试听的歌曲对应的 B 站视频：歌曲 ID:BV 号，多个用逗号分隔。
     music_videos: str = "2082229673:BV1V9dABuEQ4,101820:BV1modgBJEEN"
+
+    @field_validator("guestbook_notify_email")
+    @classmethod
+    def check_notify_email(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            return ""
+        try:
+            return validate_email(value, check_deliverability=False).normalized
+        except EmailNotValidError as exc:
+            raise ValueError("邮箱格式不正确") from exc
 
     @property
     def allowed_origin_set(self) -> set[str]:

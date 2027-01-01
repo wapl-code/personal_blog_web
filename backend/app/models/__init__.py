@@ -5,7 +5,7 @@ from app.models.auth import AuthRateLimit, AuthSession, EmailCode, User
 from app.models.guestbook import GuestbookMessage
 from app.models.media import HomeSlide, Media, PhotoWallItem
 from app.models.moment import Moment, MomentImage
-from app.models.post import Post, Tag
+from app.models.post import Post, PostRevision, Tag
 from app.models.project import Project
 from app.models.site import Site
 
@@ -21,6 +21,7 @@ __all__ = [
     "MomentImage",
     "PhotoWallItem",
     "Post",
+    "PostRevision",
     "Project",
     "Site",
     "Tag",

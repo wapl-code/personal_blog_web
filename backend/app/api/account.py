@@ -1,14 +1,24 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, Response, UploadFile, status
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    File,
+    Response,
+    UploadFile,
+    status,
+)
 from fastapi.responses import FileResponse
 
 from app.api.deps import (
     get_current_auth,
     get_current_user,
+    get_email_sender,
     get_settings,
     verify_request_source,
 )
+from app.api.notifications import notify_new_message
 from app.api.params import DbId, PageParam, PageSizeParam
 from app.api.rate_limits import enforce_rate_limit
 from app.core.config import Settings
@@ -38,6 +48,7 @@ from app.services.account import (
     update_display_name,
 )
 from app.services.auth import AuthenticatedSession
+from app.services.email import SmtpEmailSender
 from app.services.guestbook import (
     GuestbookEmpty,
     delete_message,
@@ -205,6 +216,9 @@ def update_own_guestbook(
     payload: GuestbookCreate,
     current_user: Annotated[User, Depends(get_current_user)],
     session: SessionDep,
+    settings: Annotated[Settings, Depends(get_settings)],
+    sender: Annotated[SmtpEmailSender, Depends(get_email_sender)],
+    background: BackgroundTasks,
 ) -> GuestbookMessageSummary:
     message = get_own_message(
         session, current_user.id, message_id, for_update=True
@@ -215,7 +229,10 @@ def update_own_guestbook(
         updated = update_own_message(session, message, payload.content)
     except GuestbookEmpty as exc:
         raise api_error(400, "GUESTBOOK_EMPTY", "留言内容不能为空") from exc
-    return to_message_summary(updated)
+    summary = to_message_summary(updated)
+    # 修改后要重新审核，也提醒一次。
+    notify_new_message(background, session, settings, sender, updated)
+    return summary
 
 
 @router.delete(

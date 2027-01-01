@@ -1,10 +1,17 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, BackgroundTasks, Depends, status
 
-from app.api.deps import get_current_user, verify_request_source
+from app.api.deps import (
+    get_current_user,
+    get_email_sender,
+    get_settings,
+    verify_request_source,
+)
+from app.api.notifications import notify_new_message
 from app.api.params import PageParam, PageSizeParam
 from app.api.rate_limits import enforce_rate_limit
+from app.core.config import Settings
 from app.core.errors import api_error
 from app.db.session import SessionDep
 from app.models import User
@@ -13,6 +20,7 @@ from app.schemas.guestbook import (
     GuestbookListResponse,
     GuestbookMessageSummary,
 )
+from app.services.email import SmtpEmailSender
 from app.services.guestbook import (
     create_message,
     list_public_messages,
@@ -59,6 +67,9 @@ def create_guestbook_message(
     payload: GuestbookCreate,
     current_user: Annotated[User, Depends(get_current_user)],
     session: SessionDep,
+    settings: Annotated[Settings, Depends(get_settings)],
+    sender: Annotated[SmtpEmailSender, Depends(get_email_sender)],
+    background: BackgroundTasks,
 ) -> GuestbookMessageSummary:
     user_id = current_user.id
     if not payload.content:
@@ -72,4 +83,6 @@ def create_guestbook_message(
             window_seconds=window_seconds,
         )
     message = create_message(session, user_id, payload.content)
-    return to_message_summary(message)
+    summary = to_message_summary(message)
+    notify_new_message(background, session, settings, sender, message)
+    return summary

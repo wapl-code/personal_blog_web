@@ -4,6 +4,7 @@ from sqlalchemy import ColumnElement, Text, cast, exists, or_, select
 from sqlalchemy.orm import Session
 
 from app.models import HomeSlide, Moment, MomentImage, PhotoWallItem, Post, Project, Site
+from app.services.posts import is_readable
 
 _MAX_LISTED_USAGES = 5
 
@@ -81,7 +82,7 @@ def is_media_public(session: Session, media_id: int, sections: frozenset[str]) -
     if "posts" in sections:
         conditions.append(
             exists().where(
-                Post.status == "published",
+                is_readable(),
                 _mentions(media_id, Post.cover_url, Post.content_md),
             )
         )

@@ -1,4 +1,4 @@
-from datetime import UTC, datetime, timedelta
+from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
@@ -6,9 +6,6 @@ from pydantic import BaseModel, Field, field_validator
 from app.schemas.common import CleanText, Markdown, Slug, Summary, Title, UtcDatetime, WebUrl
 
 PostStatus = Literal["draft", "published"]
-
-# 容忍电脑与服务器之间的时钟误差。
-_FUTURE_TOLERANCE = timedelta(minutes=5)
 
 
 class PostUpsert(BaseModel):
@@ -20,16 +17,10 @@ class PostUpsert(BaseModel):
     tags: list[CleanText] = Field(default_factory=list, max_length=20)
     status: PostStatus = "draft"
     # 不传或为空时：首次发布取当前时间，之后保持不变。
+    # 晚于当前时间表示定时发布，到时间后读者才能看到。
     published_at: UtcDatetime | None = None
     # 编辑器读到的 updated_at；传入后与当前值不一致就拒绝保存。
     expected_updated_at: UtcDatetime | None = None
-
-    @field_validator("published_at")
-    @classmethod
-    def reject_future(cls, value: datetime | None) -> datetime | None:
-        if value is not None and value > datetime.now(UTC) + _FUTURE_TOLERANCE:
-            raise ValueError("发布时间不能晚于当前时间")
-        return value
 
     @field_validator("tags")
     @classmethod
@@ -74,6 +65,23 @@ class PostDetail(PostSummary):
     # 只在公开接口返回：previous 是更早的一篇，next 是更新的一篇。
     previous: PostLink | None = None
     next: PostLink | None = None
+
+
+class PostRevisionSummary(BaseModel):
+    id: int
+    title: str
+    saved_at: datetime
+    # 正文字数，方便辨认是哪一版。
+    length: int
+
+
+class PostRevisionDetail(PostRevisionSummary):
+    summary: str
+    content_md: str
+
+
+class PostRevisionListResponse(BaseModel):
+    items: list[PostRevisionSummary]
 
 
 class PostListResponse(BaseModel):

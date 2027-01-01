@@ -5,6 +5,7 @@ from sqlalchemy import func, select
 from app.api.deps import require_reader
 from app.db.session import SessionDep
 from app.models import Post, Tag
+from app.services.posts import is_readable
 
 router = APIRouter(
     prefix="/tags",
@@ -29,7 +30,7 @@ def get_tags(session: SessionDep) -> TagListResponse:
     rows = session.execute(
         select(Tag.name, count)
         .join(Tag.posts)
-        .where(Post.status == "published")
+        .where(is_readable())
         .group_by(Tag.id)
         .order_by(count.desc(), Tag.name)
     )

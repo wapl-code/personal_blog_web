@@ -15,6 +15,7 @@ from app.api.admin_photo_wall import router as admin_photo_wall_router
 from app.api.admin_posts import router as admin_posts_router
 from app.api.admin_projects import router as admin_projects_router
 from app.api.admin_site import router as admin_site_router
+from app.api.admin_users import router as admin_users_router
 from app.api.auth import router as auth_router
 from app.api.guestbook import router as guestbook_router
 from app.api.home_slides import router as home_slides_router
@@ -71,6 +72,7 @@ ROUTERS = (
     admin_moments_router,
     guestbook_router,
     admin_guestbook_router,
+    admin_users_router,
     account_router,
 )
 
@@ -85,7 +87,7 @@ def create_app(settings: Settings) -> FastAPI:
     application = FastAPI(
         title="wapl 的小站 API",
         description="wapl 的小站后端接口",
-        version="0.13.0",
+        version="0.14.0",
         lifespan=lifespan,
         **docs,
     )

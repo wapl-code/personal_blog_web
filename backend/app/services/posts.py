@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session, defer, selectinload
 from app.models import Post, Tag
 from app.models.post import post_tags
 from app.schemas.posts import PostDetail, PostLink, PostSummary, PostUpsert
+from app.services.post_revisions import keep_revision
 
 # 事务级咨询锁编号：同一时间只允许一个请求增删文章标签。
 _TAG_LOCK_KEY = 730_001
@@ -32,6 +33,14 @@ class PostSlugConflict(Exception):
 
 class PostStale(Exception):
     pass
+
+
+def is_readable() -> ColumnElement[bool]:
+    """读者能看到的文章：已发布，并且到了发布时间。"""
+    return and_(
+        Post.status == "published",
+        or_(Post.published_at.is_(None), Post.published_at <= datetime.now(UTC)),
+    )
 
 
 def _reading_minutes() -> ColumnElement[int]:
@@ -137,6 +146,12 @@ def update_post(session: Session, post: Post, data: PostUpsert) -> Post:
     _lock_tags(session)
     if _slug_taken(session, data.slug, exclude_id=post.id):
         raise PostSlugConflict()
+    if (post.title, post.summary, post.content_md) != (
+        data.title,
+        data.summary,
+        data.content_md,
+    ):
+        keep_revision(session, post)
     post.title = data.title
     post.slug = data.slug
     post.summary = data.summary
@@ -173,9 +188,7 @@ def get_post(
 
 
 def get_published_post(session: Session, slug: str) -> Post | None:
-    return session.scalar(
-        _post_query().where(Post.slug == slug, Post.status == "published")
-    )
+    return session.scalar(_post_query().where(Post.slug == slug, is_readable()))
 
 
 def _list_posts(
@@ -220,7 +233,7 @@ def list_published_posts(
     session: Session, page: int, page_size: int, *, q: str = "", tag: str = ""
 ) -> tuple[list[PostSummary], int]:
     matches, ranking = _search(q)
-    conditions = [Post.status == "published", *matches]
+    conditions = [is_readable(), *matches]
     tag = " ".join(tag.split())
     if tag:
         conditions.append(Post.tags.any(func.lower(Tag.name) == func.lower(tag)))
@@ -259,7 +272,7 @@ def _neighbours(session: Session, post: Post) -> tuple[PostLink | None, PostLink
         return None, None
     position = tuple_(Post.published_at, Post.id)
     current = tuple_(post.published_at, post.id)
-    query = select(Post.title, Post.slug).where(Post.status == "published").limit(1)
+    query = select(Post.title, Post.slug).where(is_readable()).limit(1)
     older = session.execute(
         query.where(position < current).order_by(Post.published_at.desc(), Post.id.desc())
     ).first()

@@ -3,7 +3,7 @@
 import os
 import threading
 import time
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 
 import pytest
 from sqlalchemy import event, func, select, text
@@ -300,7 +300,7 @@ def test_version_is_compared_after_waiting_for_a_concurrent_save(posts_client, d
     assert current["content_md"] == "先到的保存"
 
 
-def test_published_at_can_be_backdated_but_not_set_in_the_future(posts_client):
+def test_published_at_can_be_backdated_and_is_kept(posts_client):
     client = posts_client
     login(client, "admin@example.com")
     post = create_post(
@@ -324,24 +324,12 @@ def test_published_at_can_be_backdated_but_not_set_in_the_future(posts_client):
     corrected = published_at(status="published", published_at="2021-01-02T03:04:05Z")
     assert corrected == datetime(2021, 1, 2, 3, 4, 5, tzinfo=UTC)
 
-    now = datetime.now(UTC)
-    for value in (now + timedelta(minutes=10), now + timedelta(days=400)):
-        response = update_post(
-            client, post["id"], status="published", published_at=value.isoformat()
-        )
-        assert response.status_code == 422
-    # 允许几分钟的时钟误差。
-    slightly_ahead = now + timedelta(minutes=2)
-    assert (
-        published_at(status="published", published_at=slightly_ahead.isoformat())
-        == slightly_ahead
-    )
-
     # 首次发布仍然取当前时间，文章按发布时间排序。
     create_post(client, "older", status="published", published_at="2019-01-01T00:00:00Z")
+    now = datetime.now(UTC)
     fresh = create_post(client, "fresh", status="published")
     assert datetime.fromisoformat(fresh["published_at"]) >= now
-    assert slugs(client.get("/api/posts")) == ["old-post", "fresh", "older"]
+    assert slugs(client.get("/api/posts")) == ["fresh", "old-post", "older"]
 
 
 @pytest.mark.parametrize(
