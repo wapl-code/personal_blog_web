@@ -69,4 +69,4 @@ watch(
 app.mount('#app')
 
 // 中文字体的规则表较大，单独加载，不阻塞首屏；失败时使用系统字体。
-import('./styles/misans.css').catch(() => {})
+import('misans/lib/Normal/MiSansVF.min.css').catch(() => {})

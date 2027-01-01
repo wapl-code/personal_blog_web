@@ -35,10 +35,10 @@
   --success: #86c9a4;
   --success-soft: rgba(134, 201, 164, 0.13);
 
-  /* MiSans 从 CDN 按需加载，未到达或加载失败时使用系统中文字体。 */
-  --font-sans: 'Inter', 'MiSans', 'PingFang SC', 'HarmonyOS Sans SC', 'Microsoft YaHei',
+  /* MiSans 由本站提供，按用到的字分段加载；未到达时使用系统中文字体。 */
+  --font-sans: 'Inter', 'MiSans VF', 'PingFang SC', 'HarmonyOS Sans SC', 'Microsoft YaHei',
     'Noto Sans CJK SC', 'Noto Sans SC', system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, Consolas, 'MiSans', 'PingFang SC',
+  --font-mono: 'JetBrains Mono', ui-monospace, Consolas, 'MiSans VF', 'PingFang SC',
     'Microsoft YaHei', monospace;
 
   --fs-xs: 12px;
