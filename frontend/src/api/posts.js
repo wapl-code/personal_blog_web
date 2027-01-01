@@ -26,6 +26,15 @@ export function getAdminPost(postId) {
   return apiRequest(`/api/admin/posts/${postId}`)
 }
 
+/** 最近被覆盖的版本，新的在前：{ items: [{ id, title, saved_at, length }] } */
+export function listPostRevisions(postId) {
+  return apiRequest(`/api/admin/posts/${postId}/revisions`)
+}
+
+export function getPostRevision(postId, revisionId) {
+  return apiRequest(`/api/admin/posts/${postId}/revisions/${revisionId}`)
+}
+
 export function createPost(payload) {
   return apiRequest('/api/admin/posts', { method: 'POST', body: payload })
 }

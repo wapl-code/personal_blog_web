@@ -58,7 +58,8 @@
         <div class="admin-row-main">
           <div class="admin-row-head">
             <h2 class="clamp-2">{{ post.title }}</h2>
-            <span class="badge" :class="{ 'is-success': post.status === 'published' }">
+            <span v-if="isScheduled(post)" class="badge is-accent">定时发布</span>
+            <span v-else class="badge" :class="{ 'is-success': post.status === 'published' }">
               {{ statusLabel(post.status) }}
             </span>
             <span v-if="post.tags.length" class="admin-tags">
@@ -72,7 +73,11 @@
         </div>
         <div class="admin-row-dates">
           <span>更新于 {{ formatDate(post.updated_at) }}</span>
-          <span v-if="post.published_at">发布于 {{ formatDate(post.published_at) }}</span>
+          <span v-if="post.published_at">{{
+            isScheduled(post)
+              ? `${formatDateTime(post.published_at)} 发布`
+              : `发布于 ${formatDate(post.published_at)}`
+          }}</span>
         </div>
         <div class="admin-row-actions">
           <RouterLink
@@ -114,9 +119,9 @@ import LoadError from '../../components/LoadError.vue'
 import AppIcon from '../../components/ui/AppIcon.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import { usePagedList } from '../../composables/usePagedList.js'
-import { formatDate } from '../../utils/date.js'
+import { formatDate, formatDateTime } from '../../utils/date.js'
 import ActionError from './ActionError.vue'
-import { confirmDelete } from './helpers.js'
+import { confirmDelete, isScheduled } from './helpers.js'
 
 const STATUS_OPTIONS = [
   { label: '全部', value: '' },
@@ -180,7 +185,7 @@ function statusLabel(status) {
 }
 
 async function removePost(post) {
-  const publicPath = post.status === 'published' ? `/posts/${post.slug}` : ''
+  const publicPath = post.status === 'published' && !isScheduled(post) ? `/posts/${post.slug}` : ''
   if (!confirmDelete(`《${post.title}》`, publicPath)) return
   deletingId.value = post.id
   actionError.value = ''

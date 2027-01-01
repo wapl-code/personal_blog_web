@@ -89,6 +89,7 @@ const navItems = [
   { label: '照片墙', icon: 'globe', to: '/admin/photo-wall' },
   { label: '动态', icon: 'moment', to: '/admin/moments' },
   { label: '留言', icon: 'message', to: '/admin/guestbook' },
+  { label: '用户', icon: 'user', to: '/admin/users' },
   { label: '站点设置', icon: 'settings', to: '/admin/settings' }
 ]
 

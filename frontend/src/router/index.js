@@ -22,6 +22,7 @@ const AdminProjectEditorView = () =>
   import('../views/admin/AdminProjectEditorView.vue')
 const AdminProjectsView = () => import('../views/admin/AdminProjectsView.vue')
 const AdminSettingsView = () => import('../views/admin/AdminSettingsView.vue')
+const AdminUsersView = () => import('../views/admin/AdminUsersView.vue')
 const ForgotPasswordView = () => import('../views/auth/ForgotPasswordView.vue')
 const GuestbookView = () => import('../views/site/GuestbookView.vue')
 const LoginView = () => import('../views/auth/LoginView.vue')
@@ -163,6 +164,12 @@ export const routes = [
         name: 'admin-guestbook',
         component: AdminGuestbookView,
         meta: { title: '留言管理' }
+      },
+      {
+        path: 'users',
+        name: 'admin-users',
+        component: AdminUsersView,
+        meta: { title: '用户管理' }
       },
       {
         path: 'settings',

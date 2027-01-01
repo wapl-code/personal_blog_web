@@ -23,6 +23,11 @@ export function changedDateTime(input, original) {
   return date.toISOString()
 }
 
+/** 已设为发布、但还没到发布时间。 */
+export function isScheduled({ status, published_at }) {
+  return status === 'published' && new Date(published_at).getTime() > Date.now()
+}
+
 /** 把“Vue, Python”这样的输入拆成去重后的列表，中英文逗号都可以。 */
 export function parseList(value) {
   const names = value.split(/[,，]/).map((name) => name.trim())

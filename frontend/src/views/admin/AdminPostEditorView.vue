@@ -10,7 +10,7 @@
       :back="{ name: 'admin-posts' }"
       back-label="返回文章列表"
       save-label="保存文章"
-      :view-path="editor.record?.status === 'published' ? `/posts/${editor.record.slug}` : ''"
+      :view-path="viewPath"
     />
     <EditorLoading v-if="editor.initializing || editor.loadError" :editor="editor" noun="文章" />
 
@@ -63,12 +63,9 @@
             class="input"
             type="datetime-local"
             step="1"
-            :max="toDateTimeLocal(new Date())"
             :disabled="editor.saving"
           />
-          <p class="field-hint">
-            {{ editor.record?.published_at ? '留空则保留原来的时间。' : '留空则使用发布时的时间。' }}
-          </p>
+          <p class="field-hint">{{ publishHint }}</p>
         </div>
 
         <div class="field">
@@ -106,20 +103,41 @@
           picker-title="选择文章封面"
           :disabled="editor.saving"
         />
+
+        <button
+          v-if="!editor.isNew"
+          type="button"
+          class="btn btn-secondary btn-sm"
+          aria-haspopup="dialog"
+          :disabled="editor.saving"
+          @click="historyOpen = true"
+        >
+          <AppIcon name="moment" :size="16" />
+          历史版本
+        </button>
       </div>
     </div>
+    <RevisionDialog
+      v-if="historyOpen"
+      :post-id="editor.record.id"
+      @close="historyOpen = false"
+      @use="useRevision"
+    />
   </form>
 </template>
 
 <script setup>
+import { computed, ref } from 'vue'
 import { createPost, getAdminPost, updatePost } from '../../api/posts.js'
+import AppIcon from '../../components/ui/AppIcon.vue'
 import { useSlugField } from '../../composables/useSlugField.js'
 import CoverField from './CoverField.vue'
 import EditorBar from './EditorBar.vue'
 import EditorLoading from './EditorLoading.vue'
 import MarkdownEditor from './MarkdownEditor.vue'
+import RevisionDialog from './RevisionDialog.vue'
 import StatusField from './StatusField.vue'
-import { changedDateTime, parseList, toDateTimeLocal } from './helpers.js'
+import { changedDateTime, isScheduled, parseList, toDateTimeLocal } from './helpers.js'
 import { useRecordEditor } from './useRecordEditor.js'
 
 const editor = useRecordEditor({
@@ -180,4 +198,24 @@ const editor = useRecordEditor({
 })
 const { form } = editor
 const slugField = useSlugField({ form, record: () => editor.record, base: '/posts/' })
+
+// 还没到发布时间的文章，前台打不开，不显示“查看”。
+const viewPath = computed(() => {
+  const record = editor.record
+  return record?.status === 'published' && !isScheduled(record) ? `/posts/${record.slug}` : ''
+})
+const publishHint = computed(() => {
+  if (isScheduled(form)) return '定时发布：到这个时间后，读者才能看到。'
+  return editor.record?.published_at
+    ? '留空则保留原来的时间。'
+    : '留空则使用发布时的时间，填以后的时间可以定时发布。'
+})
+
+const historyOpen = ref(false)
+
+/** 只放进编辑器；原来的内容在保存时会成为新的历史版本。 */
+function useRevision({ title, summary, content_md }) {
+  Object.assign(form, { title, summary, content_md })
+  historyOpen.value = false
+}
 </script>
